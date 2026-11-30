@@ -1,20 +1,53 @@
 'use client'
 
+import {
+  ArrowLeft,
+  CalendarCheck,
+  CheckCircle2,
+  Clock,
+  Home,
+  Menu,
+  Scissors,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  User,
+  X,
+} from 'lucide-react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
-import { Button } from '@/components/ui/button'
-import { Aviso, Opcao, Pagina, classeCampo } from '@/components/ui-app'
+import { CHAVE_CLIENTE_INICIAL } from '@/components/pagina-inicial'
 import type { AgendamentoDetalhado, Profissional, Servico } from '@/models/tipos'
 import { confirmarAgendamento, horariosDisponiveis } from '@/services/agenda'
 import { listarProfissionaisAtivos } from '@/services/profissionais'
 import { listarServicosAtivos } from '@/services/servicos'
-import { formatarData, formatarPreco } from '@/utils/tempo'
 import { formatarTelefone } from '@/utils/telefone'
+import { formatarData, formatarPreco } from '@/utils/tempo'
 
 type Passo = 'servico' | 'profissional' | 'horario' | 'dados' | 'pronto'
 
+const ITENS_MENU = [
+  { href: '/', rotulo: 'Início', icone: Home },
+  { href: '/consultar', rotulo: 'Meus horários', icone: Clock },
+  { href: '/admin', rotulo: 'Administração', icone: ShieldCheck },
+]
+
+function iconeDoServico(nomeServico: string) {
+  const texto = nomeServico.toLowerCase()
+  if (texto.includes('barba') || texto.includes('sobrancelha') || texto.includes('pigment')) {
+    return Sparkles
+  }
+  return Scissors
+}
+
 export function Reserva() {
+  const router = useRouter()
   const [pronto, setPronto] = useState(false)
+  const [menuAberto, setMenuAberto] = useState(false)
+  const [modalFinalizar, setModalFinalizar] = useState(false)
+  const [busca, setBusca] = useState('')
   const [servicos, setServicos] = useState<Servico[]>([])
   const [profissionais, setProfissionais] = useState<Profissional[]>([])
   const [passo, setPasso] = useState<Passo>('servico')
@@ -32,6 +65,16 @@ export function Reserva() {
   useEffect(() => {
     setServicos(listarServicosAtivos())
     setProfissionais(listarProfissionaisAtivos())
+    try {
+      const salvo = window.localStorage.getItem(CHAVE_CLIENTE_INICIAL)
+      if (salvo) {
+        const dados = JSON.parse(salvo) as { nome?: string; telefone?: string }
+        if (dados.nome) setNome(dados.nome)
+        if (dados.telefone) setTelefone(dados.telefone)
+      }
+    } catch {
+      // ignora erro de leitura
+    }
     setPronto(true)
   }, [])
 
@@ -39,6 +82,12 @@ export function Reserva() {
   const profissional = profissionais.find((item) => item.id === profissionalId)
   const hoje = new Date()
   const dataMinima = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`
+
+  const primeiroNome = nome.trim().split(/\s+/)[0] || 'visitante'
+
+  const servicosFiltrados = servicos.filter((item) =>
+    item.nome.toLowerCase().includes(busca.trim().toLowerCase()),
+  )
 
   function escolherServico(id: string) {
     setServicoId(id)
@@ -83,191 +132,436 @@ export function Reserva() {
     }
     setConfirmado(resultado.valor)
     setPasso('pronto')
+    setModalFinalizar(true)
     setErro('')
   }
 
   function novaReserva() {
+    setModalFinalizar(false)
     setPasso('servico')
     setServicoId('')
     setProfissionalId('')
     setData('')
     setHorario('')
     setHorarios([])
-    setNome('')
-    setTelefone('')
     setObservacoes('')
     setConfirmado(null)
     setServicos(listarServicosAtivos())
     setProfissionais(listarProfissionaisAtivos())
   }
 
-  if (!pronto) {
-    return (
-      <Pagina titulo="Agendar horário">
-        <p className="text-sm text-muted-foreground">Carregando a barbearia…</p>
-      </Pagina>
-    )
-  }
-
-  if (passo === 'pronto' && confirmado) {
-    return (
-      <Pagina titulo="Horário confirmado" descricao="A reserva ficou registrada nesta agenda.">
-        <div className="rounded-xl border border-border bg-card p-4">
-          <p className="font-medium">{confirmado.servicoNome}</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {confirmado.profissionalNome} · {formatarData(confirmado.data)} · {confirmado.horario}
-          </p>
-          <p className="mt-3 text-sm">
-            {confirmado.clienteNome} · {formatarTelefone(confirmado.telefone)}
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground">Status: {confirmado.status}</p>
-        </div>
-        <Button type="button" onClick={novaReserva}>
-          Fazer outra reserva
-        </Button>
-      </Pagina>
-    )
-  }
-
   return (
-    <Pagina
-      titulo="Agendar horário"
-      descricao="Escolha o serviço, o profissional e um horário livre."
-    >
-      {passo !== 'servico' ? (
-        <button
-          type="button"
-          className="self-start text-sm text-muted-foreground underline-offset-4 hover:underline"
-          onClick={() => {
-            setErro('')
-            if (passo === 'profissional') setPasso('servico')
-            if (passo === 'horario') setPasso('profissional')
-            if (passo === 'dados') setPasso('horario')
-          }}
-        >
-          Voltar
-        </button>
-      ) : null}
+    <div className="relative flex min-h-screen items-start justify-center bg-[#1b1922] px-4 py-6 text-white">
+      <div className="relative flex min-h-[calc(100vh-3rem)] w-full max-w-md flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-[#2e2b36] shadow-2xl">
+        {/* Reflexo sutil diagonal */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/[0.06] via-transparent to-black/25"
+        />
 
-      {erro ? <Aviso>{erro}</Aviso> : null}
+        {/* Barra superior: Menu hambúrguer + Barra de busca */}
+        <header className="relative z-20 flex items-center gap-3 px-6 pt-6 pb-3">
+          <button
+            type="button"
+            onClick={() => setMenuAberto((aberto) => !aberto)}
+            aria-label={menuAberto ? 'Fechar menu' : 'Abrir menu'}
+            aria-expanded={menuAberto}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#e69b38] transition hover:bg-white/10"
+          >
+            {menuAberto ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+          </button>
 
-      {passo === 'servico' ? (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium">Serviço</h2>
-          {servicos.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nenhum serviço ativo no momento.</p>
-          ) : (
-            servicos.map((item) => (
-              <Opcao
-                key={item.id}
-                titulo={item.nome}
-                detalhe={`${item.duracaoMinutos} min · ${formatarPreco(item.preco)}`}
-                selecionada={item.id === servicoId}
-                onClick={() => escolherServico(item.id)}
-              />
-            ))
-          )}
-        </section>
-      ) : null}
-
-      {passo === 'profissional' ? (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium">Profissional</h2>
-          <p className="text-sm text-muted-foreground">{servico?.nome}</p>
-          {profissionais.map((item) => (
-            <Opcao
-              key={item.id}
-              titulo={item.nome}
-              detalhe="Disponível para novas reservas"
-              selecionada={item.id === profissionalId}
-              onClick={() => escolherProfissional(item.id)}
-            />
-          ))}
-        </section>
-      ) : null}
-
-      {passo === 'horario' ? (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium">Data e horário</h2>
-          <p className="text-sm text-muted-foreground">
-            {servico?.nome} com {profissional?.nome}. Duração de {servico?.duracaoMinutos} min.
-          </p>
-          <label className="flex flex-col gap-1 text-sm">
-            Data
+          <div className="relative flex-1">
             <input
-              className={classeCampo}
-              type="date"
-              min={dataMinima}
-              value={data}
-              onChange={(event) => atualizarData(event.target.value)}
+              type="search"
+              value={busca}
+              onChange={(e) => {
+                setBusca(e.target.value)
+                if (passo !== 'servico' && passo !== 'pronto') setPasso('servico')
+              }}
+              placeholder="Buscar serviço..."
+              aria-label="Buscar serviço"
+              className="w-full rounded-full bg-white py-2 pr-10 pl-4 text-sm text-[#2e2b36] placeholder:text-[#2e2b36]/45 focus:outline-none focus:ring-2 focus:ring-[#e69b38]"
             />
-          </label>
-          {data ? (
-            horarios.length > 0 ? (
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                {horarios.map((item) => (
-                  <Button
-                    key={item}
-                    type="button"
-                    variant={item === horario ? 'default' : 'outline'}
-                    onClick={() => {
-                      setHorario(item)
-                      setErro('')
-                      setPasso('dados')
-                    }}
-                  >
-                    {item}
-                  </Button>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Não há horário livre neste dia para esse serviço.
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-[#2e2b36]/70"
+            />
+          </div>
+        </header>
+
+        {/* Menu suspenso */}
+        {menuAberto && (
+          <nav
+            aria-label="Menu principal"
+            className="relative z-20 mx-5 mb-2 rounded-2xl border border-[#e69b38]/30 bg-[#23202a]/95 p-2 shadow-lg backdrop-blur"
+          >
+            {ITENS_MENU.map((item) => {
+              const Icone = item.icone
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMenuAberto(false)}
+                  className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white/90 transition hover:bg-[#e69b38]/15 hover:text-[#f3b55a]"
+                >
+                  <Icone className="h-4 w-4 text-[#e69b38]" />
+                  <span>{item.rotulo}</span>
+                </Link>
+              )
+            })}
+          </nav>
+        )}
+
+        <main className="relative z-10 flex flex-1 flex-col px-6 pt-3 pb-8">
+          {/* 1 e 2 - Saudação com nome do usuário + ícone da foto do usuário */}
+          <section className="flex items-center justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-2xl font-medium italic text-white/95">
+                Olá, {primeiroNome}
               </p>
-            )
-          ) : null}
-        </section>
-      ) : null}
+              <div className="mt-2 h-[2px] w-44 bg-gradient-to-r from-[#e69b38] to-transparent" />
+            </div>
 
-      {passo === 'dados' ? (
-        <form className="flex flex-col gap-3" onSubmit={confirmar}>
-          <h2 className="text-sm font-medium">Seus dados</h2>
-          <p className="text-sm text-muted-foreground">
-            {servico?.nome} com {profissional?.nome}, {data ? formatarData(data) : data} às {horario}.
-          </p>
-          <label className="flex flex-col gap-1 text-sm">
-            Nome
-            <input
-              className={classeCampo}
-              value={nome}
-              onChange={(event) => setNome(event.target.value)}
-              autoComplete="name"
-              required
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            Telefone
-            <input
-              className={classeCampo}
-              value={telefone}
-              onChange={(event) => setTelefone(event.target.value)}
-              inputMode="tel"
-              autoComplete="tel"
-              placeholder="(24) 99817-9981"
-              required
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            Observação
-            <textarea
-              className="min-h-24 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-              value={observacoes}
-              onChange={(event) => setObservacoes(event.target.value)}
-            />
-          </label>
-          <Button type="submit">Confirmar agendamento</Button>
-        </form>
-      ) : null}
-    </Pagina>
+            <div
+              aria-label="Perfil do usuário"
+              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-[#e69b38] bg-[#24212c] shadow-md"
+            >
+              <User className="h-9 w-9 fill-[#e69b38] text-[#e69b38]" />
+            </div>
+          </section>
+
+          {!pronto ? (
+            <p className="mt-8 text-sm text-white/60">Carregando a barbearia…</p>
+          ) : passo === 'pronto' && confirmado ? (
+            <section className="mt-8 flex flex-col gap-4">
+              <div className="flex items-center gap-2 text-[#e69b38]">
+                <CalendarCheck className="h-5 w-5" />
+                <h1 className="text-lg font-semibold italic">Horário confirmado</h1>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-[#3b3745] p-4 shadow-md">
+                <p className="text-base font-semibold text-white">{confirmado.servicoNome}</p>
+                <p className="mt-1 text-sm text-white/75">
+                  {confirmado.profissionalNome} · {formatarData(confirmado.data)} ·{' '}
+                  {confirmado.horario}
+                </p>
+                <div className="my-3 h-px bg-white/10" />
+                <p className="text-sm text-white/90">
+                  {confirmado.clienteNome} · {formatarTelefone(confirmado.telefone)}
+                </p>
+                <p className="mt-1 text-xs text-[#e69b38]">Status: {confirmado.status}</p>
+              </div>
+
+              <button
+                type="button"
+                onClick={novaReserva}
+                className="w-full rounded-full bg-gradient-to-r from-[#e69b38] to-[#f0ad4e] px-6 py-3 text-sm font-semibold text-[#1b1922] shadow-lg shadow-[#e69b38]/25 transition hover:brightness-105"
+              >
+                Fazer outra reserva
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setModalFinalizar(true)}
+                className="w-full rounded-full border border-[#e69b38]/50 bg-[#23202a] px-6 py-2.5 text-sm font-medium text-[#e69b38] transition hover:bg-[#e69b38]/10"
+              >
+                Finalizar reserva
+              </button>
+            </section>
+          ) : (
+            <>
+              {/* Botão voltar nas etapas seguintes */}
+              {passo !== 'servico' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setErro('')
+                    if (passo === 'profissional') setPasso('servico')
+                    if (passo === 'horario') setPasso('profissional')
+                    if (passo === 'dados') setPasso('horario')
+                  }}
+                  className="mt-5 inline-flex items-center gap-1.5 self-start text-xs font-medium text-[#e69b38] transition hover:underline"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Voltar
+                </button>
+              )}
+
+              {erro && (
+                <p
+                  role="alert"
+                  className="mt-4 rounded-xl border border-amber-400/30 bg-amber-500/15 px-3 py-2 text-xs text-amber-200"
+                >
+                  {erro}
+                </p>
+              )}
+
+              {/* 3 - Lista de serviços */}
+              {passo === 'servico' && (
+                <section className="mt-7 flex flex-col">
+                  <div className="mb-4 flex items-end gap-2">
+                    <div className="flex-1">
+                      <h2 className="text-lg font-medium italic text-[#e69b38]">Serviços</h2>
+                      <div className="mt-1 border-b-2 border-dotted border-white/35" />
+                    </div>
+                    <Scissors className="mb-0.5 h-6 w-6 -rotate-45 text-[#e69b38]" />
+                  </div>
+
+                  {servicosFiltrados.length === 0 ? (
+                    <p className="text-sm text-white/60">Nenhum serviço encontrado.</p>
+                  ) : (
+                    <div className="flex flex-col gap-3">
+                      {servicosFiltrados.map((item) => {
+                        const Icone = iconeDoServico(item.nome)
+                        const selecionado = item.id === servicoId
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => escolherServico(item.id)}
+                            className={`flex w-full items-center gap-4 rounded-xl border px-4 py-3.5 text-left shadow-md transition ${
+                              selecionado
+                                ? 'border-[#e69b38] bg-[#433e4e]'
+                                : 'border-white/5 bg-[#3b3745] hover:border-[#e69b38]/50 hover:bg-[#433e4e]'
+                            }`}
+                          >
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center text-white/80">
+                              <Icone className="h-6 w-6 stroke-[1.5]" />
+                            </div>
+                            <span aria-hidden="true" className="h-9 w-[1.5px] bg-[#e69b38]/60" />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-medium italic text-white/95">
+                                {item.nome}
+                              </p>
+                              <p className="mt-0.5 text-xs text-white/60">
+                                {item.duracaoMinutos} min · {formatarPreco(item.preco)}
+                              </p>
+                            </div>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {/* Etapa: Profissional */}
+              {passo === 'profissional' && (
+                <section className="mt-5 flex flex-col gap-3">
+                  <div>
+                    <h2 className="text-lg font-medium italic text-[#e69b38]">Profissional</h2>
+                    <p className="mt-0.5 text-xs text-white/65">{servico?.nome}</p>
+                  </div>
+                  {profissionais.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => escolherProfissional(item.id)}
+                      className="flex w-full items-center gap-4 rounded-xl border border-white/5 bg-[#3b3745] px-4 py-3.5 text-left shadow-md transition hover:border-[#e69b38]/50 hover:bg-[#433e4e]"
+                    >
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#e69b38]/70 bg-[#24212c] text-[#e69b38]">
+                        <User className="h-4 w-4" />
+                      </div>
+                      <span aria-hidden="true" className="h-8 w-[1.5px] bg-[#e69b38]/60" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium italic text-white/95">{item.nome}</p>
+                        <p className="mt-0.5 text-xs text-white/60">Disponível para reservas</p>
+                      </div>
+                    </button>
+                  ))}
+                </section>
+              )}
+
+              {/* Etapa: Data e Horário */}
+              {passo === 'horario' && (
+                <section className="mt-5 flex flex-col gap-4">
+                  <div>
+                    <h2 className="text-lg font-medium italic text-[#e69b38]">Data e horário</h2>
+                    <p className="mt-0.5 text-xs text-white/65">
+                      {servico?.nome} com {profissional?.nome} ({servico?.duracaoMinutos} min)
+                    </p>
+                  </div>
+
+                  <label className="flex flex-col gap-1.5 text-xs text-white/75">
+                    Escolha a data
+                    <input
+                      type="date"
+                      min={dataMinima}
+                      value={data}
+                      onChange={(event) => atualizarData(event.target.value)}
+                      className="w-full rounded-xl border border-white/15 bg-[#23202a] px-3.5 py-2.5 text-sm text-white focus:border-[#e69b38] focus:outline-none [color-scheme:dark]"
+                    />
+                  </label>
+
+                  {data ? (
+                    horarios.length > 0 ? (
+                      <div className="grid grid-cols-3 gap-2">
+                        {horarios.map((item) => (
+                          <button
+                            key={item}
+                            type="button"
+                            onClick={() => {
+                              setHorario(item)
+                              setErro('')
+                              setPasso('dados')
+                            }}
+                            className={`rounded-xl border px-3 py-2 text-sm font-medium transition ${
+                              item === horario
+                                ? 'border-[#e69b38] bg-[#e69b38] text-[#1b1922]'
+                                : 'border-white/10 bg-[#3b3745] text-white hover:border-[#e69b38]/60'
+                            }`}
+                          >
+                            {item}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-white/60">
+                        Não há horário livre neste dia para esse serviço.
+                      </p>
+                    )
+                  ) : null}
+                </section>
+              )}
+
+              {/* Etapa: Confirmar dados */}
+              {passo === 'dados' && (
+                <form className="mt-5 flex flex-col gap-3" onSubmit={confirmar}>
+                  <div>
+                    <h2 className="text-lg font-medium italic text-[#e69b38]">Seus dados</h2>
+                    <p className="mt-0.5 text-xs text-white/65">
+                      {servico?.nome} com {profissional?.nome}, {data ? formatarData(data) : data}{' '}
+                      às {horario}.
+                    </p>
+                  </div>
+
+                  <label className="flex flex-col gap-1 text-xs text-white/75">
+                    Nome
+                    <input
+                      value={nome}
+                      onChange={(event) => setNome(event.target.value)}
+                      autoComplete="name"
+                      required
+                      className="w-full rounded-xl border border-white/15 bg-[#23202a] px-3.5 py-2.5 text-sm text-white focus:border-[#e69b38] focus:outline-none"
+                    />
+                  </label>
+
+                  <label className="flex flex-col gap-1 text-xs text-white/75">
+                    Telefone
+                    <input
+                      value={telefone}
+                      onChange={(event) => setTelefone(event.target.value)}
+                      inputMode="tel"
+                      autoComplete="tel"
+                      placeholder="(24) 99817-9981"
+                      required
+                      className="w-full rounded-xl border border-white/15 bg-[#23202a] px-3.5 py-2.5 text-sm text-white focus:border-[#e69b38] focus:outline-none"
+                    />
+                  </label>
+
+                  <label className="flex flex-col gap-1 text-xs text-white/75">
+                    Observação
+                    <textarea
+                      value={observacoes}
+                      onChange={(event) => setObservacoes(event.target.value)}
+                      className="min-h-20 w-full rounded-xl border border-white/15 bg-[#23202a] px-3.5 py-2.5 text-sm text-white focus:border-[#e69b38] focus:outline-none"
+                    />
+                  </label>
+
+                  <button
+                    type="submit"
+                    className="mt-1 w-full rounded-full bg-gradient-to-r from-[#e69b38] to-[#f0ad4e] px-6 py-3 text-sm font-semibold text-[#1b1922] shadow-lg shadow-[#e69b38]/25 transition hover:brightness-105"
+                  >
+                    Confirmar agendamento
+                  </button>
+                </form>
+              )}
+            </>
+          )}
+        </main>
+
+        {/* Janela (modal) para finalizar reserva após a confirmação */}
+        {modalFinalizar && confirmado && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titulo-modal-finalizar"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm"
+          >
+            <div className="relative w-full max-w-sm rounded-3xl border border-[#e69b38]/35 bg-[#2e2b36] p-6 text-white shadow-2xl">
+              <button
+                type="button"
+                onClick={() => setModalFinalizar(false)}
+                aria-label="Fechar janela"
+                className="absolute top-4 right-4 flex h-8 w-8 items-center justify-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+
+              <div className="flex flex-col items-center text-center">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#e69b38] bg-[#24212c] text-[#e69b38] shadow-md">
+                  <CheckCircle2 className="h-8 w-8" />
+                </div>
+
+                <h2
+                  id="titulo-modal-finalizar"
+                  className="mt-4 text-xl font-semibold italic text-[#e69b38]"
+                >
+                  Reserva confirmada!
+                </h2>
+                <p className="mt-1 text-xs text-white/70">
+                  Tudo certo, {primeiroNome}. Seu horário está garantido.
+                </p>
+              </div>
+
+              <div className="mt-5 rounded-2xl border border-white/10 bg-[#3b3745] p-4 text-sm">
+                <p className="font-semibold text-white">{confirmado.servicoNome}</p>
+                <p className="mt-1 text-xs text-white/75">
+                  {confirmado.profissionalNome} · {formatarData(confirmado.data)} ·{' '}
+                  {confirmado.horario}
+                </p>
+                <div className="my-2.5 h-px bg-white/10" />
+                <p className="text-xs text-white/90">
+                  {confirmado.clienteNome} · {formatarTelefone(confirmado.telefone)}
+                </p>
+              </div>
+
+              <div className="mt-5 flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalFinalizar(false)
+                    router.push('/')
+                  }}
+                  className="w-full rounded-full bg-gradient-to-r from-[#e69b38] to-[#f0ad4e] px-5 py-3 text-sm font-semibold text-[#1b1922] shadow-lg shadow-[#e69b38]/25 transition hover:brightness-105"
+                >
+                  Finalizar reserva
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalFinalizar(false)
+                    router.push('/consultar')
+                  }}
+                  className="w-full rounded-full border border-[#e69b38]/50 bg-[#23202a] px-5 py-2.5 text-sm font-medium text-[#e69b38] transition hover:bg-[#e69b38]/10"
+                >
+                  Ver meus horários
+                </button>
+
+                <button
+                  type="button"
+                  onClick={novaReserva}
+                  className="mt-1 text-xs text-white/60 transition hover:text-white"
+                >
+                  Fazer outra reserva
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
   )
 }

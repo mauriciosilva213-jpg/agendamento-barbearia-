@@ -28,6 +28,12 @@ export const SERVICOS_INICIAIS: Servico[] = [
   { id: 'svc-corte-barba', nome: 'Corte + Barba', duracaoMinutos: 60, preco: 70, ativo: true },
   { id: 'svc-sobrancelha', nome: 'Sobrancelha', duracaoMinutos: 30, preco: 20, ativo: true },
   { id: 'svc-pigmentacao', nome: 'Pigmentação', duracaoMinutos: 30, preco: 50, ativo: true },
+  { id: 'svc-corte-maquina', nome: 'Corte com Máquina', duracaoMinutos: 30, preco: 35, ativo: true },
+  { id: 'svc-pezinho', nome: 'Pezinho', duracaoMinutos: 15, preco: 15, ativo: true },
+  { id: 'svc-reflexo', nome: 'Reflexo', duracaoMinutos: 60, preco: 90, ativo: true },
+  { id: 'svc-nevou-corte', nome: 'Nevou + Corte', duracaoMinutos: 90, preco: 120, ativo: true },
+  { id: 'svc-cafanhaque', nome: 'Cafanhaque', duracaoMinutos: 30, preco: 25, ativo: true },
+  { id: 'svc-pigmentacao-colorida', nome: 'Pigmentação Colorida', duracaoMinutos: 45, preco: 80, ativo: true },
 ]
 
 export const PROFISSIONAIS_INICIAIS: Profissional[] = [

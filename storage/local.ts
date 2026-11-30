@@ -32,7 +32,15 @@ export function criarRepositorioLocal(): Repositorio {
   }
 
   return {
-    lerServicos: () => lerOuGravar<Servico[]>(CHAVES.servicos, SERVICOS_INICIAIS),
+    lerServicos: () => {
+      const atuais = lerOuGravar<Servico[]>(CHAVES.servicos, SERVICOS_INICIAIS)
+      const ids = new Set(atuais.map((servico) => servico.id))
+      const faltantes = SERVICOS_INICIAIS.filter((servico) => !ids.has(servico.id))
+      if (faltantes.length === 0) return atuais
+      const proxima = [...atuais, ...faltantes]
+      gravar(CHAVES.servicos, proxima)
+      return proxima
+    },
     gravarServicos: (itens) => gravar(CHAVES.servicos, itens),
     lerProfissionais: () =>
       lerOuGravar<Profissional[]>(CHAVES.profissionais, PROFISSIONAIS_INICIAIS),

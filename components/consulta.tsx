@@ -1,25 +1,54 @@
 'use client'
 
-import { useState } from 'react'
+import { CalendarCheck, Clock, Home, Menu, Search, ShieldCheck, User, X } from 'lucide-react'
+import Link from 'next/link'
+import { useEffect, useState } from 'react'
 
-import { Button } from '@/components/ui/button'
-import { Aviso, Pagina, classeCampo } from '@/components/ui-app'
+import { CHAVE_CLIENTE_INICIAL } from '@/components/pagina-inicial'
 import type { AgendamentoDetalhado } from '@/models/tipos'
 import { buscarPorTelefone, cancelarAgendamento } from '@/services/agenda'
-import { formatarData, formatarPreco, horarioJaPassou } from '@/utils/tempo'
 import { formatarTelefone } from '@/utils/telefone'
+import { formatarData, formatarPreco, horarioJaPassou } from '@/utils/tempo'
+
+const ITENS_MENU = [
+  { href: '/', rotulo: 'Início', icone: Home },
+  { href: '/agendar', rotulo: 'Agendar horário', icone: CalendarCheck },
+  { href: '/admin', rotulo: 'Administração', icone: ShieldCheck },
+]
 
 export function Consulta() {
+  const [menuAberto, setMenuAberto] = useState(false)
+  const [nomeUsuario, setNomeUsuario] = useState('')
   const [telefone, setTelefone] = useState('')
   const [buscou, setBuscou] = useState(false)
   const [lista, setLista] = useState<AgendamentoDetalhado[]>([])
   const [erro, setErro] = useState('')
 
+  useEffect(() => {
+    try {
+      const salvo = window.localStorage.getItem(CHAVE_CLIENTE_INICIAL)
+      if (!salvo) return
+      const dados = JSON.parse(salvo) as { nome?: string; telefone?: string }
+      if (dados.nome) setNomeUsuario(dados.nome)
+      if (dados.telefone) {
+        setTelefone(dados.telefone)
+        setLista(buscarPorTelefone(dados.telefone))
+        setBuscou(true)
+      }
+    } catch {
+      // ignora erro de leitura
+    }
+  }, [])
+
   function buscar(event: React.FormEvent) {
     event.preventDefault()
     setErro('')
-    setLista(buscarPorTelefone(telefone))
+    const encontrados = buscarPorTelefone(telefone)
+    setLista(encontrados)
     setBuscou(true)
+    if (!nomeUsuario && encontrados[0]?.clienteNome) {
+      setNomeUsuario(encontrados[0].clienteNome)
+    }
   }
 
   function cancelar(id: string) {
@@ -32,61 +61,186 @@ export function Consulta() {
     setLista(buscarPorTelefone(telefone))
   }
 
+  const nomeExibicao = nomeUsuario.trim() || lista[0]?.clienteNome || 'visitante'
+  const primeiroNome = nomeExibicao.split(/\s+/)[0]
+
   return (
-    <Pagina titulo="Meus horários" descricao="Informe o telefone usado na reserva.">
-      <form className="flex flex-col gap-3 sm:flex-row" onSubmit={buscar}>
-        <label className="flex flex-1 flex-col gap-1 text-sm">
-          Telefone
-          <input
-            className={classeCampo}
-            value={telefone}
-            onChange={(event) => setTelefone(event.target.value)}
-            inputMode="tel"
-            placeholder="(24) 99817-9981"
-            required
-          />
-        </label>
-        <Button type="submit" className="sm:self-end">
-          Consultar
-        </Button>
-      </form>
+    <div className="relative flex min-h-screen items-start justify-center bg-[#1b1922] px-4 py-6 text-white">
+      <div className="relative flex min-h-[calc(100vh-3rem)] w-full max-w-md flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-[#2e2b36] shadow-2xl">
+        {/* Reflexo sutil diagonal */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/[0.06] via-transparent to-black/25"
+        />
 
-      {erro ? <Aviso>{erro}</Aviso> : null}
+        {/* Barra superior: Menu hambúrguer + Barra de busca por telefone */}
+        <header className="relative z-20 flex items-center gap-3 px-6 pt-6 pb-3">
+          <button
+            type="button"
+            onClick={() => setMenuAberto((aberto) => !aberto)}
+            aria-label={menuAberto ? 'Fechar menu' : 'Abrir menu'}
+            aria-expanded={menuAberto}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#e69b38] transition hover:bg-white/10"
+          >
+            {menuAberto ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+          </button>
 
-      {buscou && lista.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nenhum agendamento com esse telefone.</p>
-      ) : null}
+          <form onSubmit={buscar} className="relative flex-1">
+            <input
+              type="tel"
+              inputMode="tel"
+              value={telefone}
+              onChange={(event) => setTelefone(event.target.value)}
+              placeholder="(24) 99817-9981"
+              aria-label="Telefone usado na reserva"
+              required
+              className="w-full rounded-full bg-white py-2 pr-10 pl-4 text-sm text-[#2e2b36] placeholder:text-[#2e2b36]/45 focus:outline-none focus:ring-2 focus:ring-[#e69b38]"
+            />
+            <button
+              type="submit"
+              aria-label="Consultar horários"
+              className="absolute top-1/2 right-2.5 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-[#2e2b36]/75 transition hover:text-[#2e2b36]"
+            >
+              <Search className="h-4 w-4" />
+            </button>
+          </form>
+        </header>
 
-      <div className="flex flex-col gap-3">
-        {lista.map((item) => {
-          const podeCancelar = item.status === 'Agendado' && !horarioJaPassou(item.data, item.horario)
-          return (
-            <article key={item.id} className="rounded-xl border border-border bg-card p-4">
-              <div className="flex items-start justify-between gap-3">
-                <h2 className="font-medium">{item.servicoNome}</h2>
-                <span className="text-sm text-muted-foreground">{item.status}</span>
-              </div>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {item.profissionalNome} · {formatarData(item.data)} · {item.horario}
-              </p>
-              <p className="mt-2 text-sm">
-                {item.clienteNome} · {formatarTelefone(item.telefone)} · {formatarPreco(item.preco)}
-              </p>
-              {item.observacoes ? <p className="mt-2 text-sm">{item.observacoes}</p> : null}
-              {podeCancelar ? (
-                <Button
-                  type="button"
-                  variant="destructive"
-                  className="mt-3"
-                  onClick={() => cancelar(item.id)}
+        {/* Menu suspenso */}
+        {menuAberto && (
+          <nav
+            aria-label="Menu principal"
+            className="relative z-20 mx-5 mb-2 rounded-2xl border border-[#e69b38]/30 bg-[#23202a]/95 p-2 shadow-lg backdrop-blur"
+          >
+            {ITENS_MENU.map((item) => {
+              const Icone = item.icone
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMenuAberto(false)}
+                  className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white/90 transition hover:bg-[#e69b38]/15 hover:text-[#f3b55a]"
                 >
-                  Cancelar horário
-                </Button>
-              ) : null}
-            </article>
-          )
-        })}
+                  <Icone className="h-4 w-4 text-[#e69b38]" />
+                  <span>{item.rotulo}</span>
+                </Link>
+              )
+            })}
+          </nav>
+        )}
+
+        <main className="relative z-10 flex flex-1 flex-col px-6 pt-3 pb-8">
+          {/* Saudação com nome do usuário + ícone da foto do usuário */}
+          <section className="flex items-center justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-2xl font-medium italic text-white/95">
+                Olá, {primeiroNome}
+              </p>
+              <div className="mt-2 h-[2px] w-44 bg-gradient-to-r from-[#e69b38] to-transparent" />
+            </div>
+
+            <div
+              aria-label="Perfil do usuário"
+              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-[#e69b38] bg-[#24212c] shadow-md"
+            >
+              <User className="h-9 w-9 fill-[#e69b38] text-[#e69b38]" />
+            </div>
+          </section>
+
+          {/* Cabeçalho da seção Meus horários */}
+          <section className="mt-7 flex flex-col">
+            <div className="mb-4 flex items-end gap-2">
+              <div className="flex-1">
+                <h1 className="text-lg font-medium italic text-[#e69b38]">Meus horários</h1>
+                <div className="mt-1 border-b-2 border-dotted border-white/35" />
+              </div>
+              <Clock className="mb-0.5 h-5 w-5 text-[#e69b38]" />
+            </div>
+
+            <form className="mb-5 flex gap-2" onSubmit={buscar}>
+              <input
+                type="tel"
+                inputMode="tel"
+                value={telefone}
+                onChange={(event) => setTelefone(event.target.value)}
+                placeholder="Informe o telefone usado na reserva"
+                required
+                className="flex-1 rounded-xl border border-white/15 bg-[#23202a] px-3.5 py-2.5 text-sm text-white placeholder:text-white/45 focus:border-[#e69b38] focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="rounded-xl bg-gradient-to-r from-[#e69b38] to-[#f0ad4e] px-4 py-2.5 text-sm font-semibold text-[#1b1922] shadow-md shadow-[#e69b38]/20 transition hover:brightness-105"
+              >
+                Consultar
+              </button>
+            </form>
+
+            {erro && (
+              <p
+                role="alert"
+                className="mb-4 rounded-xl border border-amber-400/30 bg-amber-500/15 px-3 py-2 text-xs text-amber-200"
+              >
+                {erro}
+              </p>
+            )}
+
+            {buscou && lista.length === 0 ? (
+              <p className="rounded-xl border border-white/10 bg-[#3b3745]/60 p-4 text-center text-sm text-white/70">
+                Nenhum agendamento encontrado com esse telefone.
+              </p>
+            ) : null}
+
+            <div className="flex flex-col gap-3">
+              {lista.map((item) => {
+                const podeCancelar =
+                  item.status === 'Agendado' && !horarioJaPassou(item.data, item.horario)
+                return (
+                  <article
+                    key={item.id}
+                    className="rounded-xl border border-white/10 bg-[#3b3745] p-4 shadow-md"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <h2 className="text-sm font-semibold italic text-white/95">
+                        {item.servicoNome}
+                      </h2>
+                      <span className="rounded-full border border-[#e69b38]/40 bg-[#23202a] px-2.5 py-0.5 text-xs font-medium text-[#e69b38]">
+                        {item.status}
+                      </span>
+                    </div>
+
+                    <p className="mt-1.5 text-xs text-white/75">
+                      {item.profissionalNome} · {formatarData(item.data)} · {item.horario}
+                    </p>
+
+                    <div className="my-2.5 h-px bg-white/10" />
+
+                    <p className="text-xs text-white/85">
+                      {item.clienteNome} · {formatarTelefone(item.telefone)} ·{' '}
+                      <span className="font-medium text-[#e69b38]">
+                        {formatarPreco(item.preco)}
+                      </span>
+                    </p>
+
+                    {item.observacoes ? (
+                      <p className="mt-2 text-xs text-white/65">{item.observacoes}</p>
+                    ) : null}
+
+                    {podeCancelar ? (
+                      <button
+                        type="button"
+                        onClick={() => cancelar(item.id)}
+                        className="mt-3 rounded-lg border border-red-400/40 bg-red-500/15 px-3 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-500/25"
+                      >
+                        Cancelar horário
+                      </button>
+                    ) : null}
+                  </article>
+                )
+              })}
+            </div>
+          </section>
+        </main>
       </div>
-    </Pagina>
+    </div>
   )
 }

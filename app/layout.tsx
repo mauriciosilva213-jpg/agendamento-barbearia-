@@ -5,8 +5,8 @@ import { Cabecalho } from '@/components/cabecalho'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Agendamento de Corte de Cabelo | Barbearia',
-  description: 'Agende seu corte de cabelo na barbearia de forma rápida e prática.',
+  title: 'João Guilherme Barbearia | Agendamento',
+  description: 'Agende seu corte de cabelo na João Guilherme Barbearia de forma rápida e prática.',
   generator: 'v0.app',
   icons: {
     icon: [

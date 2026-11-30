@@ -1,5 +1,5 @@
-import { Reserva } from '@/components/reserva'
+import { PaginaInicial } from '@/components/pagina-inicial'
 
 export default function Page() {
-  return <Reserva />
+  return <PaginaInicial />
 }
