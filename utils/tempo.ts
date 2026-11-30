@@ -1,0 +1,73 @@
+import { DIAS_SEMANA, type DiaSemana } from '@/models/tipos'
+
+export function minutosDoHorario(horario: string): number {
+  const [hora, minuto] = horario.split(':').map(Number)
+  return hora * 60 + minuto
+}
+
+export function horarioDeMinutos(total: number): string {
+  const hora = Math.floor(total / 60)
+  const minuto = total % 60
+  return `${String(hora).padStart(2, '0')}:${String(minuto).padStart(2, '0')}`
+}
+
+export function dataParaDate(data: string, horario = '00:00'): Date {
+  const [ano, mes, dia] = data.split('-').map(Number)
+  const [hora, minuto] = horario.split(':').map(Number)
+  return new Date(ano, mes - 1, dia, hora, minuto, 0, 0)
+}
+
+export function dataLocal(agora = new Date()): string {
+  const mes = String(agora.getMonth() + 1).padStart(2, '0')
+  const dia = String(agora.getDate()).padStart(2, '0')
+  return `${agora.getFullYear()}-${mes}-${dia}`
+}
+
+export function agoraLocalIso(agora = new Date()): string {
+  const hora = String(agora.getHours()).padStart(2, '0')
+  const minuto = String(agora.getMinutes()).padStart(2, '0')
+  const segundo = String(agora.getSeconds()).padStart(2, '0')
+  return `${dataLocal(agora)}T${hora}:${minuto}:${segundo}`
+}
+
+export function diaDaSemana(data: string): DiaSemana {
+  const indice = dataParaDate(data).getDay()
+  const ordem: DiaSemana[] = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado']
+  return ordem[indice] ?? DIAS_SEMANA[0]
+}
+
+export function horarioJaPassou(data: string, horario: string, agora = new Date()): boolean {
+  const instante = dataParaDate(data, horario).getTime()
+  const referencia = new Date(agora)
+  referencia.setSeconds(0, 0)
+  return instante < referencia.getTime()
+}
+
+export function formatarData(data: string): string {
+  return new Intl.DateTimeFormat('pt-BR', {
+    weekday: 'long',
+    day: '2-digit',
+    month: 'long',
+  }).format(dataParaDate(data))
+}
+
+export function formatarDataCurta(data: string): string {
+  return new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(dataParaDate(data))
+}
+
+export function formatarPreco(valor: number): string {
+  return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+}
+
+export function intervalosCruzam(
+  inicioA: number,
+  fimA: number,
+  inicioB: number,
+  fimB: number,
+): boolean {
+  return inicioA < fimB && inicioB < fimA
+}
