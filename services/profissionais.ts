@@ -35,3 +35,26 @@ export async function salvarProfissional(dados: DadosProfissional): Promise<Resu
   await repositorio.salvarProfissional(profissional)
   return { ok: true, valor: profissional }
 }
+
+export async function excluirProfissional(id: string): Promise<Resultado<null>> {
+  const repositorio = obterRepositorio()
+  const [profissionais, agendamentos] = await Promise.all([
+    repositorio.listarProfissionais(),
+    repositorio.listarAgendamentos(),
+  ])
+
+  const atual = profissionais.find((item) => item.id === id)
+  if (!atual) return { ok: false, mensagem: 'Profissional não encontrado.' }
+
+  const temAgendamentos = agendamentos.some((item) => item.profissionalId === id)
+  if (temAgendamentos) {
+    return {
+      ok: false,
+      mensagem:
+        'Este profissional já possui agendamentos no histórico. Para removê-lo de novas reservas, edite e desmarque "Ativo para novas reservas".',
+    }
+  }
+
+  await repositorio.excluirProfissional(id)
+  return { ok: true, valor: null }
+}

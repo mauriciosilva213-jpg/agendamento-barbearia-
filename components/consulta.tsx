@@ -266,6 +266,17 @@ export function Consulta() {
           </section>
         </main>
 
+        {/* Rodapé com botão para voltar à tela de início */}
+        <footer className="relative z-10 border-t border-white/10 bg-[#23202a]/85 px-6 py-4 backdrop-blur">
+          <Link
+            href="/"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#e69b38]/60 bg-[#2e2b36] px-4 py-3 text-sm font-medium text-[#e69b38] shadow-md transition hover:border-[#e69b38] hover:bg-[#e69b38]/15"
+          >
+            <Home className="h-4 w-4" />
+            <span>Voltar ao início</span>
+          </Link>
+        </footer>
+
         {/* Janela de confirmação antes de cancelar */}
         {paraCancelar && (
           <div

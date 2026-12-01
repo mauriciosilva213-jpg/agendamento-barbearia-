@@ -4,12 +4,16 @@ import {
   ArrowLeft,
   CalendarCheck,
   CheckCircle2,
+  ChevronDown,
   Clock,
+  ExternalLink,
   Home,
+  MapPin,
   Menu,
   Scissors,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   User,
   X,
@@ -25,12 +29,35 @@ import { formatarTelefone } from '@/utils/telefone'
 import { dataHoraLocalAtual, formatarData, formatarPreco } from '@/utils/tempo'
 
 type Passo = 'servico' | 'profissional' | 'horario' | 'dados' | 'pronto'
+type CategoriaServico = 'Todos' | 'Cabelo' | 'Barba' | 'Combos' | 'Outros'
+
+const CATEGORIAS: CategoriaServico[] = ['Todos', 'Cabelo', 'Barba', 'Combos', 'Outros']
+const LIMITE_INICIAL_SERVICOS = 5
 
 const ITENS_MENU = [
   { href: '/', rotulo: 'Início', icone: Home },
   { href: '/consultar', rotulo: 'Meus horários', icone: Clock },
   { href: '/admin', rotulo: 'Administração', icone: ShieldCheck },
 ]
+
+function categoriaDoServico(nomeServico: string): Exclude<CategoriaServico, 'Todos'> {
+  const texto = nomeServico.toLowerCase()
+  if (texto.includes('+')) return 'Combos'
+  if (texto.includes('barba') || texto.includes('cavanhaque') || texto.includes('cafanhaque')) {
+    return 'Barba'
+  }
+  if (
+    texto.includes('corte') ||
+    texto.includes('pezinho') ||
+    texto.includes('reflexo') ||
+    texto.includes('nevou') ||
+    texto.includes('máquina') ||
+    texto.includes('maquina')
+  ) {
+    return 'Cabelo'
+  }
+  return 'Outros'
+}
 
 function iconeDoServico(nomeServico: string) {
   const texto = nomeServico.toLowerCase()
@@ -46,6 +73,9 @@ export function Reserva() {
   const [menuAberto, setMenuAberto] = useState(false)
   const [modalFinalizar, setModalFinalizar] = useState(false)
   const [busca, setBusca] = useState('')
+  const [categoria, setCategoria] = useState<CategoriaServico>('Todos')
+  const [filtroAberto, setFiltroAberto] = useState(false)
+  const [painelTodosServicos, setPainelTodosServicos] = useState(false)
   const [servicos, setServicos] = useState<Servico[]>([])
   const [profissionais, setProfissionais] = useState<Profissional[]>([])
   const [passo, setPasso] = useState<Passo>('servico')
@@ -88,14 +118,21 @@ export function Reserva() {
 
   const primeiroNome = nome.trim().split(/\s+/)[0] || 'visitante'
 
-  const servicosFiltrados = servicos.filter((item) =>
-    item.nome.toLowerCase().includes(busca.trim().toLowerCase()),
-  )
+  const servicosFiltrados = servicos.filter((item) => {
+    const bateBusca = item.nome.toLowerCase().includes(busca.trim().toLowerCase())
+    const bateCategoria = categoria === 'Todos' || categoriaDoServico(item.nome) === categoria
+    return bateBusca && bateCategoria
+  })
+
+  const servicosVisiveis = servicosFiltrados.slice(0, LIMITE_INICIAL_SERVICOS)
+  const servicosRestantes = servicosFiltrados.slice(LIMITE_INICIAL_SERVICOS)
 
   function escolherServico(id: string) {
     setServicoId(id)
     setHorario('')
     setErro('')
+    setPainelTodosServicos(false)
+    setFiltroAberto(false)
     setPasso('profissional')
   }
 
@@ -327,33 +364,94 @@ export function Reserva() {
               {/* 3 - Lista de serviços */}
               {passo === 'servico' && (
                 <section className="mt-7 flex flex-col">
-                  <div className="mb-4 flex items-end gap-2">
+                  <div className="relative mb-4 flex items-end gap-2">
                     <div className="flex-1">
-                      <h2 className="text-lg font-medium italic text-[#e69b38]">Serviços</h2>
+                      <div className="flex items-center gap-2">
+                        <h2 className="text-lg font-medium italic text-[#e69b38]">Serviços</h2>
+                        {categoria !== 'Todos' && (
+                          <span className="rounded-full border border-[#e69b38]/40 bg-[#23202a] px-2 py-0.5 text-[11px] font-medium text-[#e69b38]">
+                            {categoria}
+                          </span>
+                        )}
+                      </div>
                       <div className="mt-1 border-b-2 border-dotted border-white/35" />
                     </div>
+
+                    {/* Botão de filtro por categoria */}
+                    <button
+                      type="button"
+                      onClick={() => setFiltroAberto((aberto) => !aberto)}
+                      aria-label="Filtrar serviços por categoria"
+                      aria-expanded={filtroAberto}
+                      className={`mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
+                        filtroAberto || categoria !== 'Todos'
+                          ? 'border-[#e69b38] bg-[#e69b38]/15 text-[#e69b38]'
+                          : 'border-white/10 bg-[#23202a] text-[#e69b38] hover:border-[#e69b38]/50'
+                      }`}
+                    >
+                      <SlidersHorizontal className="h-4 w-4" />
+                    </button>
+
                     <Scissors className="mb-0.5 h-6 w-6 -rotate-45 text-[#e69b38]" />
+
+                    {/* Menu compacto de categorias */}
+                    {filtroAberto && (
+                      <div
+                        role="menu"
+                        aria-label="Categorias de serviços"
+                        className="absolute top-full right-0 z-30 mt-2 w-44 rounded-2xl border border-[#e69b38]/35 bg-[#23202a]/95 p-1.5 shadow-xl backdrop-blur"
+                      >
+                        {CATEGORIAS.map((cat) => {
+                          const ativa = categoria === cat
+                          return (
+                            <button
+                              key={cat}
+                              type="button"
+                              role="menuitemradio"
+                              aria-checked={ativa}
+                              onClick={() => {
+                                setCategoria(cat)
+                                setFiltroAberto(false)
+                              }}
+                              className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition ${
+                                ativa
+                                  ? 'bg-[#e69b38] text-[#1b1922]'
+                                  : 'text-white/85 hover:bg-[#e69b38]/15 hover:text-[#f3b55a]'
+                              }`}
+                            >
+                              <span>{cat}</span>
+                              {ativa && <CheckCircle2 className="h-3.5 w-3.5" />}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
                   </div>
 
                   {servicosFiltrados.length === 0 ? (
                     <p className="text-sm text-white/60">Nenhum serviço encontrado.</p>
                   ) : (
                     <div className="flex flex-col gap-3">
-                      {servicosFiltrados.map((item) => {
+                      {servicosVisiveis.map((item) => {
                         const Icone = iconeDoServico(item.nome)
                         const selecionado = item.id === servicoId
                         return (
                           <button
                             key={item.id}
                             type="button"
+                            aria-pressed={selecionado}
                             onClick={() => escolherServico(item.id)}
                             className={`flex w-full items-center gap-4 rounded-xl border px-4 py-3.5 text-left shadow-md transition ${
                               selecionado
-                                ? 'border-[#e69b38] bg-[#433e4e]'
+                                ? 'border-[#e69b38] bg-[#433e4e] ring-1 ring-[#e69b38]/60'
                                 : 'border-white/5 bg-[#3b3745] hover:border-[#e69b38]/50 hover:bg-[#433e4e]'
                             }`}
                           >
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center text-white/80">
+                            <div
+                              className={`flex h-9 w-9 shrink-0 items-center justify-center ${
+                                selecionado ? 'text-[#e69b38]' : 'text-white/80'
+                              }`}
+                            >
                               <Icone className="h-6 w-6 stroke-[1.5]" />
                             </div>
                             <span aria-hidden="true" className="h-9 w-[1.5px] bg-[#e69b38]/60" />
@@ -365,9 +463,129 @@ export function Reserva() {
                                 {item.duracaoMinutos} min · {formatarPreco(item.preco)}
                               </p>
                             </div>
+                            {selecionado && (
+                              <CheckCircle2 className="h-5 w-5 shrink-0 text-[#e69b38]" />
+                            )}
                           </button>
                         )
                       })}
+
+                      {servicosRestantes.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setPainelTodosServicos(true)}
+                          className="mt-1 flex w-full items-center justify-center gap-2 rounded-full border border-[#e69b38]/60 bg-[#23202a] px-4 py-3 text-xs font-semibold text-[#e69b38] shadow-md transition hover:border-[#e69b38] hover:bg-[#e69b38]/15"
+                        >
+                          <span>
+                            Ver todos os serviços (+{servicosRestantes.length})
+                          </span>
+                          <ChevronDown className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Endereço da barbearia */}
+                  <div className="mt-5 rounded-2xl border border-[#e69b38]/35 bg-[#23202a]/90 p-4 shadow-md">
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#e69b38]/40 bg-[#2e2b36] text-[#e69b38]">
+                        <MapPin className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold tracking-wide text-[#e69b38] uppercase">
+                          Localização
+                        </p>
+                        <p className="mt-1 text-xs leading-relaxed text-white/85">
+                          Rua Assembléia de Deus, 55, Núcleo Rua 3 A, Volta Redonda RJ, 27273-200,
+                          Brasil
+                        </p>
+                        <a
+                          href="https://www.google.com/maps/search/?api=1&query=Rua+Assembl%C3%A9ia+de+Deus%2C+55%2C+N%C3%BAcleo+Rua+3+A%2C+Volta+Redonda+RJ%2C+27273-200%2C+Brasil"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[#e69b38] transition hover:underline"
+                        >
+                          <span>Abrir no Google Maps</span>
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Painel com os serviços restantes */}
+                  {painelTodosServicos && servicosRestantes.length > 0 && (
+                    <div
+                      role="dialog"
+                      aria-modal="true"
+                      aria-labelledby="titulo-todos-servicos"
+                      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 px-4 pb-4 backdrop-blur-sm sm:items-center sm:pb-0"
+                    >
+                      <div className="relative flex max-h-[80vh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-[#e69b38]/40 bg-[#2e2b36] p-5 text-white shadow-2xl">
+                        <div className="mb-3 flex items-center justify-between gap-2">
+                          <div>
+                            <h3
+                              id="titulo-todos-servicos"
+                              className="text-base font-semibold italic text-[#e69b38]"
+                            >
+                              Mais serviços
+                            </h3>
+                            <p className="text-xs text-white/60">
+                              Escolha uma das opções abaixo para continuar.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setPainelTodosServicos(false)}
+                            aria-label="Fechar lista de serviços"
+                            className="flex h-8 w-8 items-center justify-center rounded-full text-white/65 transition hover:bg-white/10 hover:text-white"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+
+                        <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto pr-1">
+                          {servicosRestantes.map((item) => {
+                            const Icone = iconeDoServico(item.nome)
+                            const selecionado = item.id === servicoId
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                aria-pressed={selecionado}
+                                onClick={() => escolherServico(item.id)}
+                                className={`flex w-full items-center gap-4 rounded-xl border px-4 py-3 text-left shadow-md transition ${
+                                  selecionado
+                                    ? 'border-[#e69b38] bg-[#433e4e] ring-1 ring-[#e69b38]/60'
+                                    : 'border-white/5 bg-[#3b3745] hover:border-[#e69b38]/50 hover:bg-[#433e4e]'
+                                }`}
+                              >
+                                <div
+                                  className={`flex h-9 w-9 shrink-0 items-center justify-center ${
+                                    selecionado ? 'text-[#e69b38]' : 'text-white/80'
+                                  }`}
+                                >
+                                  <Icone className="h-5 w-5 stroke-[1.5]" />
+                                </div>
+                                <span
+                                  aria-hidden="true"
+                                  className="h-8 w-[1.5px] bg-[#e69b38]/60"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-sm font-medium italic text-white/95">
+                                    {item.nome}
+                                  </p>
+                                  <p className="mt-0.5 text-xs text-white/60">
+                                    {item.duracaoMinutos} min · {formatarPreco(item.preco)}
+                                  </p>
+                                </div>
+                                {selecionado && (
+                                  <CheckCircle2 className="h-5 w-5 shrink-0 text-[#e69b38]" />
+                                )}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
                     </div>
                   )}
                 </section>

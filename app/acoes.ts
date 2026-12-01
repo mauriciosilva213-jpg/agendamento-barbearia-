@@ -9,7 +9,13 @@ import type {
   Servico,
 } from '@/models/tipos'
 import { abrirSessaoAdmin, encerrarSessaoAdmin, sessaoAdminAtiva } from '@/lib/sessao-admin'
-import { obterConfiguracao, salvarExpediente, senhaConfere } from '@/services/admin'
+import {
+  obterConfiguracao,
+  obterTelefoneContato,
+  salvarExpediente,
+  salvarTelefoneContato,
+  senhaConfere,
+} from '@/services/admin'
 import {
   buscarPorTelefone,
   cancelarAgendamento,
@@ -20,6 +26,7 @@ import {
   type NovaReserva,
 } from '@/services/agenda'
 import {
+  excluirProfissional,
   listarProfissionais,
   listarProfissionaisAtivos,
   salvarProfissional,
@@ -48,6 +55,10 @@ function agoraDoCliente(dataAtual: string, horaAtual: string): Date {
 }
 
 // ---------- Cliente ----------
+
+export async function carregarTelefoneContato(): Promise<string> {
+  return obterTelefoneContato()
+}
 
 export async function carregarCatalogo(): Promise<{
   servicos: Servico[]
@@ -127,8 +138,14 @@ export async function carregarAdmin(): Promise<Resultado<DadosAdmin>> {
       servicos,
       profissionais,
       expediente: configuracao.expediente,
+      telefoneContato: configuracao.telefoneContato,
     },
   }
+}
+
+export async function salvarTelefoneContatoAdmin(telefone: string): Promise<Resultado<string>> {
+  if (!(await sessaoAdminAtiva())) return NAO_AUTORIZADO
+  return salvarTelefoneContato(telefone)
 }
 
 export async function concluirReserva(id: string): Promise<Resultado<AgendamentoDetalhado>> {
@@ -146,6 +163,11 @@ export async function salvarProfissionalAdmin(
 ): Promise<Resultado<Profissional>> {
   if (!(await sessaoAdminAtiva())) return NAO_AUTORIZADO
   return salvarProfissional(dados)
+}
+
+export async function excluirProfissionalAdmin(id: string): Promise<Resultado<null>> {
+  if (!(await sessaoAdminAtiva())) return NAO_AUTORIZADO
+  return excluirProfissional(id)
 }
 
 export async function salvarExpedienteAdmin(

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
+import { TELEFONE_CONTATO_INICIAL } from '@/constants/barbearia'
 import type {
   Agendamento,
   DiaSemana,
@@ -128,10 +129,15 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
       lancar(error)
     },
 
+    async excluirProfissional(id: string) {
+      const { error } = await cliente.from('profissionais').delete().eq('id', id)
+      lancar(error)
+    },
+
     async obterConfiguracao() {
       const { data, error } = await cliente
         .from('configuracao')
-        .select('senha_admin, intervalo_minutos')
+        .select('*')
         .eq('id', 1)
         .single()
       lancar(error)
@@ -139,7 +145,19 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
       return {
         senhaAdmin: String(data.senha_admin),
         intervaloMinutos: Number(data.intervalo_minutos),
+        telefoneContato:
+          typeof data.telefone_contato === 'string' && data.telefone_contato.trim()
+            ? data.telefone_contato.trim()
+            : TELEFONE_CONTATO_INICIAL,
       }
+    },
+
+    async salvarTelefoneContato(telefone: string) {
+      const { error } = await cliente
+        .from('configuracao')
+        .update({ telefone_contato: telefone })
+        .eq('id', 1)
+      lancar(error)
     },
 
     async listarExpediente() {

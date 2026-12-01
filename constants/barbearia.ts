@@ -2,7 +2,8 @@ import type { Configuracao, Profissional, Servico } from '@/models/tipos'
 import { DIAS_SEMANA, type DiaSemana } from '@/models/tipos'
 
 export const SENHA_INICIAL = '1234'
-export const INTERVALO_MINUTOS = 30 as const
+export const INTERVALO_MINUTOS = 30
+export const TELEFONE_CONTATO_INICIAL = '+55 24 99841-9361' as const
 
 export const ROTULO_DIA: Record<DiaSemana, string> = {
   segunda: 'Segunda-feira',
@@ -41,6 +42,7 @@ function diaUtil(inicio: string, fim: string) {
 export const CONFIGURACAO_INICIAL: Configuracao = {
   senhaAdmin: SENHA_INICIAL,
   intervaloMinutos: INTERVALO_MINUTOS,
+  telefoneContato: TELEFONE_CONTATO_INICIAL,
   expediente: {
     segunda: diaUtil('09:00', '19:00'),
     terca: diaUtil('09:00', '19:00'),

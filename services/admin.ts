@@ -12,6 +12,18 @@ export async function obterConfiguracao(): Promise<Configuracao> {
   return { ...configuracao, expediente }
 }
 
+export async function obterTelefoneContato(): Promise<string> {
+  const { telefoneContato } = await obterRepositorio().obterConfiguracao()
+  return telefoneContato
+}
+
+export async function salvarTelefoneContato(telefone: string): Promise<Resultado<string>> {
+  const limpo = telefone.trim()
+  if (!limpo) return { ok: false, mensagem: 'Informe o telefone de contato.' }
+  await obterRepositorio().salvarTelefoneContato(limpo)
+  return { ok: true, valor: limpo }
+}
+
 export async function senhaConfere(senha: string): Promise<boolean> {
   const { senhaAdmin } = await obterRepositorio().obterConfiguracao()
   return senha.trim() === senhaAdmin

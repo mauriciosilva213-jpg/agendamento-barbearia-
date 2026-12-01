@@ -1,10 +1,12 @@
 'use client'
 
-import { CalendarCheck, Clock, Menu, Search, ShieldCheck, X } from 'lucide-react'
+import { CalendarCheck, Clock, Menu, Phone, Search, ShieldCheck, X } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
+import { carregarTelefoneContato } from '@/app/acoes'
+import { TELEFONE_CONTATO_INICIAL } from '@/constants/barbearia'
 import { apenasDigitos, formatarTelefone, telefoneValido } from '@/utils/telefone'
 
 export const CHAVE_CLIENTE_INICIAL = 'barbershop_cliente_inicial'
@@ -20,9 +22,17 @@ export function PaginaInicial() {
   const [menuAberto, setMenuAberto] = useState(false)
   const [nome, setNome] = useState('')
   const [telefone, setTelefone] = useState('')
+  const [telefoneContato, setTelefoneContato] = useState<string>(TELEFONE_CONTATO_INICIAL)
   const [erro, setErro] = useState('')
 
   useEffect(() => {
+    carregarTelefoneContato()
+      .then((valor) => {
+        if (valor) setTelefoneContato(valor)
+      })
+      .catch(() => {
+        // mantém o telefone padrão caso falhe
+      })
     try {
       const salvo = window.localStorage.getItem(CHAVE_CLIENTE_INICIAL)
       if (!salvo) return
@@ -126,10 +136,10 @@ export function PaginaInicial() {
         {/* Conteúdo central */}
         <main className="relative z-10 flex flex-1 flex-col items-center px-6 pt-3 pb-8">
           {/* Linha dourada superior */}
-          <div className="mb-6 h-[1.5px] w-40 bg-gradient-to-r from-transparent via-[#e69b38] to-transparent" />
+          <div className="pulso-linha mb-6 h-[2px] w-40 bg-gradient-to-r from-transparent via-[#e69b38] to-transparent" />
 
           {/* 1 - Logo da barbearia em moldura circular */}
-          <div className="relative flex flex-col items-center">
+          <div className="pulso-logo relative flex flex-col items-center">
             {/* Detalhes losango dourados */}
             <span
               aria-hidden="true"
@@ -144,7 +154,7 @@ export function PaginaInicial() {
               className="absolute right-1 bottom-10 h-2 w-2 rotate-45 bg-[#e69b38]"
             />
 
-            <div className="flex h-52 w-52 items-center justify-center rounded-full border border-dashed border-white/35 bg-[#24212c] p-5 shadow-inner">
+            <div className="flex h-52 w-52 items-center justify-center overflow-hidden rounded-full border border-dashed border-[#e69b38]/60 bg-[#24212c] p-5 shadow-inner">
               <img
                 src="/logo-jg-barbearia.png"
                 alt="João Guilherme Barbearia"
@@ -154,8 +164,8 @@ export function PaginaInicial() {
           </div>
 
           {/* Linha dourada inferior + subtítulo */}
-          <div className="mt-6 h-[1.5px] w-40 bg-gradient-to-r from-transparent via-[#e69b38] to-transparent" />
-          <p className="mt-2.5 text-xs font-medium tracking-[0.22em] text-[#e69b38] uppercase italic">
+          <div className="pulso-linha mt-6 h-[2px] w-40 bg-gradient-to-r from-transparent via-[#e69b38] to-transparent" />
+          <p className="pulso-nome mt-2.5 text-xs font-medium tracking-[0.22em] text-[#e69b38] uppercase italic">
             João Guilherme · Barbearia
           </p>
 
@@ -200,20 +210,66 @@ export function PaginaInicial() {
               </p>
             )}
 
-            <button
-              type="submit"
-              className="mt-2 w-full rounded-full bg-gradient-to-r from-[#e69b38] to-[#f0ad4e] px-6 py-3.5 text-sm font-semibold text-[#1b1922] shadow-lg shadow-[#e69b38]/25 transition hover:brightness-105 active:scale-[0.99]"
-            >
-              Agendar horário
-            </button>
+            {/* Caixa 1: Agende seu corte (com o botão Agendar horário dentro) */}
+            <div className="relative mt-2 overflow-hidden rounded-2xl border border-[#e69b38]/75 bg-gradient-to-br from-[#23202a] via-[#1b1922] to-[#26222e] p-5 shadow-lg shadow-black/40">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full bg-[#e69b38]/10 blur-2xl"
+              />
+              <div className="relative flex flex-col items-center text-center">
+                <h2 className="text-lg leading-tight font-semibold text-white">
+                  Agende seu corte
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-white/65">
+                  Reserve seu horário para um corte de cabelo ou barba.
+                </p>
+                <button
+                  type="submit"
+                  className="mt-4 w-full rounded-full bg-gradient-to-r from-[#e69b38] to-[#f0ad4e] px-5 py-3 text-sm font-semibold text-[#1b1922] shadow-lg shadow-[#e69b38]/25 transition hover:brightness-105 active:scale-[0.99]"
+                >
+                  Agendar horário
+                </button>
+              </div>
+            </div>
           </form>
 
-          <Link
-            href="/consultar"
-            className="mt-4 text-xs text-white/60 transition hover:text-[#e69b38]"
-          >
-            Já tem agendamento? Consultar meus horários
-          </Link>
+          {/* Caixa 2: Consultar meus horários */}
+          <section aria-label="Consultar horários" className="mt-4 w-full">
+            <div className="relative overflow-hidden rounded-2xl border border-[#e69b38]/75 bg-gradient-to-br from-[#23202a] via-[#1b1922] to-[#26222e] p-5 shadow-lg shadow-black/40">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-8 -left-8 h-24 w-24 rounded-full bg-[#e69b38]/10 blur-2xl"
+              />
+              <div className="relative flex flex-col items-center text-center">
+                <h2 className="text-base leading-tight font-extrabold tracking-wide text-white uppercase">
+                  Estilo e horários
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-white/65">
+                  Já tem agendamento? Acompanhe ou cancele seus horários marcados.
+                </p>
+                <Link
+                  href="/consultar"
+                  className="mt-4 inline-flex w-full items-center justify-center rounded-full bg-gradient-to-r from-[#e69b38] to-[#f0ad4e] px-5 py-3 text-sm font-semibold text-[#1b1922] shadow-lg shadow-[#e69b38]/25 transition hover:brightness-105"
+                >
+                  Consultar meus horários
+                </Link>
+              </div>
+            </div>
+          </section>
+
+          {/* Telefone de contato (editável apenas pelo administrador) */}
+          <footer className="mt-5 flex flex-col items-center gap-1 text-center">
+            <span className="text-[10px] font-medium tracking-[0.2em] text-white/45 uppercase">
+              Contato
+            </span>
+            <a
+              href={`tel:${telefoneContato.replace(/[^\d+]/g, '')}`}
+              className="inline-flex items-center gap-2 rounded-full border border-[#e69b38]/35 bg-[#23202a]/90 px-4 py-2 text-xs font-medium text-[#e69b38] transition hover:border-[#e69b38] hover:bg-[#e69b38]/10"
+            >
+              <Phone className="h-3.5 w-3.5" />
+              <span>{telefoneContato}</span>
+            </a>
+          </footer>
         </main>
       </div>
     </div>

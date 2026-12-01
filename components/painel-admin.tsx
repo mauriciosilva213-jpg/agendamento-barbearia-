@@ -7,9 +7,11 @@ import {
   carregarAdmin,
   concluirReserva,
   entrarAdmin,
+  excluirProfissionalAdmin,
   salvarExpedienteAdmin,
   salvarProfissionalAdmin,
   salvarServicoAdmin,
+  salvarTelefoneContatoAdmin,
   sairAdmin,
 } from '@/app/acoes'
 import { Button } from '@/components/ui/button'
@@ -19,13 +21,14 @@ import type { AgendamentoDetalhado, Configuracao, Profissional, Servico } from '
 import { formatarDataCurta, formatarPreco } from '@/utils/tempo'
 import { formatarTelefone } from '@/utils/telefone'
 
-type Aba = 'agenda' | 'servicos' | 'profissionais' | 'expediente'
+type Aba = 'agenda' | 'servicos' | 'profissionais' | 'expediente' | 'contato'
 
 const ABAS: { id: Aba; rotulo: string }[] = [
   { id: 'agenda', rotulo: 'Agenda' },
   { id: 'servicos', rotulo: 'Serviços' },
   { id: 'profissionais', rotulo: 'Profissionais' },
   { id: 'expediente', rotulo: 'Expediente' },
+  { id: 'contato', rotulo: 'Contato' },
 ]
 
 export function PainelAdmin() {
@@ -38,6 +41,7 @@ export function PainelAdmin() {
   const [servicos, setServicos] = useState<Servico[]>([])
   const [profissionais, setProfissionais] = useState<Profissional[]>([])
   const [expediente, setExpediente] = useState<Configuracao['expediente'] | null>(null)
+  const [telefoneContato, setTelefoneContato] = useState('')
   const [aviso, setAviso] = useState('')
 
   async function carregar(): Promise<boolean> {
@@ -51,6 +55,7 @@ export function PainelAdmin() {
     setServicos(resultado.valor.servicos)
     setProfissionais(resultado.valor.profissionais)
     setExpediente(resultado.valor.expediente)
+    setTelefoneContato(resultado.valor.telefoneContato)
     return true
   }
 
@@ -200,6 +205,18 @@ export function PainelAdmin() {
             await carregar()
             return true
           }}
+          onExcluir={async (id) => {
+            const resultado = await excluirProfissionalAdmin(id)
+            if (!resultado.ok) {
+              setErro(resultado.mensagem)
+              setAviso('')
+              return false
+            }
+            setErro('')
+            setAviso('Profissional excluído.')
+            await carregar()
+            return true
+          }}
         />
       ) : null}
 
@@ -219,6 +236,40 @@ export function PainelAdmin() {
             await carregar()
           }}
         />
+      ) : null}
+
+      {aba === 'contato' ? (
+        <form
+          className="flex flex-col gap-3 rounded-xl border border-border p-4"
+          onSubmit={async (event) => {
+            event.preventDefault()
+            const resultado = await salvarTelefoneContatoAdmin(telefoneContato)
+            if (!resultado.ok) {
+              setErro(resultado.mensagem)
+              setAviso('')
+              return
+            }
+            setErro('')
+            setAviso('Telefone de contato atualizado.')
+            await carregar()
+          }}
+        >
+          <h2 className="font-medium">Telefone de contato da barbearia</h2>
+          <p className="text-xs text-muted-foreground">
+            Número exibido na tela inicial. Apenas o administrador pode alterar este contato.
+          </p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              className={`${classeCampo} flex-1`}
+              type="tel"
+              value={telefoneContato}
+              onChange={(event) => setTelefoneContato(event.target.value)}
+              placeholder="+55 24 99841-9361"
+              required
+            />
+            <Button type="submit">Salvar contato</Button>
+          </div>
+        </form>
       ) : null}
     </Pagina>
   )
@@ -388,18 +439,34 @@ function FormServico({
 function FormProfissional({
   profissionais,
   onSalvar,
+  onExcluir,
 }: {
   profissionais: Profissional[]
   onSalvar: (dados: { id?: string; nome: string; ativo: boolean }) => Promise<boolean>
+  onExcluir: (id: string) => Promise<boolean>
 }) {
   const [id, setId] = useState<string>()
   const [nome, setNome] = useState('')
   const [ativo, setAtivo] = useState(true)
+  const [paraExcluir, setParaExcluir] = useState<Profissional | null>(null)
+  const [excluindo, setExcluindo] = useState(false)
 
   function limpar() {
     setId(undefined)
     setNome('')
     setAtivo(true)
+  }
+
+  async function confirmarExclusao() {
+    if (!paraExcluir) return
+    setExcluindo(true)
+    try {
+      const excluiu = await onExcluir(paraExcluir.id)
+      if (excluiu && id === paraExcluir.id) limpar()
+    } finally {
+      setExcluindo(false)
+      setParaExcluir(null)
+    }
   }
 
   return (
@@ -441,23 +508,73 @@ function FormProfissional({
       </form>
       <div className="flex flex-col gap-2">
         {profissionais.map((profissional) => (
-          <button
+          <div
             key={profissional.id}
-            type="button"
-            className="rounded-xl border border-border px-4 py-3 text-left hover:bg-muted"
-            onClick={() => {
-              setId(profissional.id)
-              setNome(profissional.nome)
-              setAtivo(profissional.ativo)
-            }}
+            className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3"
           >
-            <span className="font-medium">{profissional.nome}</span>
-            <span className="mt-1 block text-sm text-muted-foreground">
-              {profissional.ativo ? 'Ativo' : 'Inativo'}
-            </span>
-          </button>
+            <button
+              type="button"
+              className="flex-1 text-left hover:opacity-85"
+              onClick={() => {
+                setId(profissional.id)
+                setNome(profissional.nome)
+                setAtivo(profissional.ativo)
+              }}
+            >
+              <span className="font-medium">{profissional.nome}</span>
+              <span className="mt-1 block text-sm text-muted-foreground">
+                {profissional.ativo ? 'Ativo' : 'Inativo'}
+              </span>
+            </button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="border-red-400/40 text-red-300 hover:bg-red-500/15 hover:text-red-200"
+              onClick={() => setParaExcluir(profissional)}
+            >
+              Excluir
+            </Button>
+          </div>
         ))}
       </div>
+
+      {paraExcluir ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="titulo-excluir-profissional"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-2xl">
+            <h3 id="titulo-excluir-profissional" className="text-lg font-semibold">
+              Excluir profissional?
+            </h3>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Tem certeza que deseja excluir <strong>{paraExcluir.nome}</strong>? Essa ação não pode
+              ser desfeita.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={excluindo}
+                onClick={() => setParaExcluir(null)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={excluindo}
+                onClick={confirmarExclusao}
+              >
+                {excluindo ? 'Excluindo…' : 'Sim, excluir'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

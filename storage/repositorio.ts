@@ -19,7 +19,13 @@ export interface Repositorio {
   salvarServico(servico: Servico): Promise<void>
   listarProfissionais(): Promise<Profissional[]>
   salvarProfissional(profissional: Profissional): Promise<void>
-  obterConfiguracao(): Promise<{ senhaAdmin: string; intervaloMinutos: number }>
+  excluirProfissional(id: string): Promise<void>
+  obterConfiguracao(): Promise<{
+    senhaAdmin: string
+    intervaloMinutos: number
+    telefoneContato: string
+  }>
+  salvarTelefoneContato(telefone: string): Promise<void>
   listarExpediente(): Promise<Expediente>
   salvarExpediente(expediente: Expediente): Promise<void>
   listarAgendamentos(): Promise<Agendamento[]>

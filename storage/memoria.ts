@@ -18,6 +18,7 @@ export function criarRepositorioMemoria(): Repositorio {
   let agendamentos: Agendamento[] = []
   let duracoes = new Map<string, number>()
   let expediente: Expediente = copiar(CONFIGURACAO_INICIAL.expediente)
+  let telefoneContato = CONFIGURACAO_INICIAL.telefoneContato
 
   return {
     async listarServicos() {
@@ -36,11 +37,18 @@ export function criarRepositorioMemoria(): Repositorio {
       if (indice >= 0) profissionais[indice] = copiar(profissional)
       else profissionais = [...profissionais, copiar(profissional)]
     },
+    async excluirProfissional(id) {
+      profissionais = profissionais.filter((item) => item.id !== id)
+    },
     async obterConfiguracao() {
       return {
         senhaAdmin: CONFIGURACAO_INICIAL.senhaAdmin,
         intervaloMinutos: CONFIGURACAO_INICIAL.intervaloMinutos,
+        telefoneContato,
       }
+    },
+    async salvarTelefoneContato(telefone) {
+      telefoneContato = telefone
     },
     async listarExpediente() {
       return copiar(expediente)
