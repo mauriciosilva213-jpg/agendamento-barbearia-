@@ -20,6 +20,9 @@ yarn-error.log*
 .env*
 !.env.example
 
+# supabase CLI (arquivos temporários locais)
+supabase/.temp/
+
 # vercel
 .vercel
 
