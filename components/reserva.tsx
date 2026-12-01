@@ -18,13 +18,11 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
+import { carregarCatalogo, confirmarReserva, horariosParaData } from '@/app/acoes'
 import { CHAVE_CLIENTE_INICIAL } from '@/components/pagina-inicial'
 import type { AgendamentoDetalhado, Profissional, Servico } from '@/models/tipos'
-import { confirmarAgendamento, horariosDisponiveis } from '@/services/agenda'
-import { listarProfissionaisAtivos } from '@/services/profissionais'
-import { listarServicosAtivos } from '@/services/servicos'
 import { formatarTelefone } from '@/utils/telefone'
-import { formatarData, formatarPreco } from '@/utils/tempo'
+import { dataHoraLocalAtual, formatarData, formatarPreco } from '@/utils/tempo'
 
 type Passo = 'servico' | 'profissional' | 'horario' | 'dados' | 'pronto'
 
@@ -56,6 +54,7 @@ export function Reserva() {
   const [data, setData] = useState('')
   const [horario, setHorario] = useState('')
   const [horarios, setHorarios] = useState<string[]>([])
+  const [carregandoHorarios, setCarregandoHorarios] = useState(false)
   const [nome, setNome] = useState('')
   const [telefone, setTelefone] = useState('')
   const [observacoes, setObservacoes] = useState('')
@@ -63,8 +62,12 @@ export function Reserva() {
   const [confirmado, setConfirmado] = useState<AgendamentoDetalhado | null>(null)
 
   useEffect(() => {
-    setServicos(listarServicosAtivos())
-    setProfissionais(listarProfissionaisAtivos())
+    carregarCatalogo()
+      .then((catalogo) => {
+        setServicos(catalogo.servicos)
+        setProfissionais(catalogo.profissionais)
+      })
+      .catch(() => setErro('Não foi possível carregar os serviços. Atualize a página.'))
     try {
       const salvo = window.localStorage.getItem(CHAVE_CLIENTE_INICIAL)
       if (salvo) {
@@ -103,7 +106,27 @@ export function Reserva() {
     setPasso('horario')
   }
 
-  function atualizarData(valor: string) {
+  async function buscarHorarios(dataEscolhida: string) {
+    setCarregandoHorarios(true)
+    try {
+      const { dataAtual, horaAtual } = dataHoraLocalAtual()
+      const livres = await horariosParaData({
+        servicoId,
+        profissionalId,
+        data: dataEscolhida,
+        dataAtual,
+        horaAtual,
+      })
+      setHorarios(livres)
+    } catch {
+      setErro('Não foi possível buscar os horários. Tente de novo.')
+      setHorarios([])
+    } finally {
+      setCarregandoHorarios(false)
+    }
+  }
+
+  async function atualizarData(valor: string) {
     setData(valor)
     setHorario('')
     setErro('')
@@ -111,12 +134,13 @@ export function Reserva() {
       setHorarios([])
       return
     }
-    setHorarios(horariosDisponiveis(servicoId, profissionalId, valor))
+    await buscarHorarios(valor)
   }
 
-  function confirmar(event: React.FormEvent) {
+  async function confirmar(event: React.FormEvent) {
     event.preventDefault()
-    const resultado = confirmarAgendamento({
+    const { dataAtual, horaAtual } = dataHoraLocalAtual()
+    const resultado = await confirmarReserva({
       servicoId,
       profissionalId,
       data,
@@ -124,10 +148,12 @@ export function Reserva() {
       clienteNome: nome,
       telefone,
       observacoes,
+      dataAtual,
+      horaAtual,
     })
     if (!resultado.ok) {
       setErro(resultado.mensagem)
-      if (data) setHorarios(horariosDisponiveis(servicoId, profissionalId, data))
+      if (data) await buscarHorarios(data)
       return
     }
     setConfirmado(resultado.valor)
@@ -136,7 +162,7 @@ export function Reserva() {
     setErro('')
   }
 
-  function novaReserva() {
+  async function novaReserva() {
     setModalFinalizar(false)
     setPasso('servico')
     setServicoId('')
@@ -146,8 +172,9 @@ export function Reserva() {
     setHorarios([])
     setObservacoes('')
     setConfirmado(null)
-    setServicos(listarServicosAtivos())
-    setProfissionais(listarProfissionaisAtivos())
+    const catalogo = await carregarCatalogo()
+    setServicos(catalogo.servicos)
+    setProfissionais(catalogo.profissionais)
   }
 
   return (
@@ -395,7 +422,9 @@ export function Reserva() {
                   </label>
 
                   {data ? (
-                    horarios.length > 0 ? (
+                    carregandoHorarios ? (
+                      <p className="text-xs text-white/60">Buscando horários…</p>
+                    ) : horarios.length > 0 ? (
                       <div className="grid grid-cols-3 gap-2">
                         {horarios.map((item) => (
                           <button

@@ -10,15 +10,15 @@ export interface DadosServico {
   ativo: boolean
 }
 
-export function listarServicos(): Servico[] {
-  return obterRepositorio().lerServicos()
+export async function listarServicos(): Promise<Servico[]> {
+  return obterRepositorio().listarServicos()
 }
 
-export function listarServicosAtivos(): Servico[] {
-  return listarServicos().filter((servico) => servico.ativo)
+export async function listarServicosAtivos(): Promise<Servico[]> {
+  return (await listarServicos()).filter((servico) => servico.ativo)
 }
 
-export function salvarServico(dados: DadosServico): Resultado<Servico> {
+export async function salvarServico(dados: DadosServico): Promise<Resultado<Servico>> {
   const nome = dados.nome.trim()
   if (!nome) return { ok: false, mensagem: 'Informe o nome do serviço.' }
   if (!Number.isInteger(dados.duracaoMinutos) || dados.duracaoMinutos <= 0) {
@@ -29,21 +29,19 @@ export function salvarServico(dados: DadosServico): Resultado<Servico> {
   }
 
   const repositorio = obterRepositorio()
-  const lista = repositorio.lerServicos()
 
   if (dados.id) {
-    const indice = lista.findIndex((servico) => servico.id === dados.id)
-    if (indice < 0) return { ok: false, mensagem: 'Serviço não encontrado.' }
+    const lista = await repositorio.listarServicos()
+    const atual = lista.find((servico) => servico.id === dados.id)
+    if (!atual) return { ok: false, mensagem: 'Serviço não encontrado.' }
     const atualizado: Servico = {
-      ...lista[indice],
+      ...atual,
       nome,
       duracaoMinutos: dados.duracaoMinutos,
       preco: dados.preco,
       ativo: dados.ativo,
     }
-    const proxima = lista.slice()
-    proxima[indice] = atualizado
-    repositorio.gravarServicos(proxima)
+    await repositorio.salvarServico(atualizado)
     return { ok: true, valor: atualizado }
   }
 
@@ -54,6 +52,6 @@ export function salvarServico(dados: DadosServico): Resultado<Servico> {
     preco: dados.preco,
     ativo: dados.ativo,
   }
-  repositorio.gravarServicos([...lista, servico])
+  await repositorio.salvarServico(servico)
   return { ok: true, valor: servico }
 }

@@ -1,14 +1,6 @@
 import type { Configuracao, Profissional, Servico } from '@/models/tipos'
 import { DIAS_SEMANA, type DiaSemana } from '@/models/tipos'
 
-export const CHAVES = {
-  servicos: 'barbershop_services',
-  profissionais: 'barbershop_professionals',
-  agendamentos: 'barbershop_appointments',
-  configuracao: 'barbershop_settings',
-  sessaoAdmin: 'barbershop_admin_session',
-} as const
-
 export const SENHA_INICIAL = '1234'
 export const INTERVALO_MINUTOS = 30 as const
 

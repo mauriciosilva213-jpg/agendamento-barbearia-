@@ -1,19 +1,25 @@
-import { INTERVALO_MINUTOS, ORDEM_DIAS, ROTULO_DIA } from '@/constants/barbearia'
+import { ORDEM_DIAS, ROTULO_DIA } from '@/constants/barbearia'
 import type { Configuracao, Resultado } from '@/models/tipos'
 import { obterRepositorio } from '@/storage'
 import { minutosDoHorario } from '@/utils/tempo'
 
-export function obterConfiguracao(): Configuracao {
-  return obterRepositorio().lerConfiguracao()
+export async function obterConfiguracao(): Promise<Configuracao> {
+  const repositorio = obterRepositorio()
+  const [configuracao, expediente] = await Promise.all([
+    repositorio.obterConfiguracao(),
+    repositorio.listarExpediente(),
+  ])
+  return { ...configuracao, expediente }
 }
 
-export function senhaConfere(senha: string): boolean {
-  return senha.trim() === obterConfiguracao().senhaAdmin
+export async function senhaConfere(senha: string): Promise<boolean> {
+  const { senhaAdmin } = await obterRepositorio().obterConfiguracao()
+  return senha.trim() === senhaAdmin
 }
 
-export function salvarExpediente(
+export async function salvarExpediente(
   expediente: Configuracao['expediente'],
-): Resultado<Configuracao> {
+): Promise<Resultado<Configuracao>> {
   const normalizado = { ...expediente }
 
   for (const dia of ORDEM_DIAS) {
@@ -32,11 +38,6 @@ export function salvarExpediente(
   }
 
   const repositorio = obterRepositorio()
-  const proxima: Configuracao = {
-    ...repositorio.lerConfiguracao(),
-    intervaloMinutos: INTERVALO_MINUTOS,
-    expediente: normalizado,
-  }
-  repositorio.gravarConfiguracao(proxima)
-  return { ok: true, valor: proxima }
+  await repositorio.salvarExpediente(normalizado)
+  return { ok: true, valor: await obterConfiguracao() }
 }

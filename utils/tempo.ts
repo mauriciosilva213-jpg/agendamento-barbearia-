@@ -30,6 +30,20 @@ export function agoraLocalIso(agora = new Date()): string {
   return `${dataLocal(agora)}T${hora}:${minuto}:${segundo}`
 }
 
+/** Data e hora do aparelho que está usando o app, para o servidor saber o que já passou. */
+export function dataHoraLocalAtual(agora = new Date()): { dataAtual: string; horaAtual: string } {
+  const hora = String(agora.getHours()).padStart(2, '0')
+  const minuto = String(agora.getMinutes()).padStart(2, '0')
+  return { dataAtual: dataLocal(agora), horaAtual: `${hora}:${minuto}` }
+}
+
+/** Reconstrói o instante local a partir de data (AAAA-MM-DD) e hora (HH:mm). */
+export function agoraDeDataHora(dataAtual: string, horaAtual: string): Date {
+  const [ano, mes, dia] = dataAtual.split('-').map(Number)
+  const [hora, minuto] = horaAtual.split(':').map(Number)
+  return new Date(ano, mes - 1, dia, hora, minuto, 0, 0)
+}
+
 export function diaDaSemana(data: string): DiaSemana {
   const indice = dataParaDate(data).getDay()
   const ordem: DiaSemana[] = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado']

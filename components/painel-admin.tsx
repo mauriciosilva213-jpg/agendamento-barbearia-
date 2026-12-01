@@ -2,14 +2,20 @@
 
 import { useEffect, useState } from 'react'
 
+import {
+  adminAutenticado,
+  carregarAdmin,
+  concluirReserva,
+  entrarAdmin,
+  salvarExpedienteAdmin,
+  salvarProfissionalAdmin,
+  salvarServicoAdmin,
+  sairAdmin,
+} from '@/app/acoes'
 import { Button } from '@/components/ui/button'
 import { Aviso, Pagina, classeCampo } from '@/components/ui-app'
-import { CHAVES, ORDEM_DIAS, ROTULO_DIA } from '@/constants/barbearia'
+import { ORDEM_DIAS, ROTULO_DIA } from '@/constants/barbearia'
 import type { AgendamentoDetalhado, Configuracao, Profissional, Servico } from '@/models/tipos'
-import { obterConfiguracao, salvarExpediente, senhaConfere } from '@/services/admin'
-import { concluirAgendamento, listarAgenda } from '@/services/agenda'
-import { listarProfissionais, salvarProfissional } from '@/services/profissionais'
-import { listarServicos, salvarServico } from '@/services/servicos'
 import { formatarDataCurta, formatarPreco } from '@/utils/tempo'
 import { formatarTelefone } from '@/utils/telefone'
 
@@ -23,6 +29,7 @@ const ABAS: { id: Aba; rotulo: string }[] = [
 ]
 
 export function PainelAdmin() {
+  const [verificando, setVerificando] = useState(true)
   const [entrou, setEntrou] = useState(false)
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState('')
@@ -33,36 +40,65 @@ export function PainelAdmin() {
   const [expediente, setExpediente] = useState<Configuracao['expediente'] | null>(null)
   const [aviso, setAviso] = useState('')
 
-  function carregar() {
-    setAgenda(listarAgenda())
-    setServicos(listarServicos())
-    setProfissionais(listarProfissionais())
-    setExpediente(obterConfiguracao().expediente)
+  async function carregar(): Promise<boolean> {
+    const resultado = await carregarAdmin()
+    if (!resultado.ok) {
+      setEntrou(false)
+      setErro(resultado.mensagem)
+      return false
+    }
+    setAgenda(resultado.valor.agenda)
+    setServicos(resultado.valor.servicos)
+    setProfissionais(resultado.valor.profissionais)
+    setExpediente(resultado.valor.expediente)
+    return true
   }
 
   useEffect(() => {
-    if (window.sessionStorage.getItem(CHAVES.sessaoAdmin) === 'ok') {
-      setEntrou(true)
-      carregar()
+    let cancelado = false
+    adminAutenticado()
+      .then(async (ativa) => {
+        if (cancelado) return
+        if (ativa) {
+          setEntrou(true)
+          await carregar()
+        }
+      })
+      .finally(() => {
+        if (!cancelado) setVerificando(false)
+      })
+    return () => {
+      cancelado = true
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  function entrar(event: React.FormEvent) {
+  async function entrar(event: React.FormEvent) {
     event.preventDefault()
-    if (!senhaConfere(senha)) {
-      setErro('Senha incorreta.')
+    const resultado = await entrarAdmin(senha)
+    if (!resultado.ok) {
+      setErro(resultado.mensagem)
       return
     }
-    window.sessionStorage.setItem(CHAVES.sessaoAdmin, 'ok')
     setEntrou(true)
     setErro('')
-    carregar()
+    await carregar()
   }
 
-  function sair() {
-    window.sessionStorage.removeItem(CHAVES.sessaoAdmin)
+  async function sair() {
+    await sairAdmin()
     setEntrou(false)
     setSenha('')
+    setErro('')
+    setAviso('')
+  }
+
+  if (verificando) {
+    return (
+      <Pagina titulo="Administração" descricao="Verificando acesso…">
+        <span />
+      </Pagina>
+    )
   }
 
   if (!entrou) {
@@ -119,14 +155,14 @@ export function PainelAdmin() {
       {aba === 'agenda' ? (
         <AgendaLista
           agenda={agenda}
-          onConcluir={(id) => {
-            const resultado = concluirAgendamento(id)
+          onConcluir={async (id) => {
+            const resultado = await concluirReserva(id)
             if (!resultado.ok) {
               setErro(resultado.mensagem)
               return
             }
             setErro('')
-            carregar()
+            await carregar()
           }}
         />
       ) : null}
@@ -134,8 +170,8 @@ export function PainelAdmin() {
       {aba === 'servicos' ? (
         <FormServico
           servicos={servicos}
-          onSalvar={(dados) => {
-            const resultado = salvarServico(dados)
+          onSalvar={async (dados) => {
+            const resultado = await salvarServicoAdmin(dados)
             if (!resultado.ok) {
               setErro(resultado.mensagem)
               setAviso('')
@@ -143,7 +179,7 @@ export function PainelAdmin() {
             }
             setErro('')
             setAviso('Serviço salvo.')
-            carregar()
+            await carregar()
             return true
           }}
         />
@@ -152,8 +188,8 @@ export function PainelAdmin() {
       {aba === 'profissionais' ? (
         <FormProfissional
           profissionais={profissionais}
-          onSalvar={(dados) => {
-            const resultado = salvarProfissional(dados)
+          onSalvar={async (dados) => {
+            const resultado = await salvarProfissionalAdmin(dados)
             if (!resultado.ok) {
               setErro(resultado.mensagem)
               setAviso('')
@@ -161,7 +197,7 @@ export function PainelAdmin() {
             }
             setErro('')
             setAviso('Profissional salvo.')
-            carregar()
+            await carregar()
             return true
           }}
         />
@@ -171,8 +207,8 @@ export function PainelAdmin() {
         <FormExpediente
           expediente={expediente}
           onChange={setExpediente}
-          onSalvar={() => {
-            const resultado = salvarExpediente(expediente)
+          onSalvar={async () => {
+            const resultado = await salvarExpedienteAdmin(expediente)
             if (!resultado.ok) {
               setErro(resultado.mensagem)
               setAviso('')
@@ -180,7 +216,7 @@ export function PainelAdmin() {
             }
             setErro('')
             setAviso('Expediente salvo.')
-            carregar()
+            await carregar()
           }}
         />
       ) : null}
@@ -231,7 +267,13 @@ function FormServico({
   onSalvar,
 }: {
   servicos: Servico[]
-  onSalvar: (dados: { id?: string; nome: string; duracaoMinutos: number; preco: number; ativo: boolean }) => boolean
+  onSalvar: (dados: {
+    id?: string
+    nome: string
+    duracaoMinutos: number
+    preco: number
+    ativo: boolean
+  }) => Promise<boolean>
 }) {
   const [id, setId] = useState<string>()
   const [nome, setNome] = useState('')
@@ -251,9 +293,9 @@ function FormServico({
     <div className="flex flex-col gap-4">
       <form
         className="grid gap-3 rounded-xl border border-border p-4"
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault()
-          const salvou = onSalvar({
+          const salvou = await onSalvar({
             id,
             nome,
             duracaoMinutos: Number(duracao),
@@ -266,7 +308,12 @@ function FormServico({
         <h2 className="font-medium">{id ? 'Editar serviço' : 'Novo serviço'}</h2>
         <label className="flex flex-col gap-1 text-sm">
           Nome
-          <input className={classeCampo} value={nome} onChange={(event) => setNome(event.target.value)} required />
+          <input
+            className={classeCampo}
+            value={nome}
+            onChange={(event) => setNome(event.target.value)}
+            required
+          />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1 text-sm">
@@ -295,7 +342,11 @@ function FormServico({
           </label>
         </div>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={ativo} onChange={(event) => setAtivo(event.target.checked)} />
+          <input
+            type="checkbox"
+            checked={ativo}
+            onChange={(event) => setAtivo(event.target.checked)}
+          />
           Ativo para novas reservas
         </label>
         <div className="flex gap-2">
@@ -324,7 +375,8 @@ function FormServico({
           >
             <span className="font-medium">{servico.nome}</span>
             <span className="mt-1 block text-sm text-muted-foreground">
-              {servico.duracaoMinutos} min · {formatarPreco(servico.preco)} · {servico.ativo ? 'Ativo' : 'Inativo'}
+              {servico.duracaoMinutos} min · {formatarPreco(servico.preco)} ·{' '}
+              {servico.ativo ? 'Ativo' : 'Inativo'}
             </span>
           </button>
         ))}
@@ -338,7 +390,7 @@ function FormProfissional({
   onSalvar,
 }: {
   profissionais: Profissional[]
-  onSalvar: (dados: { id?: string; nome: string; ativo: boolean }) => boolean
+  onSalvar: (dados: { id?: string; nome: string; ativo: boolean }) => Promise<boolean>
 }) {
   const [id, setId] = useState<string>()
   const [nome, setNome] = useState('')
@@ -354,19 +406,28 @@ function FormProfissional({
     <div className="flex flex-col gap-4">
       <form
         className="grid gap-3 rounded-xl border border-border p-4"
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault()
-          const salvou = onSalvar({ id, nome, ativo })
+          const salvou = await onSalvar({ id, nome, ativo })
           if (salvou) limpar()
         }}
       >
         <h2 className="font-medium">{id ? 'Editar profissional' : 'Novo profissional'}</h2>
         <label className="flex flex-col gap-1 text-sm">
           Nome
-          <input className={classeCampo} value={nome} onChange={(event) => setNome(event.target.value)} required />
+          <input
+            className={classeCampo}
+            value={nome}
+            onChange={(event) => setNome(event.target.value)}
+            required
+          />
         </label>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={ativo} onChange={(event) => setAtivo(event.target.checked)} />
+          <input
+            type="checkbox"
+            checked={ativo}
+            onChange={(event) => setAtivo(event.target.checked)}
+          />
           Ativo para novas reservas
         </label>
         <div className="flex gap-2">
@@ -421,7 +482,10 @@ function FormExpediente({
       {ORDEM_DIAS.map((dia) => {
         const bloco = expediente[dia]
         return (
-          <div key={dia} className="grid gap-3 rounded-xl border border-border p-4 sm:grid-cols-[1.2fr_auto_1fr_1fr] sm:items-end">
+          <div
+            key={dia}
+            className="grid gap-3 rounded-xl border border-border p-4 sm:grid-cols-[1.2fr_auto_1fr_1fr] sm:items-end"
+          >
             <label className="flex items-center gap-2 text-sm font-medium">
               <input
                 type="checkbox"
@@ -432,15 +496,17 @@ function FormExpediente({
                     [dia]: {
                       ...bloco,
                       aberto: event.target.checked,
-                      inicio: event.target.checked ? bloco.inicio ?? '09:00' : null,
-                      fim: event.target.checked ? bloco.fim ?? '19:00' : null,
+                      inicio: event.target.checked ? (bloco.inicio ?? '09:00') : null,
+                      fim: event.target.checked ? (bloco.fim ?? '19:00') : null,
                     },
                   })
                 }
               />
               {ROTULO_DIA[dia]}
             </label>
-            <span className="text-sm text-muted-foreground">{bloco.aberto ? 'Aberto' : 'Fechado'}</span>
+            <span className="text-sm text-muted-foreground">
+              {bloco.aberto ? 'Aberto' : 'Fechado'}
+            </span>
             <label className="flex flex-col gap-1 text-sm">
               Início
               <input

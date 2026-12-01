@@ -3,35 +3,74 @@ import {
   PROFISSIONAIS_INICIAIS,
   SERVICOS_INICIAIS,
 } from '@/constants/barbearia'
-import type { Agendamento, Configuracao, Profissional, Servico } from '@/models/tipos'
-import type { Repositorio } from '@/storage/repositorio'
+import type { Agendamento, Profissional, Servico } from '@/models/tipos'
+import { ErroConflitoHorario, type Expediente, type Repositorio } from '@/storage/repositorio'
+import { intervalosCruzam, minutosDoHorario } from '@/utils/tempo'
 
 function copiar<T>(valor: T): T {
   return JSON.parse(JSON.stringify(valor)) as T
 }
 
+/** Repositório em memória, para testes. Replica as regras que o banco aplica. */
 export function criarRepositorioMemoria(): Repositorio {
-  let servicos = copiar(SERVICOS_INICIAIS)
-  let profissionais = copiar(PROFISSIONAIS_INICIAIS)
+  let servicos: Servico[] = copiar(SERVICOS_INICIAIS)
+  let profissionais: Profissional[] = copiar(PROFISSIONAIS_INICIAIS)
   let agendamentos: Agendamento[] = []
-  let configuracao = copiar(CONFIGURACAO_INICIAL)
+  let duracoes = new Map<string, number>()
+  let expediente: Expediente = copiar(CONFIGURACAO_INICIAL.expediente)
 
   return {
-    lerServicos: () => copiar(servicos),
-    gravarServicos: (itens: Servico[]) => {
-      servicos = copiar(itens)
+    async listarServicos() {
+      return copiar(servicos)
     },
-    lerProfissionais: () => copiar(profissionais),
-    gravarProfissionais: (itens: Profissional[]) => {
-      profissionais = copiar(itens)
+    async salvarServico(servico) {
+      const indice = servicos.findIndex((item) => item.id === servico.id)
+      if (indice >= 0) servicos[indice] = copiar(servico)
+      else servicos = [...servicos, copiar(servico)]
     },
-    lerAgendamentos: () => copiar(agendamentos),
-    gravarAgendamentos: (itens: Agendamento[]) => {
-      agendamentos = copiar(itens)
+    async listarProfissionais() {
+      return copiar(profissionais)
     },
-    lerConfiguracao: () => copiar(configuracao),
-    gravarConfiguracao: (proxima: Configuracao) => {
-      configuracao = copiar(proxima)
+    async salvarProfissional(profissional) {
+      const indice = profissionais.findIndex((item) => item.id === profissional.id)
+      if (indice >= 0) profissionais[indice] = copiar(profissional)
+      else profissionais = [...profissionais, copiar(profissional)]
+    },
+    async obterConfiguracao() {
+      return {
+        senhaAdmin: CONFIGURACAO_INICIAL.senhaAdmin,
+        intervaloMinutos: CONFIGURACAO_INICIAL.intervaloMinutos,
+      }
+    },
+    async listarExpediente() {
+      return copiar(expediente)
+    },
+    async salvarExpediente(proximo) {
+      expediente = copiar(proximo)
+    },
+    async listarAgendamentos() {
+      return copiar(agendamentos)
+    },
+    async inserirAgendamento(agendamento, duracaoMinutos) {
+      const inicio = minutosDoHorario(agendamento.horario)
+      const cruza = agendamentos.some(
+        (item) =>
+          item.status === 'Agendado' &&
+          item.profissionalId === agendamento.profissionalId &&
+          item.data === agendamento.data &&
+          intervalosCruzam(
+            inicio,
+            inicio + duracaoMinutos,
+            minutosDoHorario(item.horario),
+            minutosDoHorario(item.horario) + (duracoes.get(item.id) ?? 0),
+          ),
+      )
+      if (cruza && agendamento.status === 'Agendado') throw new ErroConflitoHorario()
+      duracoes.set(agendamento.id, duracaoMinutos)
+      agendamentos = [...agendamentos, copiar(agendamento)]
+    },
+    async atualizarStatus(id, status) {
+      agendamentos = agendamentos.map((item) => (item.id === id ? { ...item, status } : item))
     },
   }
 }

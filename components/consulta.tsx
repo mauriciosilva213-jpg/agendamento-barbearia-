@@ -4,11 +4,18 @@ import { CalendarCheck, Clock, Home, Menu, Search, ShieldCheck, User, X } from '
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
+import { cancelarReserva, consultarPorTelefone } from '@/app/acoes'
 import { CHAVE_CLIENTE_INICIAL } from '@/components/pagina-inicial'
 import type { AgendamentoDetalhado } from '@/models/tipos'
-import { buscarPorTelefone, cancelarAgendamento } from '@/services/agenda'
 import { formatarTelefone } from '@/utils/telefone'
-import { formatarData, formatarPreco, horarioJaPassou } from '@/utils/tempo'
+import {
+  dataHoraLocalAtual,
+  formatarData,
+  formatarPreco,
+  horarioJaPassou,
+} from '@/utils/tempo'
+
+const MSG_FALHA = 'Não foi possível consultar agora. Tente de novo em instantes.'
 
 const ITENS_MENU = [
   { href: '/', rotulo: 'Início', icone: Home },
@@ -32,33 +39,38 @@ export function Consulta() {
       if (dados.nome) setNomeUsuario(dados.nome)
       if (dados.telefone) {
         setTelefone(dados.telefone)
-        setLista(buscarPorTelefone(dados.telefone))
         setBuscou(true)
+        consultarPorTelefone(dados.telefone).then(setLista).catch(() => setErro(MSG_FALHA))
       }
     } catch {
       // ignora erro de leitura
     }
   }, [])
 
-  function buscar(event: React.FormEvent) {
+  async function buscar(event: React.FormEvent) {
     event.preventDefault()
     setErro('')
-    const encontrados = buscarPorTelefone(telefone)
-    setLista(encontrados)
-    setBuscou(true)
-    if (!nomeUsuario && encontrados[0]?.clienteNome) {
-      setNomeUsuario(encontrados[0].clienteNome)
+    try {
+      const encontrados = await consultarPorTelefone(telefone)
+      setLista(encontrados)
+      setBuscou(true)
+      if (!nomeUsuario && encontrados[0]?.clienteNome) {
+        setNomeUsuario(encontrados[0].clienteNome)
+      }
+    } catch {
+      setErro(MSG_FALHA)
     }
   }
 
-  function cancelar(id: string) {
-    const resultado = cancelarAgendamento(id)
+  async function cancelar(id: string) {
+    const { dataAtual, horaAtual } = dataHoraLocalAtual()
+    const resultado = await cancelarReserva(id, dataAtual, horaAtual)
     if (!resultado.ok) {
       setErro(resultado.mensagem)
       return
     }
     setErro('')
-    setLista(buscarPorTelefone(telefone))
+    setLista(await consultarPorTelefone(telefone))
   }
 
   const nomeExibicao = nomeUsuario.trim() || lista[0]?.clienteNome || 'visitante'

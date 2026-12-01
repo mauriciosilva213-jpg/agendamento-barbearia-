@@ -8,32 +8,30 @@ export interface DadosProfissional {
   ativo: boolean
 }
 
-export function listarProfissionais(): Profissional[] {
-  return obterRepositorio().lerProfissionais()
+export async function listarProfissionais(): Promise<Profissional[]> {
+  return obterRepositorio().listarProfissionais()
 }
 
-export function listarProfissionaisAtivos(): Profissional[] {
-  return listarProfissionais().filter((profissional) => profissional.ativo)
+export async function listarProfissionaisAtivos(): Promise<Profissional[]> {
+  return (await listarProfissionais()).filter((profissional) => profissional.ativo)
 }
 
-export function salvarProfissional(dados: DadosProfissional): Resultado<Profissional> {
+export async function salvarProfissional(dados: DadosProfissional): Promise<Resultado<Profissional>> {
   const nome = dados.nome.trim()
   if (!nome) return { ok: false, mensagem: 'Informe o nome do profissional.' }
 
   const repositorio = obterRepositorio()
-  const lista = repositorio.lerProfissionais()
 
   if (dados.id) {
-    const indice = lista.findIndex((profissional) => profissional.id === dados.id)
-    if (indice < 0) return { ok: false, mensagem: 'Profissional não encontrado.' }
-    const atualizado: Profissional = { ...lista[indice], nome, ativo: dados.ativo }
-    const proxima = lista.slice()
-    proxima[indice] = atualizado
-    repositorio.gravarProfissionais(proxima)
+    const lista = await repositorio.listarProfissionais()
+    const atual = lista.find((profissional) => profissional.id === dados.id)
+    if (!atual) return { ok: false, mensagem: 'Profissional não encontrado.' }
+    const atualizado: Profissional = { ...atual, nome, ativo: dados.ativo }
+    await repositorio.salvarProfissional(atualizado)
     return { ok: true, valor: atualizado }
   }
 
   const profissional: Profissional = { id: criarId(), nome, ativo: dados.ativo }
-  repositorio.gravarProfissionais([...lista, profissional])
+  await repositorio.salvarProfissional(profissional)
   return { ok: true, valor: profissional }
 }

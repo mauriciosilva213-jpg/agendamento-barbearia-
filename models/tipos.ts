@@ -49,7 +49,14 @@ export interface ExpedienteDia {
 
 export interface Configuracao {
   senhaAdmin: string
-  intervaloMinutos: 30
+  intervaloMinutos: number
+  expediente: Record<DiaSemana, ExpedienteDia>
+}
+
+export interface DadosAdmin {
+  agenda: AgendamentoDetalhado[]
+  servicos: Servico[]
+  profissionais: Profissional[]
   expediente: Record<DiaSemana, ExpedienteDia>
 }
 
