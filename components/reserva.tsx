@@ -77,6 +77,7 @@ export function Reserva() {
   const [filtroAberto, setFiltroAberto] = useState(false)
   const [painelTodosServicos, setPainelTodosServicos] = useState(false)
   const [servicos, setServicos] = useState<Servico[]>([])
+  const [carregandoServicos, setCarregandoServicos] = useState(true)
   const [profissionais, setProfissionais] = useState<Profissional[]>([])
   const [passo, setPasso] = useState<Passo>('servico')
   const [servicoId, setServicoId] = useState('')
@@ -98,6 +99,7 @@ export function Reserva() {
         setProfissionais(catalogo.profissionais)
       })
       .catch(() => setErro('Não foi possível carregar os serviços. Atualize a página.'))
+      .finally(() => setCarregandoServicos(false))
     try {
       const salvo = window.localStorage.getItem(CHAVE_CLIENTE_INICIAL)
       if (salvo) {
@@ -429,7 +431,9 @@ export function Reserva() {
                   </div>
 
                   {servicosFiltrados.length === 0 ? (
-                    <p className="text-sm text-white/60">Nenhum serviço encontrado.</p>
+                    <p className="text-sm text-white/60">
+                      {carregandoServicos ? 'Carregando serviços…' : 'Nenhum serviço encontrado.'}
+                    </p>
                   ) : (
                     <div className="flex flex-col gap-3">
                       {servicosVisiveis.map((item) => {

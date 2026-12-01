@@ -1,6 +1,6 @@
 'use client'
 
-import { CalendarCheck, Clock, Home, Menu, Search, ShieldCheck, User, X } from 'lucide-react'
+import { CalendarCheck, Clock, Home, Menu, ShieldCheck, User, X } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
@@ -41,13 +41,26 @@ export function Consulta() {
       if (dados.nome) setNomeUsuario(dados.nome)
       if (dados.telefone) {
         setTelefone(dados.telefone)
-        setBuscou(true)
-        consultarPorTelefone(dados.telefone).then(setLista).catch(() => setErro(MSG_FALHA))
+        consultarPorTelefone(dados.telefone)
+          .then((encontrados) => {
+            setLista(encontrados)
+            setBuscou(true)
+          })
+          .catch(() => setErro(MSG_FALHA))
       }
     } catch {
       // ignora erro de leitura
     }
   }, [])
+
+  useEffect(() => {
+    if (!paraCancelar) return
+    function aoPressionarTecla(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !cancelando) setParaCancelar(null)
+    }
+    window.addEventListener('keydown', aoPressionarTecla)
+    return () => window.removeEventListener('keydown', aoPressionarTecla)
+  }, [paraCancelar, cancelando])
 
   async function buscar(event: React.FormEvent) {
     event.preventDefault()
@@ -98,7 +111,7 @@ export function Consulta() {
           className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/[0.06] via-transparent to-black/25"
         />
 
-        {/* Barra superior: Menu hambúrguer + Barra de busca por telefone */}
+        {/* Barra superior: Menu hambúrguer. A busca por telefone fica na seção Meus horários. */}
         <header className="relative z-20 flex items-center gap-3 px-6 pt-6 pb-3">
           <button
             type="button"
@@ -109,26 +122,6 @@ export function Consulta() {
           >
             {menuAberto ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
-
-          <form onSubmit={buscar} className="relative flex-1">
-            <input
-              type="tel"
-              inputMode="tel"
-              value={telefone}
-              onChange={(event) => setTelefone(event.target.value)}
-              placeholder="(24) 99817-9981"
-              aria-label="Telefone usado na reserva"
-              required
-              className="w-full rounded-full bg-white py-2 pr-10 pl-4 text-sm text-[#2e2b36] placeholder:text-[#2e2b36]/45 focus:outline-none focus:ring-2 focus:ring-[#e69b38]"
-            />
-            <button
-              type="submit"
-              aria-label="Consultar horários"
-              className="absolute top-1/2 right-2.5 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-[#2e2b36]/75 transition hover:text-[#2e2b36]"
-            >
-              <Search className="h-4 w-4" />
-            </button>
-          </form>
         </header>
 
         {/* Menu suspenso */}
