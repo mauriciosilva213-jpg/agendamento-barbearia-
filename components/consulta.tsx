@@ -30,6 +30,8 @@ export function Consulta() {
   const [buscou, setBuscou] = useState(false)
   const [lista, setLista] = useState<AgendamentoDetalhado[]>([])
   const [erro, setErro] = useState('')
+  const [paraCancelar, setParaCancelar] = useState<AgendamentoDetalhado | null>(null)
+  const [cancelando, setCancelando] = useState(false)
 
   useEffect(() => {
     try {
@@ -59,6 +61,17 @@ export function Consulta() {
       }
     } catch {
       setErro(MSG_FALHA)
+    }
+  }
+
+  async function confirmarCancelamento() {
+    if (!paraCancelar) return
+    setCancelando(true)
+    try {
+      await cancelar(paraCancelar.id)
+    } finally {
+      setCancelando(false)
+      setParaCancelar(null)
     }
   }
 
@@ -240,7 +253,7 @@ export function Consulta() {
                     {podeCancelar ? (
                       <button
                         type="button"
-                        onClick={() => cancelar(item.id)}
+                        onClick={() => setParaCancelar(item)}
                         className="mt-3 rounded-lg border border-red-400/40 bg-red-500/15 px-3 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-500/25"
                       >
                         Cancelar horário
@@ -252,6 +265,49 @@ export function Consulta() {
             </div>
           </section>
         </main>
+
+        {/* Janela de confirmação antes de cancelar */}
+        {paraCancelar && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titulo-confirmar-cancelamento"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm"
+          >
+            <div className="relative w-full max-w-sm rounded-3xl border border-[#e69b38]/35 bg-[#2e2b36] p-6 text-white shadow-2xl">
+              <h2
+                id="titulo-confirmar-cancelamento"
+                className="text-xl font-semibold italic text-[#e69b38]"
+              >
+                Confirmar cancelamento?
+              </h2>
+              <p className="mt-2 text-sm text-white/80">
+                {paraCancelar.servicoNome} com {paraCancelar.profissionalNome} em{' '}
+                {formatarData(paraCancelar.data)} às {paraCancelar.horario}.
+              </p>
+              <p className="mt-1 text-xs text-white/60">Esse horário ficará livre para outros clientes.</p>
+
+              <div className="mt-5 flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  onClick={confirmarCancelamento}
+                  disabled={cancelando}
+                  className="w-full rounded-full bg-red-500/80 px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-red-500 disabled:opacity-60"
+                >
+                  {cancelando ? 'Cancelando…' : 'Sim, cancelar horário'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setParaCancelar(null)}
+                  disabled={cancelando}
+                  className="w-full rounded-full border border-[#e69b38]/50 bg-[#23202a] px-5 py-2.5 text-sm font-medium text-[#e69b38] transition hover:bg-[#e69b38]/10 disabled:opacity-60"
+                >
+                  Não, voltar
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
