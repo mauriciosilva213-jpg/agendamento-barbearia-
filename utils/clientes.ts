@@ -109,6 +109,24 @@ export function gerarLinkWhatsapp(cliente: ClienteHistorico): string {
   return `https://wa.me/${numeroComDdi}?text=${texto}`
 }
 
+export function montarMensagemLembreteAgendamento(item: AgendamentoDetalhado): string {
+  const dataBr = formatarDataCurta(item.data)
+  return (
+    `Olá, ${item.clienteNome}! Lembrete do seu agendamento na BarberGold:\n\n` +
+    `Serviço: ${item.servicoNome}\n` +
+    `Profissional: ${item.profissionalNome}\n` +
+    `Data: ${dataBr} às ${item.horario}\n\n` +
+    `Te esperamos! Caso precise cancelar ou remarcar, avise com antecedência.`
+  )
+}
+
+export function gerarLinkWhatsappLembrete(item: AgendamentoDetalhado): string {
+  const digitos = apenasDigitos(item.telefone)
+  const numeroComDdi = digitos.startsWith('55') ? digitos : `55${digitos}`
+  const texto = encodeURIComponent(montarMensagemLembreteAgendamento(item))
+  return `https://wa.me/${numeroComDdi}?text=${texto}`
+}
+
 function escaparCsv(valor: string): string {
   if (/[;"\n\r]/.test(valor)) {
     return `"${valor.replace(/"/g, '""')}"`

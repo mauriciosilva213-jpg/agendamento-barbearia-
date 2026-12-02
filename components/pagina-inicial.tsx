@@ -100,11 +100,11 @@ export function PaginaInicial() {
             {menuAberto ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
 
-          <div className="flex items-center justify-center rounded-xl border border-[#C58A2B] bg-[#38353F]/60 px-3 py-1.5 shadow-sm shadow-[#C58A2B]/20">
+          <div className="flex flex-1 items-center justify-center px-2">
             <img
               src="/logo-barbergold-horizontal.png"
               alt="BarberGold Gestão Inteligente"
-              className="h-8 w-auto max-w-[185px] object-contain"
+              className="h-10 w-auto max-w-full object-contain"
             />
           </div>
 

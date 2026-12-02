@@ -7,6 +7,11 @@ import { useEffect, useState } from 'react'
 import { cancelarReserva, consultarPorTelefone } from '@/app/acoes'
 import { CHAVE_CLIENTE_INICIAL } from '@/components/pagina-inicial'
 import type { AgendamentoDetalhado } from '@/models/tipos'
+import {
+  lerPoliticaMulta,
+  POLITICA_MULTA_PADRAO,
+  type PoliticaMultaCancelamento,
+} from '@/utils/politica-multa'
 import { formatarTelefone } from '@/utils/telefone'
 import {
   dataHoraLocalAtual,
@@ -16,7 +21,7 @@ import {
   horarioJaPassou,
 } from '@/utils/tempo'
 
-const CINCO_HORAS_MS = 5 * 60 * 60 * 1000
+const HORA_MS = 60 * 60 * 1000
 
 const MSG_FALHA = 'Não foi possível consultar agora. Tente de novo em instantes.'
 
@@ -35,6 +40,12 @@ export function Consulta() {
   const [erro, setErro] = useState('')
   const [paraCancelar, setParaCancelar] = useState<AgendamentoDetalhado | null>(null)
   const [cancelando, setCancelando] = useState(false)
+  const [politicaMulta, setPoliticaMulta] =
+    useState<PoliticaMultaCancelamento>(POLITICA_MULTA_PADRAO)
+
+  useEffect(() => {
+    setPoliticaMulta(lerPoliticaMulta())
+  }, [])
 
   useEffect(() => {
     try {
@@ -294,13 +305,15 @@ export function Consulta() {
               </p>
               <p className="mt-1 text-xs text-white/60">Esse horário ficará livre para outros clientes.</p>
 
-              {dataParaDate(paraCancelar.data, paraCancelar.horario).getTime() - Date.now() <=
-              CINCO_HORAS_MS ? (
+              {politicaMulta.ativa &&
+              dataParaDate(paraCancelar.data, paraCancelar.horario).getTime() - Date.now() <
+                politicaMulta.horasAntecedencia * HORA_MS ? (
                 <div
                   role="alert"
                   className="mt-3 rounded-xl border border-amber-400/50 bg-amber-500/15 px-3.5 py-2.5 text-xs font-medium text-amber-200"
                 >
-                  Atenção, sujeito a pagar 50% do valor do serviço no próximo atendimento!
+                  Atenção, sujeito a pagar {politicaMulta.percentual}% do valor do serviço no próximo
+                  atendimento!
                 </div>
               ) : null}
 

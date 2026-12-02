@@ -24,8 +24,15 @@ import { dataHoraLocalAtual, formatarDataCurta, formatarPreco } from '@/utils/te
 import { formatarTelefone } from '@/utils/telefone'
 import { calcularResumoConcluidos, gerarPlanilhaCsv } from '@/utils/relatorio-financeiro'
 import {
+  lerPoliticaMulta,
+  POLITICA_MULTA_PADRAO,
+  salvarPoliticaMulta,
+  type PoliticaMultaCancelamento,
+} from '@/utils/politica-multa'
+import {
   construirHistoricoClientes,
   gerarLinkWhatsapp,
+  gerarLinkWhatsappLembrete,
   gerarPlanilhaClientesCsv,
   montarMensagemWhatsappRetorno,
   type ClienteHistorico,
@@ -65,6 +72,13 @@ export function PainelAdmin() {
   const [expediente, setExpediente] = useState<Configuracao['expediente'] | null>(null)
   const [telefoneContato, setTelefoneContato] = useState('')
   const [aviso, setAviso] = useState('')
+  const [janelaMultaAberta, setJanelaMultaAberta] = useState(false)
+  const [politicaMulta, setPoliticaMulta] =
+    useState<PoliticaMultaCancelamento>(POLITICA_MULTA_PADRAO)
+
+  useEffect(() => {
+    setPoliticaMulta(lerPoliticaMulta())
+  }, [])
 
   async function carregar(): Promise<boolean> {
     const resultado = await carregarAdmin()
@@ -171,10 +185,36 @@ export function PainelAdmin() {
             </Button>
           ))}
         </div>
-        <Button type="button" variant="ghost" onClick={sair}>
-          Sair
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setJanelaMultaAberta(true)}
+          >
+            Multa ({politicaMulta.ativa ? `${politicaMulta.percentual}% · ${politicaMulta.horasAntecedencia}h` : 'Desativada'})
+          </Button>
+          <Button type="button" variant="ghost" onClick={sair}>
+            Sair
+          </Button>
+        </div>
       </div>
+
+      {janelaMultaAberta ? (
+        <JanelaPoliticaMulta
+          politicaInicial={politicaMulta}
+          onFechar={() => setJanelaMultaAberta(false)}
+          onSalvar={(nova) => {
+            salvarPoliticaMulta(nova)
+            setPoliticaMulta(nova)
+            setJanelaMultaAberta(false)
+            setAviso(
+              nova.ativa
+                ? `Multa de cancelamento ativada (${nova.percentual}% com menos de ${nova.horasAntecedencia}h de antecedência).`
+                : 'Multa de cancelamento desativada.',
+            )
+          }}
+        />
+      ) : null}
 
       {erro ? <Aviso>{erro}</Aviso> : null}
       {aviso ? <p className="text-sm text-muted-foreground">{aviso}</p> : null}
@@ -459,9 +499,20 @@ function AgendaLista({
               </p>
               {item.observacoes ? <p className="mt-2 text-sm">{item.observacoes}</p> : null}
               {item.status === 'Agendado' ? (
-                <Button type="button" className="mt-3" onClick={() => onConcluir(item.id)}>
-                  Concluir atendimento
-                </Button>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <Button type="button" onClick={() => onConcluir(item.id)}>
+                    Concluir atendimento
+                  </Button>
+                  <a
+                    href={gerarLinkWhatsappLembrete(item)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-600/15 px-3 text-sm font-medium text-emerald-300 transition hover:bg-emerald-600/25"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    Enviar lembrete
+                  </a>
+                </div>
               ) : null}
             </article>
           ))}
@@ -1356,5 +1407,122 @@ function FormExpediente({
         Salvar expediente
       </Button>
     </form>
+  )
+}
+
+function JanelaPoliticaMulta({
+  politicaInicial,
+  onFechar,
+  onSalvar,
+}: {
+  politicaInicial: PoliticaMultaCancelamento
+  onFechar: () => void
+  onSalvar: (politica: PoliticaMultaCancelamento) => void
+}) {
+  const [ativa, setAtiva] = useState(politicaInicial.ativa)
+  const [horas, setHoras] = useState(String(politicaInicial.horasAntecedencia))
+  const [percentual, setPercentual] = useState(String(politicaInicial.percentual))
+
+  useEffect(() => {
+    function aoPressionarTecla(event: KeyboardEvent) {
+      if (event.key === 'Escape') onFechar()
+    }
+    window.addEventListener('keydown', aoPressionarTecla)
+    return () => window.removeEventListener('keydown', aoPressionarTecla)
+  }, [onFechar])
+
+  function salvar(event: React.FormEvent) {
+    event.preventDefault()
+    const horasNum = Math.max(0, Math.min(48, Number(horas) || 0))
+    const percNum = Math.max(0, Math.min(100, Number(percentual) || 0))
+    onSalvar({
+      ativa,
+      horasAntecedencia: horasNum,
+      percentual: percNum,
+    })
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="titulo-politica-multa"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm"
+    >
+      <div className="relative w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="titulo-politica-multa" className="text-lg font-semibold">
+              Multa por cancelamento (opcional)
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              A cobrança da multa fica a critério do administrador.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onFechar}
+            aria-label="Fechar janela"
+            className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <form className="mt-4 flex flex-col gap-4" onSubmit={salvar}>
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-border p-3 text-sm">
+            <span>Exibir aviso de multa ao cliente</span>
+            <input
+              type="checkbox"
+              checked={ativa}
+              onChange={(event) => setAtiva(event.target.checked)}
+              className="h-4 w-4 accent-[#e69b38]"
+            />
+          </label>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1 text-sm">
+              Limite de antecedência (horas)
+              <input
+                className={classeCampo}
+                type="number"
+                min={0}
+                max={48}
+                step={0.5}
+                disabled={!ativa}
+                value={horas}
+                onChange={(event) => setHoras(event.target.value)}
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              Percentual da multa (%)
+              <input
+                className={classeCampo}
+                type="number"
+                min={0}
+                max={100}
+                step={5}
+                disabled={!ativa}
+                value={percentual}
+                onChange={(event) => setPercentual(event.target.value)}
+              />
+            </label>
+          </div>
+
+          <p className="text-xs text-muted-foreground">
+            {ativa
+              ? `Se o cliente cancelar com menos de ${horas || 0}h de antecedência, verá o aviso de multa de ${percentual || 0}% no próximo atendimento.`
+              : 'Com a multa desativada, nenhum aviso de cobrança será exibido ao cliente.'}
+          </p>
+
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={onFechar}>
+              Cancelar
+            </Button>
+            <Button type="submit">Salvar</Button>
+          </div>
+        </form>
+      </div>
+    </div>
   )
 }
