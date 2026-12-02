@@ -102,7 +102,7 @@ export function PaginaInicial() {
 
           <div className="flex flex-1 items-center justify-center px-2">
             <img
-              src="/logo-barbergold-horizontal.png"
+              src="/brand/barbergold-logo-horizontal.png"
               alt="BarberGold Gestão Inteligente"
               className="h-10 w-auto max-w-full object-contain"
             />
