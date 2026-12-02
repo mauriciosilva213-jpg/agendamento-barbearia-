@@ -88,23 +88,31 @@ export function PaginaInicial() {
           className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/[0.06] via-transparent to-black/25"
         />
 
-        {/* Barra superior: Menu hambúrguer + Busca (Meus horários) */}
-        <header className="relative z-20 flex items-center justify-between px-6 pt-6 pb-2">
+        {/* Barra superior: Menu hambúrguer + Logo BarberGold + Busca (Meus horários) */}
+        <header className="relative z-20 flex items-center justify-between gap-2 px-6 pt-6 pb-2">
           <button
             type="button"
             onClick={() => setMenuAberto((aberto) => !aberto)}
             aria-label={menuAberto ? 'Fechar menu' : 'Abrir menu'}
             aria-expanded={menuAberto}
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-[#e69b38] transition hover:bg-white/10"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#e69b38] transition hover:bg-white/10"
           >
             {menuAberto ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
+
+          <div className="flex items-center justify-center rounded-xl border border-[#C58A2B] bg-[#38353F]/60 px-3 py-1.5 shadow-sm shadow-[#C58A2B]/20">
+            <img
+              src="/logo-barbergold-horizontal.png"
+              alt="BarberGold Gestão Inteligente"
+              className="h-8 w-auto max-w-[185px] object-contain"
+            />
+          </div>
 
           <Link
             href="/consultar"
             aria-label="Consultar meus horários"
             title="Meus horários"
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-white/80 transition hover:bg-white/10 hover:text-white"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white/80 transition hover:bg-white/10 hover:text-white"
           >
             <Search className="h-5 w-5" />
           </Link>

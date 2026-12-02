@@ -182,6 +182,7 @@ export function PainelAdmin() {
       {aba === 'agenda' ? (
         <AgendaLista
           agenda={agenda}
+          profissionais={profissionais}
           onConcluir={async (id) => {
             const resultado = await concluirReserva(id)
             if (!resultado.ok) {
@@ -305,38 +306,167 @@ export function PainelAdmin() {
 
 function AgendaLista({
   agenda,
+  profissionais,
   onConcluir,
 }: {
   agenda: AgendamentoDetalhado[]
+  profissionais: Profissional[]
   onConcluir: (id: string) => void
 }) {
+  const [busca, setBusca] = useState('')
+  const [dataFiltro, setDataFiltro] = useState('')
+  const [profissionalFiltro, setProfissionalFiltro] = useState('todos')
+  const [statusFiltro, setStatusFiltro] = useState<'Todos' | AgendamentoDetalhado['status']>('Todos')
+
   if (agenda.length === 0) {
     return <p className="text-sm text-muted-foreground">A agenda ainda está vazia.</p>
   }
 
+  const termo = busca.trim().toLowerCase()
+  const termoDigitos = termo.replace(/\D/g, '')
+
+  const filtrados = agenda.filter((item) => {
+    if (statusFiltro !== 'Todos' && item.status !== statusFiltro) return false
+    if (profissionalFiltro !== 'todos' && item.profissionalId !== profissionalFiltro) return false
+    if (dataFiltro && item.data !== dataFiltro) return false
+    if (termo) {
+      const bateNome = item.clienteNome.toLowerCase().includes(termo)
+      const bateTelefone = termoDigitos ? item.telefone.includes(termoDigitos) : false
+      const bateServico = item.servicoNome.toLowerCase().includes(termo)
+      if (!bateNome && !bateTelefone && !bateServico) return false
+    }
+    return true
+  })
+
+  const contagens = {
+    Todos: agenda.length,
+    Agendado: agenda.filter((i) => i.status === 'Agendado').length,
+    Concluído: agenda.filter((i) => i.status === 'Concluído').length,
+    Cancelado: agenda.filter((i) => i.status === 'Cancelado').length,
+  }
+
+  const temFiltroAtivo =
+    Boolean(busca.trim()) ||
+    Boolean(dataFiltro) ||
+    profissionalFiltro !== 'todos' ||
+    statusFiltro !== 'Todos'
+
+  function filtrarHoje() {
+    const hoje = new Date()
+    const iso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`
+    setDataFiltro(iso)
+  }
+
+  function limparFiltros() {
+    setBusca('')
+    setDataFiltro('')
+    setProfissionalFiltro('todos')
+    setStatusFiltro('Todos')
+  }
+
   return (
-    <div className="flex flex-col gap-3">
-      {agenda.map((item) => (
-        <article key={item.id} className="rounded-xl border border-border bg-card p-4">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <h2 className="font-medium">{item.clienteNome}</h2>
-            <span className="text-sm text-muted-foreground">{item.status}</span>
-          </div>
-          <p className="mt-1 text-sm">{formatarTelefone(item.telefone)}</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {item.servicoNome} · {item.profissionalNome}
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {formatarDataCurta(item.data)} · {item.horario} · {formatarPreco(item.preco)}
-          </p>
-          {item.observacoes ? <p className="mt-2 text-sm">{item.observacoes}</p> : null}
-          {item.status === 'Agendado' ? (
-            <Button type="button" className="mt-3" onClick={() => onConcluir(item.id)}>
-              Concluir atendimento
+    <div className="flex flex-col gap-4">
+      <section
+        aria-label="Filtros da agenda"
+        className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          {(['Todos', 'Agendado', 'Concluído', 'Cancelado'] as const).map((status) => (
+            <Button
+              key={status}
+              type="button"
+              size="sm"
+              variant={statusFiltro === status ? 'default' : 'outline'}
+              onClick={() => setStatusFiltro(status)}
+            >
+              {status} ({contagens[status]})
             </Button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          <input
+            type="search"
+            value={busca}
+            onChange={(event) => setBusca(event.target.value)}
+            placeholder="Buscar cliente, telefone ou serviço…"
+            className={classeCampo}
+          />
+
+          <select
+            aria-label="Filtrar por profissional"
+            value={profissionalFiltro}
+            onChange={(event) => setProfissionalFiltro(event.target.value)}
+            className={classeCampo}
+          >
+            <option value="todos">Todos os profissionais</option>
+            {profissionais.map((prof) => (
+              <option key={prof.id} value={prof.id}>
+                {prof.nome}
+              </option>
+            ))}
+          </select>
+
+          <div className="flex gap-2">
+            <input
+              type="date"
+              aria-label="Filtrar por data"
+              value={dataFiltro}
+              onChange={(event) => setDataFiltro(event.target.value)}
+              className={`${classeCampo} flex-1 [color-scheme:dark]`}
+            />
+            <Button type="button" variant="outline" size="sm" onClick={filtrarHoje}>
+              Hoje
+            </Button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span>
+            Mostrando {filtrados.length} de {agenda.length}{' '}
+            {agenda.length === 1 ? 'agendamento' : 'agendamentos'}
+          </span>
+          {temFiltroAtivo ? (
+            <button
+              type="button"
+              onClick={limparFiltros}
+              className="font-medium text-amber-400 hover:underline"
+            >
+              Limpar filtros
+            </button>
           ) : null}
-        </article>
-      ))}
+        </div>
+      </section>
+
+      {filtrados.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Nenhum agendamento encontrado com os filtros selecionados.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {filtrados.map((item) => (
+            <article key={item.id} className="rounded-xl border border-border bg-card p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <h2 className="font-medium">{item.clienteNome}</h2>
+                <span className="text-sm text-muted-foreground">{item.status}</span>
+              </div>
+              <p className="mt-1 text-sm">{formatarTelefone(item.telefone)}</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {item.servicoNome} · {item.profissionalNome}
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {formatarDataCurta(item.data)} · {item.horario} · {formatarPreco(item.preco)}
+              </p>
+              {item.observacoes ? <p className="mt-2 text-sm">{item.observacoes}</p> : null}
+              {item.status === 'Agendado' ? (
+                <Button type="button" className="mt-3" onClick={() => onConcluir(item.id)}>
+                  Concluir atendimento
+                </Button>
+              ) : null}
+            </article>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
