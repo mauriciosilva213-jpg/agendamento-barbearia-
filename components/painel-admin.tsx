@@ -1,6 +1,6 @@
 'use client'
 
-import { Download, MessageCircle } from 'lucide-react'
+import { Bot, Download, MessageCircle, Send, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import {
@@ -9,6 +9,7 @@ import {
   concluirReserva,
   entrarAdmin,
   excluirProfissionalAdmin,
+  reagendarAutomaticoAdmin,
   salvarExpedienteAdmin,
   salvarProfissionalAdmin,
   salvarServicoAdmin,
@@ -19,22 +20,32 @@ import { Button } from '@/components/ui/button'
 import { Aviso, Pagina, classeCampo } from '@/components/ui-app'
 import { ORDEM_DIAS, ROTULO_DIA } from '@/constants/barbearia'
 import type { AgendamentoDetalhado, Configuracao, Profissional, Servico } from '@/models/tipos'
-import { formatarDataCurta, formatarPreco } from '@/utils/tempo'
+import { dataHoraLocalAtual, formatarDataCurta, formatarPreco } from '@/utils/tempo'
 import { formatarTelefone } from '@/utils/telefone'
 import { calcularResumoConcluidos, gerarPlanilhaCsv } from '@/utils/relatorio-financeiro'
 import {
   construirHistoricoClientes,
   gerarLinkWhatsapp,
   gerarPlanilhaClientesCsv,
+  montarMensagemWhatsappRetorno,
+  type ClienteHistorico,
 } from '@/utils/clientes'
 
 const CHAVE_ALIQUOTA_IMPOSTO = 'barbershop_aliquota_imposto'
-const CHAVE_DIAS_RETORNO = 'barbershop_dias_retorno'
+const CHAVE_DIAS_RETORNO = 'barbershop_dias_retorno_7'
 
-type Aba = 'agenda' | 'clientes' | 'servicos' | 'profissionais' | 'expediente' | 'contato'
+type Aba =
+  | 'agenda'
+  | 'contabilidade'
+  | 'clientes'
+  | 'servicos'
+  | 'profissionais'
+  | 'expediente'
+  | 'contato'
 
 const ABAS: { id: Aba; rotulo: string }[] = [
   { id: 'agenda', rotulo: 'Agenda' },
+  { id: 'contabilidade', rotulo: 'Contabilidade' },
   { id: 'clientes', rotulo: 'Clientes' },
   { id: 'servicos', rotulo: 'Serviços' },
   { id: 'profissionais', rotulo: 'Profissionais' },
@@ -183,7 +194,11 @@ export function PainelAdmin() {
         />
       ) : null}
 
-      {aba === 'clientes' ? <HistoricoClientes agenda={agenda} /> : null}
+      {aba === 'contabilidade' ? <ContabilidadePainel agenda={agenda} /> : null}
+
+      {aba === 'clientes' ? (
+        <HistoricoClientes agenda={agenda} onAtualizarAgenda={carregar} />
+      ) : null}
 
       {aba === 'servicos' ? (
         <FormServico
@@ -295,6 +310,38 @@ function AgendaLista({
   agenda: AgendamentoDetalhado[]
   onConcluir: (id: string) => void
 }) {
+  if (agenda.length === 0) {
+    return <p className="text-sm text-muted-foreground">A agenda ainda está vazia.</p>
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {agenda.map((item) => (
+        <article key={item.id} className="rounded-xl border border-border bg-card p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <h2 className="font-medium">{item.clienteNome}</h2>
+            <span className="text-sm text-muted-foreground">{item.status}</span>
+          </div>
+          <p className="mt-1 text-sm">{formatarTelefone(item.telefone)}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {item.servicoNome} · {item.profissionalNome}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {formatarDataCurta(item.data)} · {item.horario} · {formatarPreco(item.preco)}
+          </p>
+          {item.observacoes ? <p className="mt-2 text-sm">{item.observacoes}</p> : null}
+          {item.status === 'Agendado' ? (
+            <Button type="button" className="mt-3" onClick={() => onConcluir(item.id)}>
+              Concluir atendimento
+            </Button>
+          ) : null}
+        </article>
+      ))}
+    </div>
+  )
+}
+
+function ContabilidadePainel({ agenda }: { agenda: AgendamentoDetalhado[] }) {
   const [aliquotaTexto, setAliquotaTexto] = useState('6')
 
   useEffect(() => {
@@ -334,10 +381,6 @@ function AgendaLista({
     link.click()
     document.body.removeChild(link)
     URL.revokeObjectURL(url)
-  }
-
-  if (agenda.length === 0) {
-    return <p className="text-sm text-muted-foreground">A agenda ainda está vazia.</p>
   }
 
   return (
@@ -406,36 +449,57 @@ function AgendaLista({
         </div>
       </section>
 
-      <div className="flex flex-col gap-3">
-        {agenda.map((item) => (
-          <article key={item.id} className="rounded-xl border border-border bg-card p-4">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <h2 className="font-medium">{item.clienteNome}</h2>
-              <span className="text-sm text-muted-foreground">{item.status}</span>
-            </div>
-            <p className="mt-1 text-sm">{formatarTelefone(item.telefone)}</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {item.servicoNome} · {item.profissionalNome}
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {formatarDataCurta(item.data)} · {item.horario} · {formatarPreco(item.preco)}
-            </p>
-            {item.observacoes ? <p className="mt-2 text-sm">{item.observacoes}</p> : null}
-            {item.status === 'Agendado' ? (
-              <Button type="button" className="mt-3" onClick={() => onConcluir(item.id)}>
-                Concluir atendimento
-              </Button>
-            ) : null}
-          </article>
-        ))}
-      </div>
+      {resumo.itens.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Nenhum serviço concluído ainda para contabilizar.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-sm font-medium text-muted-foreground">
+            Atendimentos contabilizados ({resumo.itens.length})
+          </h3>
+          {resumo.itens.map((item) => {
+            const impostoItem = Number(item.preco || 0) * (resumo.aliquotaImposto / 100)
+            const liquidoItem = Number(item.preco || 0) - impostoItem
+            return (
+              <article
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-3.5 text-sm"
+              >
+                <div>
+                  <p className="font-medium">
+                    {item.servicoNome} · {item.clienteNome}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatarDataCurta(item.data)} às {item.horario} · {item.profissionalNome}
+                  </p>
+                </div>
+                <div className="text-right text-xs">
+                  <p className="font-medium">{formatarPreco(item.preco)}</p>
+                  <p className="text-muted-foreground">
+                    Imposto: {formatarPreco(impostoItem)} · Líquido:{' '}
+                    <span className="text-emerald-400">{formatarPreco(liquidoItem)}</span>
+                  </p>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
 
-function HistoricoClientes({ agenda }: { agenda: AgendamentoDetalhado[] }) {
+function HistoricoClientes({
+  agenda,
+  onAtualizarAgenda,
+}: {
+  agenda: AgendamentoDetalhado[]
+  onAtualizarAgenda: () => Promise<boolean>
+}) {
   const [busca, setBusca] = useState('')
-  const [diasTexto, setDiasTexto] = useState('15')
+  const [diasTexto, setDiasTexto] = useState('7')
+  const [clienteSimulado, setClienteSimulado] = useState<ClienteHistorico | null>(null)
 
   useEffect(() => {
     try {
@@ -456,7 +520,7 @@ function HistoricoClientes({ agenda }: { agenda: AgendamentoDetalhado[] }) {
   }
 
   const diasNumero = Number(diasTexto)
-  const diasValidos = Number.isFinite(diasNumero) && diasNumero >= 1 ? Math.round(diasNumero) : 15
+  const diasValidos = Number.isFinite(diasNumero) && diasNumero >= 1 ? Math.round(diasNumero) : 7
   const todosClientes = construirHistoricoClientes(agenda, diasValidos)
   const termo = busca.trim().toLowerCase()
   const clientes = termo
@@ -550,15 +614,26 @@ function HistoricoClientes({ agenda }: { agenda: AgendamentoDetalhado[] }) {
                   </p>
                 </div>
 
-                <a
-                  href={gerarLinkWhatsapp(cliente)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  <span>Enviar WhatsApp</span>
-                </a>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setClienteSimulado(cliente)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/25"
+                  >
+                    <Bot className="h-4 w-4" />
+                    <span>Testar automático</span>
+                  </button>
+
+                  <a
+                    href={gerarLinkWhatsapp(cliente)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    <span>Enviar WhatsApp</span>
+                  </a>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-2 rounded-lg border border-border/70 bg-background/40 p-3 text-xs sm:grid-cols-2">
@@ -597,6 +672,214 @@ function HistoricoClientes({ agenda }: { agenda: AgendamentoDetalhado[] }) {
           ))}
         </div>
       )}
+      {clienteSimulado ? (
+        <SimuladorWhatsappModal
+          cliente={clienteSimulado}
+          onFechar={() => setClienteSimulado(null)}
+          onAgendado={async () => {
+            await onAtualizarAgenda()
+          }}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+interface MensagemSimulada {
+  autor: 'barbearia' | 'cliente'
+  texto: string
+}
+
+function SimuladorWhatsappModal({
+  cliente,
+  onFechar,
+  onAgendado,
+}: {
+  cliente: ClienteHistorico
+  onFechar: () => void
+  onAgendado: () => Promise<void>
+}) {
+  const [mensagens, setMensagens] = useState<MensagemSimulada[]>(() => [
+    { autor: 'barbearia', texto: montarMensagemWhatsappRetorno(cliente) },
+  ])
+  const [resposta, setResposta] = useState('')
+  const [enviando, setEnviando] = useState(false)
+  const [encerrado, setEncerrado] = useState(false)
+
+  useEffect(() => {
+    function aoPressionarTecla(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !enviando) onFechar()
+    }
+    window.addEventListener('keydown', aoPressionarTecla)
+    return () => window.removeEventListener('keydown', aoPressionarTecla)
+  }, [enviando, onFechar])
+
+  async function enviarRespostaCliente(textoBruto: string) {
+    const texto = textoBruto.trim()
+    if (!texto || enviando) return
+
+    setMensagens((atuais) => [...atuais, { autor: 'cliente', texto }])
+    setResposta('')
+
+    const primeiroNome = cliente.nome.trim().split(/\s+/)[0] || cliente.nome
+
+    if (texto === '1') {
+      setEnviando(true)
+      try {
+        const { dataAtual, horaAtual } = dataHoraLocalAtual()
+        const resultado = await reagendarAutomaticoAdmin({
+          servicoId: cliente.ultimoServicoId,
+          profissionalId: cliente.ultimoProfissionalId,
+          data: cliente.proximaDataSugerida,
+          horario: cliente.ultimoHorario,
+          clienteNome: cliente.nome,
+          telefone: cliente.telefone,
+          dataAtual,
+          horaAtual,
+        })
+
+        if (resultado.ok) {
+          setMensagens((atuais) => [
+            ...atuais,
+            {
+              autor: 'barbearia',
+              texto: `Perfeito, ${primeiroNome}! Seu novo horário de ${resultado.valor.servicoNome} com ${resultado.valor.profissionalNome} foi reagendado automaticamente para ${formatarDataCurta(resultado.valor.data)} às ${resultado.valor.horario}. Até lá!`,
+            },
+          ])
+          setEncerrado(true)
+          await onAgendado()
+        } else {
+          setMensagens((atuais) => [
+            ...atuais,
+            {
+              autor: 'barbearia',
+              texto: `Não foi possível reagendar automaticamente para ${formatarDataCurta(cliente.proximaDataSugerida)} às ${cliente.ultimoHorario}: ${resultado.mensagem} Por favor, escolha outro horário pelo nosso app!`,
+            },
+          ])
+        }
+      } catch {
+        setMensagens((atuais) => [
+          ...atuais,
+          {
+            autor: 'barbearia',
+            texto: 'Ocorreu um erro ao tentar reagendar automaticamente. Tente novamente.',
+          },
+        ])
+      } finally {
+        setEnviando(false)
+      }
+      return
+    }
+
+    if (texto === '2') {
+      setMensagens((atuais) => [
+        ...atuais,
+        {
+          autor: 'barbearia',
+          texto: `Tudo bem, ${primeiroNome}! Mensagem desconsiderada. Quando quiser cortar o cabelo, é só chamar ou agendar pelo app. Até a próxima!`,
+        },
+      ])
+      setEncerrado(true)
+      return
+    }
+
+    setMensagens((atuais) => [
+      ...atuais,
+      {
+        autor: 'barbearia',
+        texto: 'Não entendi sua resposta. Digite 1 para reagendar ou digite 2 para desconsiderar a mensagem.',
+      },
+    ])
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="titulo-simulador-whatsapp"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4 backdrop-blur-sm"
+    >
+      <div className="flex w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
+        <div className="flex items-center justify-between border-b border-border bg-emerald-950/60 px-4 py-3">
+          <div>
+            <h2 id="titulo-simulador-whatsapp" className="text-sm font-semibold text-white">
+              Simulador WhatsApp · {cliente.nome}
+            </h2>
+            <p className="text-xs text-emerald-300/80">
+              {formatarTelefone(cliente.telefone)} · Teste automático (opções 1 e 2)
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onFechar}
+            disabled={enviando}
+            aria-label="Fechar simulador"
+            className="rounded-lg p-1.5 text-white/70 transition hover:bg-white/10 hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="flex max-h-80 flex-col gap-2.5 overflow-y-auto bg-[#12181c] p-4">
+          {mensagens.map((msg, idx) => (
+            <div
+              key={idx}
+              className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-line ${
+                msg.autor === 'barbearia'
+                  ? 'self-start rounded-tl-none bg-[#202c33] text-white/90'
+                  : 'self-end rounded-tr-none bg-emerald-700 text-white'
+              }`}
+            >
+              {msg.texto}
+            </div>
+          ))}
+        </div>
+
+        <div className="flex flex-col gap-2 border-t border-border bg-card p-3">
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={enviando || encerrado}
+              onClick={() => enviarRespostaCliente('1')}
+            >
+              Simular cliente: 1 (Reagendar)
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={enviando || encerrado}
+              onClick={() => enviarRespostaCliente('2')}
+            >
+              Simular cliente: 2 (Desconsiderar)
+            </Button>
+          </div>
+
+          <form
+            className="flex gap-2"
+            onSubmit={(event) => {
+              event.preventDefault()
+              enviarRespostaCliente(resposta)
+            }}
+          >
+            <input
+              type="text"
+              value={resposta}
+              onChange={(event) => setResposta(event.target.value)}
+              disabled={enviando || encerrado}
+              placeholder={
+                encerrado ? 'Conversa encerrada.' : 'Digite 1, 2 ou outra resposta do cliente…'
+              }
+              className={`${classeCampo} flex-1 text-xs`}
+            />
+            <Button type="submit" size="sm" disabled={enviando || encerrado || !resposta.trim()}>
+              <Send className="h-3.5 w-3.5" />
+            </Button>
+          </form>
+        </div>
+      </div>
     </div>
   )
 }

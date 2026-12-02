@@ -21,8 +21,10 @@ import {
   cancelarAgendamento,
   concluirAgendamento,
   confirmarAgendamento,
+  datasDisponiveis,
   horariosDisponiveis,
   listarAgenda,
+  type DataDisponivel,
   type NovaReserva,
 } from '@/services/agenda'
 import {
@@ -69,6 +71,19 @@ export async function carregarCatalogo(): Promise<{
     listarProfissionaisAtivos(),
   ])
   return { servicos, profissionais }
+}
+
+export async function datasDisponiveisParaReserva(entrada: {
+  servicoId: string
+  profissionalId: string
+  dataAtual: string
+  horaAtual: string
+}): Promise<DataDisponivel[]> {
+  return datasDisponiveis(
+    entrada.servicoId,
+    entrada.profissionalId,
+    agoraDoCliente(entrada.dataAtual, entrada.horaAtual),
+  )
 }
 
 export async function horariosParaData(entrada: {
@@ -175,4 +190,18 @@ export async function salvarExpedienteAdmin(
 ): Promise<Resultado<Configuracao>> {
   if (!(await sessaoAdminAtiva())) return NAO_AUTORIZADO
   return salvarExpediente(expediente)
+}
+
+export async function reagendarAutomaticoAdmin(
+  entrada: NovaReserva & { dataAtual: string; horaAtual: string },
+): Promise<Resultado<AgendamentoDetalhado>> {
+  if (!(await sessaoAdminAtiva())) return NAO_AUTORIZADO
+  return confirmarAgendamento(
+    {
+      ...entrada,
+      observacoes: entrada.observacoes || 'Reagendamento automático via WhatsApp (opção 1)',
+    },
+    entrada.dataAtual,
+    entrada.horaAtual,
+  )
 }

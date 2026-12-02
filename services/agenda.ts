@@ -42,6 +42,74 @@ function detalhar(
   }
 }
 
+export interface DataDisponivel {
+  data: string
+  dataFormatada: string
+  diaSemana: string
+}
+
+const ROTULO_SEMANA_EXTENSO: Record<string, string> = {
+  segunda: 'segunda-feira',
+  terca: 'terça-feira',
+  quarta: 'quarta-feira',
+  quinta: 'quinta-feira',
+  sexta: 'sexta-feira',
+  sabado: 'sábado',
+  domingo: 'domingo',
+}
+
+export async function datasDisponiveis(
+  servicoId: string,
+  profissionalId: string,
+  agora: Date,
+  quantidadeDias = 14,
+): Promise<DataDisponivel[]> {
+  const repositorio = obterRepositorio()
+  const [servicos, profissionais, expediente, configuracao, agendamentos] = await Promise.all([
+    repositorio.listarServicos(),
+    repositorio.listarProfissionais(),
+    repositorio.listarExpediente(),
+    repositorio.obterConfiguracao(),
+    repositorio.listarAgendamentos(),
+  ])
+
+  const servico = servicos.find((item) => item.id === servicoId && item.ativo)
+  const profissional = profissionais.find((item) => item.id === profissionalId && item.ativo)
+  if (!servico || !profissional) return []
+
+  const resultado: DataDisponivel[] = []
+  const base = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate())
+
+  for (let offset = 0; offset < quantidadeDias; offset += 1) {
+    const atual = new Date(base)
+    atual.setDate(base.getDate() + offset)
+    const ano = atual.getFullYear()
+    const mes = String(atual.getMonth() + 1).padStart(2, '0')
+    const dia = String(atual.getDate()).padStart(2, '0')
+    const dataIso = `${ano}-${mes}-${dia}`
+    const chaveDia = diaDaSemana(dataIso)
+
+    const livres = gerarHorarios({
+      expediente: expediente[chaveDia],
+      intervaloMinutos: configuracao.intervaloMinutos,
+      duracaoMinutos: servico.duracaoMinutos,
+      data: dataIso,
+      agora,
+      ocupados: intervalosOcupados(agendamentos, servicos, profissionalId, dataIso),
+    })
+
+    if (livres.length > 0) {
+      resultado.push({
+        data: dataIso,
+        dataFormatada: `${dia}/${mes}/${ano}`,
+        diaSemana: ROTULO_SEMANA_EXTENSO[chaveDia] ?? chaveDia,
+      })
+    }
+  }
+
+  return resultado
+}
+
 export async function horariosDisponiveis(
   servicoId: string,
   profissionalId: string,

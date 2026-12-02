@@ -20,11 +20,17 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
-import { carregarCatalogo, confirmarReserva, horariosParaData } from '@/app/acoes'
+import {
+  carregarCatalogo,
+  confirmarReserva,
+  datasDisponiveisParaReserva,
+  horariosParaData,
+} from '@/app/acoes'
 import { CHAVE_CLIENTE_INICIAL } from '@/components/pagina-inicial'
 import type { AgendamentoDetalhado, Profissional, Servico } from '@/models/tipos'
+import type { DataDisponivel } from '@/services/agenda'
 import { formatarTelefone } from '@/utils/telefone'
 import { dataHoraLocalAtual, formatarData, formatarPreco } from '@/utils/tempo'
 
@@ -83,13 +89,17 @@ export function Reserva() {
   const [servicoId, setServicoId] = useState('')
   const [profissionalId, setProfissionalId] = useState('')
   const [data, setData] = useState('')
+  const [datasLivres, setDatasLivres] = useState<DataDisponivel[]>([])
+  const [carregandoDatas, setCarregandoDatas] = useState(false)
   const [horario, setHorario] = useState('')
   const [horarios, setHorarios] = useState<string[]>([])
   const [carregandoHorarios, setCarregandoHorarios] = useState(false)
+  const secaoHorariosRef = useRef<HTMLDivElement | null>(null)
   const [nome, setNome] = useState('')
   const [telefone, setTelefone] = useState('')
   const [observacoes, setObservacoes] = useState('')
   const [erro, setErro] = useState('')
+  const [confirmando, setConfirmando] = useState(false)
   const [confirmado, setConfirmado] = useState<AgendamentoDetalhado | null>(null)
 
   useEffect(() => {
@@ -138,11 +148,29 @@ export function Reserva() {
     setPasso('profissional')
   }
 
-  function escolherProfissional(id: string) {
+  async function escolherProfissional(id: string) {
     setProfissionalId(id)
+    setData('')
     setHorario('')
+    setHorarios([])
     setErro('')
     setPasso('horario')
+    setCarregandoDatas(true)
+    try {
+      const { dataAtual, horaAtual } = dataHoraLocalAtual()
+      const disponiveis = await datasDisponiveisParaReserva({
+        servicoId,
+        profissionalId: id,
+        dataAtual,
+        horaAtual,
+      })
+      setDatasLivres(disponiveis)
+    } catch {
+      setErro('Não foi possível carregar as datas disponíveis. Tente de novo.')
+      setDatasLivres([])
+    } finally {
+      setCarregandoDatas(false)
+    }
   }
 
   async function buscarHorarios(dataEscolhida: string) {
@@ -174,31 +202,52 @@ export function Reserva() {
       return
     }
     await buscarHorarios(valor)
+    secaoHorariosRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }
 
   async function confirmar(event: React.FormEvent) {
     event.preventDefault()
-    const { dataAtual, horaAtual } = dataHoraLocalAtual()
-    const resultado = await confirmarReserva({
-      servicoId,
-      profissionalId,
-      data,
-      horario,
-      clienteNome: nome,
-      telefone,
-      observacoes,
-      dataAtual,
-      horaAtual,
-    })
-    if (!resultado.ok) {
-      setErro(resultado.mensagem)
-      if (data) await buscarHorarios(data)
-      return
-    }
-    setConfirmado(resultado.valor)
-    setPasso('pronto')
-    setModalFinalizar(true)
+    if (confirmando) return
+    setConfirmando(true)
     setErro('')
+    try {
+      const { dataAtual, horaAtual } = dataHoraLocalAtual()
+      const resultado = await confirmarReserva({
+        servicoId,
+        profissionalId,
+        data,
+        horario,
+        clienteNome: nome,
+        telefone,
+        observacoes,
+        dataAtual,
+        horaAtual,
+      })
+      if (!resultado.ok) {
+        setErro(resultado.mensagem)
+        if (data) await buscarHorarios(data)
+        return
+      }
+      try {
+        window.localStorage.setItem(
+          CHAVE_CLIENTE_INICIAL,
+          JSON.stringify({
+            nome: resultado.valor.clienteNome,
+            telefone: formatarTelefone(resultado.valor.telefone),
+          }),
+        )
+      } catch {
+        // ignora erro de escrita no storage
+      }
+      setConfirmado(resultado.valor)
+      setPasso('pronto')
+      setModalFinalizar(true)
+      setErro('')
+    } catch {
+      setErro('Não foi possível confirmar o agendamento agora. Tente novamente.')
+    } finally {
+      setConfirmando(false)
+    }
   }
 
   async function novaReserva() {
@@ -207,6 +256,7 @@ export function Reserva() {
     setServicoId('')
     setProfissionalId('')
     setData('')
+    setDatasLivres([])
     setHorario('')
     setHorarios([])
     setObservacoes('')
@@ -632,46 +682,77 @@ export function Reserva() {
                     </p>
                   </div>
 
-                  <label className="flex flex-col gap-1.5 text-xs text-white/75">
-                    Escolha a data
-                    <input
-                      type="date"
-                      min={dataMinima}
-                      value={data}
-                      onChange={(event) => atualizarData(event.target.value)}
-                      className="w-full rounded-xl border border-white/15 bg-[#23202a] px-3.5 py-2.5 text-sm text-white focus:border-[#e69b38] focus:outline-none [color-scheme:dark]"
-                    />
-                  </label>
-
-                  {data ? (
-                    carregandoHorarios ? (
-                      <p className="text-xs text-white/60">Buscando horários…</p>
-                    ) : horarios.length > 0 ? (
-                      <div className="grid grid-cols-3 gap-2">
-                        {horarios.map((item) => (
-                          <button
-                            key={item}
-                            type="button"
-                            onClick={() => {
-                              setHorario(item)
-                              setErro('')
-                              setPasso('dados')
-                            }}
-                            className={`rounded-xl border px-3 py-2 text-sm font-medium transition ${
-                              item === horario
-                                ? 'border-[#e69b38] bg-[#e69b38] text-[#1b1922]'
-                                : 'border-white/10 bg-[#3b3745] text-white hover:border-[#e69b38]/60'
-                            }`}
-                          >
-                            {item}
-                          </button>
-                        ))}
+                  <div className="flex flex-col gap-2">
+                    <span className="text-xs text-white/75">Escolha a data</span>
+                    {carregandoDatas ? (
+                      <p className="text-xs text-white/60">Buscando datas disponíveis…</p>
+                    ) : datasLivres.length > 0 ? (
+                      <div className="grid grid-cols-2 gap-2.5">
+                        {datasLivres.map((item) => {
+                          const selecionada = item.data === data
+                          return (
+                            <button
+                              key={item.data}
+                              type="button"
+                              aria-pressed={selecionada}
+                              onClick={() => atualizarData(item.data)}
+                              className={`flex flex-col items-center justify-center rounded-xl border px-3 py-3 text-center transition ${
+                                selecionada
+                                  ? 'border-[#e69b38] bg-[#e69b38] text-[#1b1922] shadow-md shadow-[#e69b38]/20'
+                                  : 'border-white/10 bg-[#3b3745] text-white hover:border-[#e69b38]/60'
+                              }`}
+                            >
+                              <span className="text-sm font-semibold">{item.dataFormatada}</span>
+                              <span
+                                className={`mt-0.5 text-xs ${
+                                  selecionada ? 'text-[#1b1922]/85' : 'text-white/65'
+                                }`}
+                              >
+                                {item.diaSemana}
+                              </span>
+                            </button>
+                          )
+                        })}
                       </div>
                     ) : (
                       <p className="text-xs text-white/60">
-                        Não há horário livre neste dia para esse serviço.
+                        Não há datas disponíveis para esse serviço e profissional no momento.
                       </p>
-                    )
+                    )}
+                  </div>
+
+                  {data ? (
+                    <div ref={secaoHorariosRef} className="flex flex-col gap-2">
+                      <span className="text-xs text-white/75">Horários disponíveis</span>
+                      {carregandoHorarios ? (
+                        <p className="text-xs text-white/60">Buscando horários…</p>
+                      ) : horarios.length > 0 ? (
+                        <div className="grid grid-cols-3 gap-2">
+                          {horarios.map((item) => (
+                            <button
+                              key={item}
+                              type="button"
+                              onClick={() => {
+                                setHorario(item)
+                                setErro('')
+                                setPasso('dados')
+                              }}
+                              className={`rounded-xl border px-3 py-2 text-sm font-medium transition ${
+                                item === horario
+                                  ? 'border-[#e69b38] bg-[#e69b38] text-[#1b1922]'
+                                  : 'border-white/10 bg-[#3b3745] text-white hover:border-[#e69b38]/60'
+                              }`}
+                            >
+                              {item}
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-white/60">
+                          Não há horário livre neste dia para esse serviço.
+                        </p>
+                      )}
+                    </div>
                   ) : null}
                 </section>
               )}
@@ -759,22 +840,32 @@ export function Reserva() {
                   id="titulo-modal-finalizar"
                   className="mt-4 text-xl font-semibold italic text-[#e69b38]"
                 >
-                  Reserva confirmada!
+                  Agendamento Confirmado!
                 </h2>
                 <p className="mt-1 text-xs text-white/70">
                   Tudo certo, {primeiroNome}. Seu horário está garantido.
                 </p>
               </div>
 
-              <div className="mt-5 rounded-2xl border border-white/10 bg-[#3b3745] p-4 text-sm">
-                <p className="font-semibold text-white">{confirmado.servicoNome}</p>
-                <p className="mt-1 text-xs text-white/75">
-                  {confirmado.profissionalNome} · {formatarData(confirmado.data)} ·{' '}
-                  {confirmado.horario}
+              <div className="mt-5 space-y-2 rounded-2xl border border-white/10 bg-[#3b3745] p-4 text-sm text-white/90">
+                <p>
+                  <span className="font-semibold text-white">Serviço:</span>{' '}
+                  {confirmado.servicoNome}
                 </p>
-                <div className="my-2.5 h-px bg-white/10" />
-                <p className="text-xs text-white/90">
-                  {confirmado.clienteNome} · {formatarTelefone(confirmado.telefone)}
+                <p>
+                  <span className="font-semibold text-white">Data:</span>{' '}
+                  <span className="capitalize">{formatarData(confirmado.data)}</span>
+                </p>
+                <p>
+                  <span className="font-semibold text-white">Horário:</span> {confirmado.horario}
+                </p>
+                <p>
+                  <span className="font-semibold text-white">Cliente:</span>{' '}
+                  {confirmado.clienteNome}
+                </p>
+                <p>
+                  <span className="font-semibold text-white">Profissional:</span>{' '}
+                  {confirmado.profissionalNome}
                 </p>
               </div>
 

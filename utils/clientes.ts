@@ -19,6 +19,9 @@ export interface ClienteHistorico {
   ultimaData: string
   ultimoHorario: string
   ultimoServico: string
+  ultimoServicoId: string
+  ultimoProfissionalId: string
+  ultimoProfissionalNome: string
   proximaDataSugerida: string
   historico: RegistroHistoricoCliente[]
 }
@@ -37,7 +40,7 @@ export function somarDias(dataIso: string, dias: number): string {
  */
 export function construirHistoricoClientes(
   agenda: AgendamentoDetalhado[],
-  diasRetorno = 15,
+  diasRetorno = 7,
 ): ClienteHistorico[] {
   const mapa = new Map<string, AgendamentoDetalhado[]>()
 
@@ -66,6 +69,9 @@ export function construirHistoricoClientes(
       ultimaData: ultimo.data,
       ultimoHorario: ultimo.horario,
       ultimoServico: ultimo.servicoNome,
+      ultimoServicoId: ultimo.servicoId,
+      ultimoProfissionalId: ultimo.profissionalId,
+      ultimoProfissionalNome: ultimo.profissionalNome,
       proximaDataSugerida: somarDias(ultimo.data, diasRetorno),
       historico: ordenados.map((item) => ({
         id: item.id,
@@ -91,8 +97,8 @@ export function montarMensagemWhatsappRetorno(cliente: ClienteHistorico): string
   return (
     `Olá, ${primeiroNome}! Aqui é da João Guilherme Barbearia. ` +
     `Seu último atendimento (${cliente.ultimoServico}) foi em ${ultimaDataBr} às ${cliente.ultimoHorario}. ` +
-    `Que tal já garantirmos o próximo para o dia ${proximaDataBr} às ${cliente.ultimoHorario}? ` +
-    `Responda por aqui ou agende direto pelo nosso aplicativo!`
+    `Que tal já garantirmos o próximo para o dia ${proximaDataBr} às ${cliente.ultimoHorario}?\n\n` +
+    `Digite *1* para reagendar ou digite *2* para desconsiderar a mensagem.`
   )
 }
 

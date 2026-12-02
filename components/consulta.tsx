@@ -10,10 +10,13 @@ import type { AgendamentoDetalhado } from '@/models/tipos'
 import { formatarTelefone } from '@/utils/telefone'
 import {
   dataHoraLocalAtual,
+  dataParaDate,
   formatarData,
   formatarPreco,
   horarioJaPassou,
 } from '@/utils/tempo'
+
+const CINCO_HORAS_MS = 5 * 60 * 60 * 1000
 
 const MSG_FALHA = 'Não foi possível consultar agora. Tente de novo em instantes.'
 
@@ -290,6 +293,16 @@ export function Consulta() {
                 {formatarData(paraCancelar.data)} às {paraCancelar.horario}.
               </p>
               <p className="mt-1 text-xs text-white/60">Esse horário ficará livre para outros clientes.</p>
+
+              {dataParaDate(paraCancelar.data, paraCancelar.horario).getTime() - Date.now() <=
+              CINCO_HORAS_MS ? (
+                <div
+                  role="alert"
+                  className="mt-3 rounded-xl border border-amber-400/50 bg-amber-500/15 px-3.5 py-2.5 text-xs font-medium text-amber-200"
+                >
+                  Atenção, sujeito a pagar 50% do valor do serviço no próximo atendimento!
+                </div>
+              ) : null}
 
               <div className="mt-5 flex flex-col gap-2.5">
                 <button
