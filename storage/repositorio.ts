@@ -1,8 +1,19 @@
-import type { Agendamento, Configuracao, Profissional, Servico, StatusAgendamento } from '@/models/tipos'
+import type {
+  AcaoAuditoriaPlataforma,
+  Agendamento,
+  Barbearia,
+  Configuracao,
+  Profissional,
+  RegistroAuditoriaPlataforma,
+  RegistroOnboardingBarbearia,
+  Servico,
+  StatusAgendamento,
+  UsuarioAdmin,
+} from '@/models/tipos'
 
 export type Expediente = Configuracao['expediente']
 
-/** Lançado quando o banco recusa um agendamento que cruza outro do mesmo profissional. */
+/** Lançado quando o banco recusa um agendamento que cruza outro do mesmo profissional na mesma barbearia. */
 export class ErroConflitoHorario extends Error {
   constructor() {
     super('Horário já ocupado para este profissional.')
@@ -10,26 +21,100 @@ export class ErroConflitoHorario extends Error {
   }
 }
 
+/** Lançado quando o banco recusa vínculo cruzado entre barbearias (serviço ou profissional de outro tenant). */
+export class ErroIntegridadeTenant extends Error {
+  constructor(mensagem = 'Serviço ou profissional não pertence a esta barbearia.') {
+    super(mensagem)
+    this.name = 'ErroIntegridadeTenant'
+  }
+}
+
+/** Lançado quando o banco recusa cadastro de barbearia com slug já existente. */
+export class ErroSlugDuplicado extends Error {
+  constructor(mensagem = 'Já existe uma barbearia cadastrada com este slug.') {
+    super(mensagem)
+    this.name = 'ErroSlugDuplicado'
+  }
+}
+
+export interface FiltroAgendamentosPeriodo {
+  profissionalId: string
+  dataInicio: string
+  dataFim: string
+  apenasAgendados?: boolean
+}
+
 /**
- * Contrato de persistência. A regra de negócio chama só estes métodos.
- * Implementações: Supabase (produção) e memória (testes).
+ * Contrato de persistência multiempresa.
+ * Todas as leituras e gravações recebem `barbeariaId` explícito e filtram na camada de dados.
  */
 export interface Repositorio {
-  listarServicos(): Promise<Servico[]>
-  salvarServico(servico: Servico): Promise<void>
-  listarProfissionais(): Promise<Profissional[]>
-  salvarProfissional(profissional: Profissional): Promise<void>
-  excluirProfissional(id: string): Promise<void>
-  obterConfiguracao(): Promise<{
-    senhaAdmin: string
+  // Barbearias
+  obterBarbeariaPorId(barbeariaId: string): Promise<Barbearia | null>
+  obterBarbeariaPorSlug(slug: string): Promise<Barbearia | null>
+  listarBarbearias(): Promise<Barbearia[]>
+  listarBarbeariasElegiveisLembrete(): Promise<Barbearia[]>
+  criarBarbeariaOnboarding(registro: RegistroOnboardingBarbearia): Promise<Barbearia>
+  atualizarBarbearia(
+    barbeariaId: string,
+    dados: { nome: string; subtitulo: string; logoUrl: string | null; ativa: boolean },
+  ): Promise<void>
+
+  // Auditoria da plataforma (nunca grava senhas, hashes ou chaves)
+  registrarAuditoriaPlataforma(entrada: {
+    ator: string
+    acao: AcaoAuditoriaPlataforma
+    barbeariaId: string
+    detalhes?: string
+  }): Promise<void>
+  listarAuditoriaPlataforma(limite?: number): Promise<RegistroAuditoriaPlataforma[]>
+
+  // Catálogo
+  listarServicos(barbeariaId: string): Promise<Servico[]>
+  obterServico(barbeariaId: string, id: string): Promise<Servico | null>
+  salvarServico(barbeariaId: string, servico: Servico): Promise<void>
+
+  listarProfissionais(barbeariaId: string): Promise<Profissional[]>
+  obterProfissional(barbeariaId: string, id: string): Promise<Profissional | null>
+  salvarProfissional(barbeariaId: string, profissional: Profissional): Promise<void>
+  excluirProfissional(barbeariaId: string, id: string): Promise<void>
+
+  // Configuração e expediente
+  obterConfiguracao(barbeariaId: string): Promise<{
     intervaloMinutos: number
     telefoneContato: string
+    endereco: string
   }>
-  salvarTelefoneContato(telefone: string): Promise<void>
-  listarExpediente(): Promise<Expediente>
-  salvarExpediente(expediente: Expediente): Promise<void>
-  listarAgendamentos(): Promise<Agendamento[]>
-  /** duracaoMinutos é a foto da duração do serviço no momento da reserva. */
-  inserirAgendamento(agendamento: Agendamento, duracaoMinutos: number): Promise<void>
-  atualizarStatus(id: string, status: StatusAgendamento): Promise<void>
+  salvarTelefoneContato(barbeariaId: string, telefone: string): Promise<void>
+  salvarEndereco(barbeariaId: string, endereco: string): Promise<void>
+  listarExpediente(barbeariaId: string): Promise<Expediente>
+  salvarExpediente(barbeariaId: string, expediente: Expediente): Promise<void>
+
+  // Agendamentos (sempre filtrados no banco por barbeariaId)
+  listarAgendamentos(barbeariaId: string): Promise<Agendamento[]>
+  listarAgendamentosPorPeriodo(
+    barbeariaId: string,
+    filtro: FiltroAgendamentosPeriodo,
+  ): Promise<Agendamento[]>
+  listarAgendamentosPorTelefone(barbeariaId: string, telefone: string): Promise<Agendamento[]>
+  obterAgendamentoPorId(barbeariaId: string, id: string): Promise<Agendamento | null>
+  profissionalPossuiAgendamentos(barbeariaId: string, profissionalId: string): Promise<boolean>
+  inserirAgendamento(barbeariaId: string, agendamento: Agendamento): Promise<void>
+  atualizarStatus(barbeariaId: string, id: string, status: StatusAgendamento): Promise<void>
+
+  // Autenticação administrativa individual por barbearia
+  obterUsuarioAdminPorEmail(barbeariaId: string, email: string): Promise<UsuarioAdmin | null>
+  obterUsuarioAdminPorId(barbeariaId: string, usuarioId: string): Promise<UsuarioAdmin | null>
+  listarUsuariosAdmin(barbeariaId: string): Promise<UsuarioAdmin[]>
+  atualizarSenhaUsuarioAdmin(barbeariaId: string, usuarioId: string, senhaHash: string): Promise<void>
+
+  // Lembretes WhatsApp com trava atômica contra concorrência
+  reivindicarLembretesPendentes(
+    barbeariaId: string,
+    inicioMinIso: string,
+    inicioMaxIso: string,
+    lockMinutos?: number,
+  ): Promise<Agendamento[]>
+  confirmarLembreteEnviado(barbeariaId: string, agendamentoId: string): Promise<void>
+  liberarLockLembrete(barbeariaId: string, agendamentoId: string): Promise<void>
 }

@@ -29,7 +29,12 @@ import {
   horariosParaData,
 } from '@/app/acoes'
 import { CHAVE_CLIENTE_INICIAL } from '@/components/pagina-inicial'
-import type { AgendamentoDetalhado, Profissional, Servico } from '@/models/tipos'
+import {
+  BARBEARIA_PADRAO_PUBLICA,
+  chaveStorageDaBarbearia,
+  rotasDaBarbearia,
+} from '@/lib/tenant'
+import type { AgendamentoDetalhado, BarbeariaPublica, Profissional, Servico } from '@/models/tipos'
 import type { DataDisponivel } from '@/services/agenda'
 import { formatarTelefone } from '@/utils/telefone'
 import { dataHoraLocalAtual, formatarData, formatarPreco } from '@/utils/tempo'
@@ -39,12 +44,6 @@ type CategoriaServico = 'Todos' | 'Cabelo' | 'Barba' | 'Combos' | 'Outros'
 
 const CATEGORIAS: CategoriaServico[] = ['Todos', 'Cabelo', 'Barba', 'Combos', 'Outros']
 const LIMITE_INICIAL_SERVICOS = 5
-
-const ITENS_MENU = [
-  { href: '/', rotulo: 'Início', icone: Home },
-  { href: '/consultar', rotulo: 'Meus horários', icone: Clock },
-  { href: '/admin', rotulo: 'Administração', icone: ShieldCheck },
-]
 
 function categoriaDoServico(nomeServico: string): Exclude<CategoriaServico, 'Todos'> {
   const texto = nomeServico.toLowerCase()
@@ -73,8 +72,19 @@ function iconeDoServico(nomeServico: string) {
   return Scissors
 }
 
-export function Reserva() {
+export function Reserva({
+  barbearia = BARBEARIA_PADRAO_PUBLICA,
+}: {
+  barbearia?: BarbeariaPublica
+}) {
   const router = useRouter()
+  const rotas = rotasDaBarbearia(barbearia.slug)
+  const chaveCliente = chaveStorageDaBarbearia(CHAVE_CLIENTE_INICIAL, barbearia.id)
+  const itensMenu = [
+    { href: rotas.inicio, rotulo: 'Início', icone: Home },
+    { href: rotas.consultar, rotulo: 'Meus horários', icone: Clock },
+    { href: rotas.admin, rotulo: 'Administração', icone: ShieldCheck },
+  ]
   const [pronto, setPronto] = useState(false)
   const [menuAberto, setMenuAberto] = useState(false)
   const [modalFinalizar, setModalFinalizar] = useState(false)
@@ -85,6 +95,7 @@ export function Reserva() {
   const [servicos, setServicos] = useState<Servico[]>([])
   const [carregandoServicos, setCarregandoServicos] = useState(true)
   const [profissionais, setProfissionais] = useState<Profissional[]>([])
+  const [endereco, setEndereco] = useState('')
   const [passo, setPasso] = useState<Passo>('servico')
   const [servicoId, setServicoId] = useState('')
   const [profissionalId, setProfissionalId] = useState('')
@@ -103,15 +114,16 @@ export function Reserva() {
   const [confirmado, setConfirmado] = useState<AgendamentoDetalhado | null>(null)
 
   useEffect(() => {
-    carregarCatalogo()
+    carregarCatalogo(barbearia.slug)
       .then((catalogo) => {
         setServicos(catalogo.servicos)
         setProfissionais(catalogo.profissionais)
+        setEndereco(catalogo.endereco)
       })
       .catch(() => setErro('Não foi possível carregar os serviços. Atualize a página.'))
       .finally(() => setCarregandoServicos(false))
     try {
-      const salvo = window.localStorage.getItem(CHAVE_CLIENTE_INICIAL)
+      const salvo = window.localStorage.getItem(chaveCliente)
       if (salvo) {
         const dados = JSON.parse(salvo) as { nome?: string; telefone?: string }
         if (dados.nome) setNome(dados.nome)
@@ -121,7 +133,7 @@ export function Reserva() {
       // ignora erro de leitura
     }
     setPronto(true)
-  }, [])
+  }, [barbearia.slug, chaveCliente])
 
   const servico = servicos.find((item) => item.id === servicoId)
   const profissional = profissionais.find((item) => item.id === profissionalId)
@@ -159,6 +171,7 @@ export function Reserva() {
     try {
       const { dataAtual, horaAtual } = dataHoraLocalAtual()
       const disponiveis = await datasDisponiveisParaReserva({
+        barbeariaSlug: barbearia.slug,
         servicoId,
         profissionalId: id,
         dataAtual,
@@ -178,6 +191,7 @@ export function Reserva() {
     try {
       const { dataAtual, horaAtual } = dataHoraLocalAtual()
       const livres = await horariosParaData({
+        barbeariaSlug: barbearia.slug,
         servicoId,
         profissionalId,
         data: dataEscolhida,
@@ -213,6 +227,7 @@ export function Reserva() {
     try {
       const { dataAtual, horaAtual } = dataHoraLocalAtual()
       const resultado = await confirmarReserva({
+        barbeariaSlug: barbearia.slug,
         servicoId,
         profissionalId,
         data,
@@ -230,7 +245,7 @@ export function Reserva() {
       }
       try {
         window.localStorage.setItem(
-          CHAVE_CLIENTE_INICIAL,
+          chaveCliente,
           JSON.stringify({
             nome: resultado.valor.clienteNome,
             telefone: formatarTelefone(resultado.valor.telefone),
@@ -261,14 +276,14 @@ export function Reserva() {
     setHorarios([])
     setObservacoes('')
     setConfirmado(null)
-    const catalogo = await carregarCatalogo()
+    const catalogo = await carregarCatalogo(barbearia.slug)
     setServicos(catalogo.servicos)
     setProfissionais(catalogo.profissionais)
   }
 
   return (
-    <div className="relative flex min-h-screen items-start justify-center bg-[#1b1922] px-4 py-6 text-white">
-      <div className="relative flex min-h-[calc(100vh-3rem)] w-full max-w-md flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-[#2e2b36] shadow-2xl">
+    <div className="relative flex min-h-screen items-start justify-center bg-[#25232B] px-4 py-6 text-white">
+      <div className="relative flex min-h-[calc(100vh-3rem)] w-full max-w-md flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-[#393640] shadow-2xl">
         {/* Reflexo sutil diagonal */}
         <div
           aria-hidden="true"
@@ -282,7 +297,7 @@ export function Reserva() {
             onClick={() => setMenuAberto((aberto) => !aberto)}
             aria-label={menuAberto ? 'Fechar menu' : 'Abrir menu'}
             aria-expanded={menuAberto}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#e69b38] transition hover:bg-white/10"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#EBA33C] transition hover:bg-white/10"
           >
             {menuAberto ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
@@ -297,11 +312,11 @@ export function Reserva() {
               }}
               placeholder="Buscar serviço..."
               aria-label="Buscar serviço"
-              className="w-full rounded-full bg-white py-2 pr-10 pl-4 text-sm text-[#2e2b36] placeholder:text-[#2e2b36]/45 focus:outline-none focus:ring-2 focus:ring-[#e69b38]"
+              className="w-full rounded-full bg-white py-2 pr-10 pl-4 text-sm text-[#393640] placeholder:text-[#393640]/45 focus:outline-none focus:ring-2 focus:ring-[#EBA33C]"
             />
             <Search
               aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-[#2e2b36]/70"
+              className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-[#393640]/70"
             />
           </div>
         </header>
@@ -310,18 +325,18 @@ export function Reserva() {
         {menuAberto && (
           <nav
             aria-label="Menu principal"
-            className="relative z-20 mx-5 mb-2 rounded-2xl border border-[#e69b38]/30 bg-[#23202a]/95 p-2 shadow-lg backdrop-blur"
+            className="relative z-20 mx-5 mb-2 rounded-2xl border border-[#EBA33C]/30 bg-[#25232B]/95 p-2 shadow-lg backdrop-blur"
           >
-            {ITENS_MENU.map((item) => {
+            {itensMenu.map((item) => {
               const Icone = item.icone
               return (
                 <Link
                   key={item.href}
                   href={item.href}
                   onClick={() => setMenuAberto(false)}
-                  className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white/90 transition hover:bg-[#e69b38]/15 hover:text-[#f3b55a]"
+                  className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white/90 transition hover:bg-[#EBA33C]/15 hover:text-[#EBA33C]"
                 >
-                  <Icone className="h-4 w-4 text-[#e69b38]" />
+                  <Icone className="h-4 w-4 text-[#EBA33C]" />
                   <span>{item.rotulo}</span>
                 </Link>
               )
@@ -333,17 +348,22 @@ export function Reserva() {
           {/* 1 e 2 - Saudação com nome do usuário + ícone da foto do usuário */}
           <section className="flex items-center justify-between gap-4">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-2xl font-medium italic text-white/95">
+              {barbearia.ficticia && (
+                <span className="font-heading mb-1.5 inline-flex items-center rounded-full border border-[#EBA33C]/60 bg-[#25232B] px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#EBA33C] uppercase">
+                  Demo
+                </span>
+              )}
+              <p className="font-heading truncate text-2xl font-semibold italic text-white/95">
                 Olá, {primeiroNome}
               </p>
-              <div className="mt-2 h-[2px] w-44 bg-gradient-to-r from-[#e69b38] to-transparent" />
+              <div className="mt-2 h-[2px] w-44 bg-gradient-to-r from-[#EBA33C] to-transparent" />
             </div>
 
             <div
               aria-label="Perfil do usuário"
-              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-[#e69b38] bg-[#24212c] shadow-md"
+              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-[#EBA33C] bg-[#25232B] shadow-md"
             >
-              <User className="h-9 w-9 fill-[#e69b38] text-[#e69b38]" />
+              <User className="h-9 w-9 fill-[#EBA33C] text-[#EBA33C]" />
             </div>
           </section>
 
@@ -351,12 +371,12 @@ export function Reserva() {
             <p className="mt-8 text-sm text-white/60">Carregando a barbearia…</p>
           ) : passo === 'pronto' && confirmado ? (
             <section className="mt-8 flex flex-col gap-4">
-              <div className="flex items-center gap-2 text-[#e69b38]">
+              <div className="flex items-center gap-2 text-[#EBA33C]">
                 <CalendarCheck className="h-5 w-5" />
                 <h1 className="text-lg font-semibold italic">Horário confirmado</h1>
               </div>
 
-              <div className="rounded-2xl border border-white/10 bg-[#3b3745] p-4 shadow-md">
+              <div className="rounded-2xl border border-white/10 bg-[#393640] p-4 shadow-md">
                 <p className="text-base font-semibold text-white">{confirmado.servicoNome}</p>
                 <p className="mt-1 text-sm text-white/75">
                   {confirmado.profissionalNome} · {formatarData(confirmado.data)} ·{' '}
@@ -366,13 +386,13 @@ export function Reserva() {
                 <p className="text-sm text-white/90">
                   {confirmado.clienteNome} · {formatarTelefone(confirmado.telefone)}
                 </p>
-                <p className="mt-1 text-xs text-[#e69b38]">Status: {confirmado.status}</p>
+                <p className="mt-1 text-xs text-[#EBA33C]">Status: {confirmado.status}</p>
               </div>
 
               <button
                 type="button"
                 onClick={novaReserva}
-                className="w-full rounded-full bg-gradient-to-r from-[#e69b38] to-[#f0ad4e] px-6 py-3 text-sm font-semibold text-[#1b1922] shadow-lg shadow-[#e69b38]/25 transition hover:brightness-105"
+                className="w-full rounded-full bg-gradient-to-r from-[#EBA33C] to-[#C58A2B] px-6 py-3 text-sm font-semibold text-[#25232B] shadow-lg shadow-[#EBA33C]/25 transition hover:brightness-105"
               >
                 Fazer outra reserva
               </button>
@@ -380,7 +400,7 @@ export function Reserva() {
               <button
                 type="button"
                 onClick={() => setModalFinalizar(true)}
-                className="w-full rounded-full border border-[#e69b38]/50 bg-[#23202a] px-6 py-2.5 text-sm font-medium text-[#e69b38] transition hover:bg-[#e69b38]/10"
+                className="w-full rounded-full border border-[#EBA33C]/50 bg-[#25232B] px-6 py-2.5 text-sm font-medium text-[#EBA33C] transition hover:bg-[#EBA33C]/10"
               >
                 Finalizar reserva
               </button>
@@ -397,7 +417,7 @@ export function Reserva() {
                     if (passo === 'horario') setPasso('profissional')
                     if (passo === 'dados') setPasso('horario')
                   }}
-                  className="mt-5 inline-flex items-center gap-1.5 self-start text-xs font-medium text-[#e69b38] transition hover:underline"
+                  className="mt-5 inline-flex items-center gap-1.5 self-start text-xs font-medium text-[#EBA33C] transition hover:underline"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Voltar
@@ -419,9 +439,9 @@ export function Reserva() {
                   <div className="relative mb-4 flex items-end gap-2">
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
-                        <h2 className="text-lg font-medium italic text-[#e69b38]">Serviços</h2>
+                        <h2 className="text-lg font-medium italic text-[#EBA33C]">Serviços</h2>
                         {categoria !== 'Todos' && (
-                          <span className="rounded-full border border-[#e69b38]/40 bg-[#23202a] px-2 py-0.5 text-[11px] font-medium text-[#e69b38]">
+                          <span className="rounded-full border border-[#EBA33C]/40 bg-[#25232B] px-2 py-0.5 text-[11px] font-medium text-[#EBA33C]">
                             {categoria}
                           </span>
                         )}
@@ -437,21 +457,21 @@ export function Reserva() {
                       aria-expanded={filtroAberto}
                       className={`mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
                         filtroAberto || categoria !== 'Todos'
-                          ? 'border-[#e69b38] bg-[#e69b38]/15 text-[#e69b38]'
-                          : 'border-white/10 bg-[#23202a] text-[#e69b38] hover:border-[#e69b38]/50'
+                          ? 'border-[#EBA33C] bg-[#EBA33C]/15 text-[#EBA33C]'
+                          : 'border-white/10 bg-[#25232B] text-[#EBA33C] hover:border-[#EBA33C]/50'
                       }`}
                     >
                       <SlidersHorizontal className="h-4 w-4" />
                     </button>
 
-                    <Scissors className="mb-0.5 h-6 w-6 -rotate-45 text-[#e69b38]" />
+                    <Scissors className="mb-0.5 h-6 w-6 -rotate-45 text-[#EBA33C]" />
 
                     {/* Menu compacto de categorias */}
                     {filtroAberto && (
                       <div
                         role="menu"
                         aria-label="Categorias de serviços"
-                        className="absolute top-full right-0 z-30 mt-2 w-44 rounded-2xl border border-[#e69b38]/35 bg-[#23202a]/95 p-1.5 shadow-xl backdrop-blur"
+                        className="absolute top-full right-0 z-30 mt-2 w-44 rounded-2xl border border-[#EBA33C]/35 bg-[#25232B]/95 p-1.5 shadow-xl backdrop-blur"
                       >
                         {CATEGORIAS.map((cat) => {
                           const ativa = categoria === cat
@@ -467,8 +487,8 @@ export function Reserva() {
                               }}
                               className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition ${
                                 ativa
-                                  ? 'bg-[#e69b38] text-[#1b1922]'
-                                  : 'text-white/85 hover:bg-[#e69b38]/15 hover:text-[#f3b55a]'
+                                  ? 'bg-[#EBA33C] text-[#25232B]'
+                                  : 'text-white/85 hover:bg-[#EBA33C]/15 hover:text-[#EBA33C]'
                               }`}
                             >
                               <span>{cat}</span>
@@ -497,18 +517,18 @@ export function Reserva() {
                             onClick={() => escolherServico(item.id)}
                             className={`flex w-full items-center gap-4 rounded-xl border px-4 py-3.5 text-left shadow-md transition ${
                               selecionado
-                                ? 'border-[#e69b38] bg-[#433e4e] ring-1 ring-[#e69b38]/60'
-                                : 'border-white/5 bg-[#3b3745] hover:border-[#e69b38]/50 hover:bg-[#433e4e]'
+                                ? 'border-[#EBA33C] bg-[#393640] ring-1 ring-[#EBA33C]/60'
+                                : 'border-white/5 bg-[#393640] hover:border-[#EBA33C]/50 hover:bg-[#393640]'
                             }`}
                           >
                             <div
                               className={`flex h-9 w-9 shrink-0 items-center justify-center ${
-                                selecionado ? 'text-[#e69b38]' : 'text-white/80'
+                                selecionado ? 'text-[#EBA33C]' : 'text-white/80'
                               }`}
                             >
                               <Icone className="h-6 w-6 stroke-[1.5]" />
                             </div>
-                            <span aria-hidden="true" className="h-9 w-[1.5px] bg-[#e69b38]/60" />
+                            <span aria-hidden="true" className="h-9 w-[1.5px] bg-[#EBA33C]/60" />
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-sm font-medium italic text-white/95">
                                 {item.nome}
@@ -518,7 +538,7 @@ export function Reserva() {
                               </p>
                             </div>
                             {selecionado && (
-                              <CheckCircle2 className="h-5 w-5 shrink-0 text-[#e69b38]" />
+                              <CheckCircle2 className="h-5 w-5 shrink-0 text-[#EBA33C]" />
                             )}
                           </button>
                         )
@@ -528,7 +548,7 @@ export function Reserva() {
                         <button
                           type="button"
                           onClick={() => setPainelTodosServicos(true)}
-                          className="mt-1 flex w-full items-center justify-center gap-2 rounded-full border border-[#e69b38]/60 bg-[#23202a] px-4 py-3 text-xs font-semibold text-[#e69b38] shadow-md transition hover:border-[#e69b38] hover:bg-[#e69b38]/15"
+                          className="mt-1 flex w-full items-center justify-center gap-2 rounded-full border border-[#EBA33C]/60 bg-[#25232B] px-4 py-3 text-xs font-semibold text-[#EBA33C] shadow-md transition hover:border-[#EBA33C] hover:bg-[#EBA33C]/15"
                         >
                           <span>
                             Ver todos os serviços (+{servicosRestantes.length})
@@ -540,31 +560,32 @@ export function Reserva() {
                   )}
 
                   {/* Endereço da barbearia */}
-                  <div className="mt-5 rounded-2xl border border-[#e69b38]/35 bg-[#23202a]/90 p-4 shadow-md">
-                    <div className="flex items-start gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#e69b38]/40 bg-[#2e2b36] text-[#e69b38]">
-                        <MapPin className="h-4 w-4" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-semibold tracking-wide text-[#e69b38] uppercase">
-                          Localização
-                        </p>
-                        <p className="mt-1 text-xs leading-relaxed text-white/85">
-                          Rua Assembléia de Deus, 55, Núcleo Rua 3 A, Volta Redonda RJ, 27273-200,
-                          Brasil
-                        </p>
-                        <a
-                          href="https://www.google.com/maps/search/?api=1&query=Rua+Assembl%C3%A9ia+de+Deus%2C+55%2C+N%C3%BAcleo+Rua+3+A%2C+Volta+Redonda+RJ%2C+27273-200%2C+Brasil"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[#e69b38] transition hover:underline"
-                        >
-                          <span>Abrir no Google Maps</span>
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
+                  {endereco.trim() ? (
+                    <div className="mt-5 rounded-2xl border border-[#EBA33C]/35 bg-[#25232B]/90 p-4 shadow-md">
+                      <div className="flex items-start gap-3">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#EBA33C]/40 bg-[#393640] text-[#EBA33C]">
+                          <MapPin className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-semibold tracking-wide text-[#EBA33C] uppercase">
+                            Localização
+                          </p>
+                          <p className="mt-1 text-xs leading-relaxed text-white/85">
+                            {endereco}
+                          </p>
+                          <a
+                            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(endereco)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[#EBA33C] transition hover:underline"
+                          >
+                            <span>Abrir no Google Maps</span>
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  ) : null}
 
                   {/* Painel com os serviços restantes */}
                   {painelTodosServicos && servicosRestantes.length > 0 && (
@@ -574,12 +595,12 @@ export function Reserva() {
                       aria-labelledby="titulo-todos-servicos"
                       className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 px-4 pb-4 backdrop-blur-sm sm:items-center sm:pb-0"
                     >
-                      <div className="relative flex max-h-[80vh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-[#e69b38]/40 bg-[#2e2b36] p-5 text-white shadow-2xl">
+                      <div className="relative flex max-h-[80vh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-[#EBA33C]/40 bg-[#393640] p-5 text-white shadow-2xl">
                         <div className="mb-3 flex items-center justify-between gap-2">
                           <div>
                             <h3
                               id="titulo-todos-servicos"
-                              className="text-base font-semibold italic text-[#e69b38]"
+                              className="text-base font-semibold italic text-[#EBA33C]"
                             >
                               Mais serviços
                             </h3>
@@ -609,20 +630,20 @@ export function Reserva() {
                                 onClick={() => escolherServico(item.id)}
                                 className={`flex w-full items-center gap-4 rounded-xl border px-4 py-3 text-left shadow-md transition ${
                                   selecionado
-                                    ? 'border-[#e69b38] bg-[#433e4e] ring-1 ring-[#e69b38]/60'
-                                    : 'border-white/5 bg-[#3b3745] hover:border-[#e69b38]/50 hover:bg-[#433e4e]'
+                                    ? 'border-[#EBA33C] bg-[#393640] ring-1 ring-[#EBA33C]/60'
+                                    : 'border-white/5 bg-[#393640] hover:border-[#EBA33C]/50 hover:bg-[#393640]'
                                 }`}
                               >
                                 <div
                                   className={`flex h-9 w-9 shrink-0 items-center justify-center ${
-                                    selecionado ? 'text-[#e69b38]' : 'text-white/80'
+                                    selecionado ? 'text-[#EBA33C]' : 'text-white/80'
                                   }`}
                                 >
                                   <Icone className="h-5 w-5 stroke-[1.5]" />
                                 </div>
                                 <span
                                   aria-hidden="true"
-                                  className="h-8 w-[1.5px] bg-[#e69b38]/60"
+                                  className="h-8 w-[1.5px] bg-[#EBA33C]/60"
                                 />
                                 <div className="min-w-0 flex-1">
                                   <p className="truncate text-sm font-medium italic text-white/95">
@@ -633,7 +654,7 @@ export function Reserva() {
                                   </p>
                                 </div>
                                 {selecionado && (
-                                  <CheckCircle2 className="h-5 w-5 shrink-0 text-[#e69b38]" />
+                                  <CheckCircle2 className="h-5 w-5 shrink-0 text-[#EBA33C]" />
                                 )}
                               </button>
                             )
@@ -649,7 +670,7 @@ export function Reserva() {
               {passo === 'profissional' && (
                 <section className="mt-5 flex flex-col gap-3">
                   <div>
-                    <h2 className="text-lg font-medium italic text-[#e69b38]">Profissional</h2>
+                    <h2 className="text-lg font-medium italic text-[#EBA33C]">Profissional</h2>
                     <p className="mt-0.5 text-xs text-white/65">{servico?.nome}</p>
                   </div>
                   {profissionais.map((item) => (
@@ -657,12 +678,12 @@ export function Reserva() {
                       key={item.id}
                       type="button"
                       onClick={() => escolherProfissional(item.id)}
-                      className="flex w-full items-center gap-4 rounded-xl border border-white/5 bg-[#3b3745] px-4 py-3.5 text-left shadow-md transition hover:border-[#e69b38]/50 hover:bg-[#433e4e]"
+                      className="flex w-full items-center gap-4 rounded-xl border border-white/5 bg-[#393640] px-4 py-3.5 text-left shadow-md transition hover:border-[#EBA33C]/50 hover:bg-[#393640]"
                     >
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#e69b38]/70 bg-[#24212c] text-[#e69b38]">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#EBA33C]/70 bg-[#25232B] text-[#EBA33C]">
                         <User className="h-4 w-4" />
                       </div>
-                      <span aria-hidden="true" className="h-8 w-[1.5px] bg-[#e69b38]/60" />
+                      <span aria-hidden="true" className="h-8 w-[1.5px] bg-[#EBA33C]/60" />
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium italic text-white/95">{item.nome}</p>
                         <p className="mt-0.5 text-xs text-white/60">Disponível para reservas</p>
@@ -676,7 +697,7 @@ export function Reserva() {
               {passo === 'horario' && (
                 <section className="mt-5 flex flex-col gap-4">
                   <div>
-                    <h2 className="text-lg font-medium italic text-[#e69b38]">Data e horário</h2>
+                    <h2 className="text-lg font-medium italic text-[#EBA33C]">Data e horário</h2>
                     <p className="mt-0.5 text-xs text-white/65">
                       {servico?.nome} com {profissional?.nome} ({servico?.duracaoMinutos} min)
                     </p>
@@ -698,14 +719,14 @@ export function Reserva() {
                               onClick={() => atualizarData(item.data)}
                               className={`flex flex-col items-center justify-center rounded-xl border px-3 py-3 text-center transition ${
                                 selecionada
-                                  ? 'border-[#e69b38] bg-[#e69b38] text-[#1b1922] shadow-md shadow-[#e69b38]/20'
-                                  : 'border-white/10 bg-[#3b3745] text-white hover:border-[#e69b38]/60'
+                                  ? 'border-[#EBA33C] bg-[#EBA33C] text-[#25232B] shadow-md shadow-[#EBA33C]/20'
+                                  : 'border-white/10 bg-[#393640] text-white hover:border-[#EBA33C]/60'
                               }`}
                             >
                               <span className="text-sm font-semibold">{item.dataFormatada}</span>
                               <span
                                 className={`mt-0.5 text-xs ${
-                                  selecionada ? 'text-[#1b1922]/85' : 'text-white/65'
+                                  selecionada ? 'text-[#25232B]/85' : 'text-white/65'
                                 }`}
                               >
                                 {item.diaSemana}
@@ -739,8 +760,8 @@ export function Reserva() {
                               }}
                               className={`rounded-xl border px-3 py-2 text-sm font-medium transition ${
                                 item === horario
-                                  ? 'border-[#e69b38] bg-[#e69b38] text-[#1b1922]'
-                                  : 'border-white/10 bg-[#3b3745] text-white hover:border-[#e69b38]/60'
+                                  ? 'border-[#EBA33C] bg-[#EBA33C] text-[#25232B]'
+                                  : 'border-white/10 bg-[#393640] text-white hover:border-[#EBA33C]/60'
                               }`}
                             >
                               {item}
@@ -761,7 +782,7 @@ export function Reserva() {
               {passo === 'dados' && (
                 <form className="mt-5 flex flex-col gap-3" onSubmit={confirmar}>
                   <div>
-                    <h2 className="text-lg font-medium italic text-[#e69b38]">Seus dados</h2>
+                    <h2 className="text-lg font-medium italic text-[#EBA33C]">Seus dados</h2>
                     <p className="mt-0.5 text-xs text-white/65">
                       {servico?.nome} com {profissional?.nome}, {data ? formatarData(data) : data}{' '}
                       às {horario}.
@@ -775,7 +796,7 @@ export function Reserva() {
                       onChange={(event) => setNome(event.target.value)}
                       autoComplete="name"
                       required
-                      className="w-full rounded-xl border border-white/15 bg-[#23202a] px-3.5 py-2.5 text-sm text-white focus:border-[#e69b38] focus:outline-none"
+                      className="w-full rounded-xl border border-white/15 bg-[#25232B] px-3.5 py-2.5 text-sm text-white focus:border-[#EBA33C] focus:outline-none"
                     />
                   </label>
 
@@ -788,7 +809,7 @@ export function Reserva() {
                       autoComplete="tel"
                       placeholder="(24) 99817-9981"
                       required
-                      className="w-full rounded-xl border border-white/15 bg-[#23202a] px-3.5 py-2.5 text-sm text-white focus:border-[#e69b38] focus:outline-none"
+                      className="w-full rounded-xl border border-white/15 bg-[#25232B] px-3.5 py-2.5 text-sm text-white focus:border-[#EBA33C] focus:outline-none"
                     />
                   </label>
 
@@ -797,13 +818,13 @@ export function Reserva() {
                     <textarea
                       value={observacoes}
                       onChange={(event) => setObservacoes(event.target.value)}
-                      className="min-h-20 w-full rounded-xl border border-white/15 bg-[#23202a] px-3.5 py-2.5 text-sm text-white focus:border-[#e69b38] focus:outline-none"
+                      className="min-h-20 w-full rounded-xl border border-white/15 bg-[#25232B] px-3.5 py-2.5 text-sm text-white focus:border-[#EBA33C] focus:outline-none"
                     />
                   </label>
 
                   <button
                     type="submit"
-                    className="mt-1 w-full rounded-full bg-gradient-to-r from-[#e69b38] to-[#f0ad4e] px-6 py-3 text-sm font-semibold text-[#1b1922] shadow-lg shadow-[#e69b38]/25 transition hover:brightness-105"
+                    className="mt-1 w-full rounded-full bg-gradient-to-r from-[#EBA33C] to-[#C58A2B] px-6 py-3 text-sm font-semibold text-[#25232B] shadow-lg shadow-[#EBA33C]/25 transition hover:brightness-105"
                   >
                     Confirmar agendamento
                   </button>
@@ -821,7 +842,7 @@ export function Reserva() {
             aria-labelledby="titulo-modal-finalizar"
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm"
           >
-            <div className="relative w-full max-w-sm rounded-3xl border border-[#e69b38]/35 bg-[#2e2b36] p-6 text-white shadow-2xl">
+            <div className="relative w-full max-w-sm rounded-3xl border border-[#EBA33C]/35 bg-[#393640] p-6 text-white shadow-2xl">
               <button
                 type="button"
                 onClick={() => setModalFinalizar(false)}
@@ -832,13 +853,13 @@ export function Reserva() {
               </button>
 
               <div className="flex flex-col items-center text-center">
-                <div className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#e69b38] bg-[#24212c] text-[#e69b38] shadow-md">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#EBA33C] bg-[#25232B] text-[#EBA33C] shadow-md">
                   <CheckCircle2 className="h-8 w-8" />
                 </div>
 
                 <h2
                   id="titulo-modal-finalizar"
-                  className="mt-4 text-xl font-semibold italic text-[#e69b38]"
+                  className="mt-4 text-xl font-semibold italic text-[#EBA33C]"
                 >
                   Agendamento Confirmado!
                 </h2>
@@ -847,7 +868,7 @@ export function Reserva() {
                 </p>
               </div>
 
-              <div className="mt-5 space-y-2 rounded-2xl border border-white/10 bg-[#3b3745] p-4 text-sm text-white/90">
+              <div className="mt-5 space-y-2 rounded-2xl border border-white/10 bg-[#393640] p-4 text-sm text-white/90">
                 <p>
                   <span className="font-semibold text-white">Serviço:</span>{' '}
                   {confirmado.servicoNome}
@@ -874,9 +895,9 @@ export function Reserva() {
                   type="button"
                   onClick={() => {
                     setModalFinalizar(false)
-                    router.push('/')
+                    router.push(rotas.inicio)
                   }}
-                  className="w-full rounded-full bg-gradient-to-r from-[#e69b38] to-[#f0ad4e] px-5 py-3 text-sm font-semibold text-[#1b1922] shadow-lg shadow-[#e69b38]/25 transition hover:brightness-105"
+                  className="w-full rounded-full bg-gradient-to-r from-[#EBA33C] to-[#C58A2B] px-5 py-3 text-sm font-semibold text-[#25232B] shadow-lg shadow-[#EBA33C]/25 transition hover:brightness-105"
                 >
                   Finalizar reserva
                 </button>
@@ -885,9 +906,9 @@ export function Reserva() {
                   type="button"
                   onClick={() => {
                     setModalFinalizar(false)
-                    router.push('/consultar')
+                    router.push(rotas.consultar)
                   }}
-                  className="w-full rounded-full border border-[#e69b38]/50 bg-[#23202a] px-5 py-2.5 text-sm font-medium text-[#e69b38] transition hover:bg-[#e69b38]/10"
+                  className="w-full rounded-full border border-[#EBA33C]/50 bg-[#25232B] px-5 py-2.5 text-sm font-medium text-[#EBA33C] transition hover:bg-[#EBA33C]/10"
                 >
                   Ver meus horários
                 </button>

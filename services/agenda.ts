@@ -7,7 +7,7 @@ import type {
 } from '@/models/tipos'
 import { gerarHorarios, intervalosOcupados } from '@/services/disponibilidade'
 import { obterRepositorio } from '@/storage'
-import { ErroConflitoHorario } from '@/storage/repositorio'
+import { ErroConflitoHorario, ErroIntegridadeTenant } from '@/storage/repositorio'
 import { criarId } from '@/utils/id'
 import { agoraDeDataHora, diaDaSemana, horarioJaPassou } from '@/utils/tempo'
 import { apenasDigitos, telefoneValido } from '@/utils/telefone'
@@ -37,7 +37,10 @@ function detalhar(
     ...agendamento,
     servicoNome: servico?.nome ?? 'Serviço',
     profissionalNome: profissional?.nome ?? 'Profissional',
-    duracaoMinutos: servico?.duracaoMinutos ?? 0,
+    duracaoMinutos:
+      agendamento.duracaoMinutos > 0
+        ? agendamento.duracaoMinutos
+        : (servico?.duracaoMinutos ?? 0),
     preco: servico?.preco ?? 0,
   }
 }
@@ -58,27 +61,43 @@ const ROTULO_SEMANA_EXTENSO: Record<string, string> = {
   domingo: 'domingo',
 }
 
+function formatarDataIso(data: Date): string {
+  const ano = data.getFullYear()
+  const mes = String(data.getMonth() + 1).padStart(2, '0')
+  const dia = String(data.getDate()).padStart(2, '0')
+  return `${ano}-${mes}-${dia}`
+}
+
 export async function datasDisponiveis(
+  barbeariaId: string,
   servicoId: string,
   profissionalId: string,
   agora: Date,
   quantidadeDias = 14,
 ): Promise<DataDisponivel[]> {
   const repositorio = obterRepositorio()
-  const [servicos, profissionais, expediente, configuracao, agendamentos] = await Promise.all([
-    repositorio.listarServicos(),
-    repositorio.listarProfissionais(),
-    repositorio.listarExpediente(),
-    repositorio.obterConfiguracao(),
-    repositorio.listarAgendamentos(),
-  ])
+  const base = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate())
+  const fimPeriodo = new Date(base)
+  fimPeriodo.setDate(base.getDate() + Math.max(0, quantidadeDias - 1))
 
-  const servico = servicos.find((item) => item.id === servicoId && item.ativo)
-  const profissional = profissionais.find((item) => item.id === profissionalId && item.ativo)
-  if (!servico || !profissional) return []
+  const [servico, profissional, servicos, expediente, configuracao, agendamentos] =
+    await Promise.all([
+      repositorio.obterServico(barbeariaId, servicoId),
+      repositorio.obterProfissional(barbeariaId, profissionalId),
+      repositorio.listarServicos(barbeariaId),
+      repositorio.listarExpediente(barbeariaId),
+      repositorio.obterConfiguracao(barbeariaId),
+      repositorio.listarAgendamentosPorPeriodo(barbeariaId, {
+        profissionalId,
+        dataInicio: formatarDataIso(base),
+        dataFim: formatarDataIso(fimPeriodo),
+        apenasAgendados: true,
+      }),
+    ])
+
+  if (!servico || !servico.ativo || !profissional || !profissional.ativo) return []
 
   const resultado: DataDisponivel[] = []
-  const base = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate())
 
   for (let offset = 0; offset < quantidadeDias; offset += 1) {
     const atual = new Date(base)
@@ -111,6 +130,7 @@ export async function datasDisponiveis(
 }
 
 export async function horariosDisponiveis(
+  barbeariaId: string,
   servicoId: string,
   profissionalId: string,
   data: string,
@@ -119,17 +139,22 @@ export async function horariosDisponiveis(
   if (!REGEX_DATA.test(data)) return []
 
   const repositorio = obterRepositorio()
-  const [servicos, profissionais, expediente, configuracao, agendamentos] = await Promise.all([
-    repositorio.listarServicos(),
-    repositorio.listarProfissionais(),
-    repositorio.listarExpediente(),
-    repositorio.obterConfiguracao(),
-    repositorio.listarAgendamentos(),
-  ])
+  const [servico, profissional, servicos, expediente, configuracao, agendamentos] =
+    await Promise.all([
+      repositorio.obterServico(barbeariaId, servicoId),
+      repositorio.obterProfissional(barbeariaId, profissionalId),
+      repositorio.listarServicos(barbeariaId),
+      repositorio.listarExpediente(barbeariaId),
+      repositorio.obterConfiguracao(barbeariaId),
+      repositorio.listarAgendamentosPorPeriodo(barbeariaId, {
+        profissionalId,
+        dataInicio: data,
+        dataFim: data,
+        apenasAgendados: true,
+      }),
+    ])
 
-  const servico = servicos.find((item) => item.id === servicoId && item.ativo)
-  const profissional = profissionais.find((item) => item.id === profissionalId && item.ativo)
-  if (!servico || !profissional) return []
+  if (!servico || !servico.ativo || !profissional || !profissional.ativo) return []
 
   return gerarHorarios({
     expediente: expediente[diaDaSemana(data)],
@@ -142,6 +167,7 @@ export async function horariosDisponiveis(
 }
 
 export async function confirmarAgendamento(
+  barbeariaId: string,
   entrada: NovaReserva,
   dataAtual: string,
   horaAtual: string,
@@ -161,6 +187,7 @@ export async function confirmarAgendamento(
   if (!agora) return { ok: false, mensagem: 'Não foi possível confirmar a data e a hora.' }
 
   const livres = await horariosDisponiveis(
+    barbeariaId,
     entrada.servicoId,
     entrada.profissionalId,
     entrada.data,
@@ -171,71 +198,100 @@ export async function confirmarAgendamento(
   }
 
   const repositorio = obterRepositorio()
-  const [servicos, profissionais] = await Promise.all([
-    repositorio.listarServicos(),
-    repositorio.listarProfissionais(),
+  const [servico, profissional] = await Promise.all([
+    repositorio.obterServico(barbeariaId, entrada.servicoId),
+    repositorio.obterProfissional(barbeariaId, entrada.profissionalId),
   ])
-  const servico = servicos.find((item) => item.id === entrada.servicoId)
-  if (!servico) return { ok: false, mensagem: 'Serviço não encontrado.' }
+  if (!servico || !servico.ativo) return { ok: false, mensagem: 'Serviço não encontrado.' }
+  if (!profissional || !profissional.ativo) {
+    return { ok: false, mensagem: 'Profissional não encontrado.' }
+  }
 
   const agendamento: Agendamento = {
     id: criarId(),
+    barbeariaId,
     clienteNome,
     telefone,
     servicoId: entrada.servicoId,
     profissionalId: entrada.profissionalId,
     data: entrada.data,
     horario: entrada.horario,
+    duracaoMinutos: servico.duracaoMinutos,
     observacoes: entrada.observacoes?.trim() ?? '',
     status: 'Agendado',
     criadoEm: '',
   }
 
   try {
-    await repositorio.inserirAgendamento(agendamento, servico.duracaoMinutos)
+    await repositorio.inserirAgendamento(barbeariaId, agendamento)
   } catch (erro) {
     if (erro instanceof ErroConflitoHorario) {
       return { ok: false, mensagem: 'Esse horário acabou de ser reservado. Escolha outro.' }
     }
+    if (erro instanceof ErroIntegridadeTenant) {
+      return { ok: false, mensagem: erro.message }
+    }
     throw erro
   }
 
-  return { ok: true, valor: detalhar(agendamento, servicos, profissionais) }
+  return { ok: true, valor: detalhar(agendamento, [servico], [profissional]) }
 }
 
-export async function listarAgenda(): Promise<AgendamentoDetalhado[]> {
+export async function listarAgenda(barbeariaId: string): Promise<AgendamentoDetalhado[]> {
   const repositorio = obterRepositorio()
   const [agendamentos, servicos, profissionais] = await Promise.all([
-    repositorio.listarAgendamentos(),
-    repositorio.listarServicos(),
-    repositorio.listarProfissionais(),
+    repositorio.listarAgendamentos(barbeariaId),
+    repositorio.listarServicos(barbeariaId),
+    repositorio.listarProfissionais(barbeariaId),
   ])
   return agendamentos
     .map((item) => detalhar(item, servicos, profissionais))
     .sort((a, b) => `${a.data}T${a.horario}`.localeCompare(`${b.data}T${b.horario}`))
 }
 
-export async function buscarPorTelefone(telefoneInformado: string): Promise<AgendamentoDetalhado[]> {
+export async function buscarPorTelefone(
+  barbeariaId: string,
+  telefoneInformado: string,
+): Promise<AgendamentoDetalhado[]> {
   const telefone = apenasDigitos(telefoneInformado)
-  if (!telefone) return []
+  if (!telefoneValido(telefone)) return []
 
-  return (await listarAgenda())
-    .filter((agendamento) => agendamento.telefone === telefone)
+  const repositorio = obterRepositorio()
+  const [agendamentos, servicos, profissionais] = await Promise.all([
+    repositorio.listarAgendamentosPorTelefone(barbeariaId, telefone),
+    repositorio.listarServicos(barbeariaId),
+    repositorio.listarProfissionais(barbeariaId),
+  ])
+
+  return agendamentos
+    .map((item) => detalhar(item, servicos, profissionais))
     .sort((a, b) => `${b.data}T${b.horario}`.localeCompare(`${a.data}T${a.horario}`))
 }
 
 export async function cancelarAgendamento(
+  barbeariaId: string,
   id: string,
+  telefoneAutorizado: string,
   dataAtual: string,
   horaAtual: string,
 ): Promise<Resultado<AgendamentoDetalhado>> {
+  const telefone = apenasDigitos(telefoneAutorizado)
+  if (!telefoneValido(telefone)) {
+    return { ok: false, mensagem: 'Consulte seus horários com seu telefone antes de cancelar.' }
+  }
+
   const agora = agoraDoCliente(dataAtual, horaAtual)
   if (!agora) return { ok: false, mensagem: 'Não foi possível confirmar a data e a hora.' }
 
   const repositorio = obterRepositorio()
-  const atual = (await repositorio.listarAgendamentos()).find((item) => item.id === id)
+  const atual = await repositorio.obterAgendamentoPorId(barbeariaId, id)
 
-  if (!atual) return { ok: false, mensagem: 'Agendamento não encontrado.' }
+  if (!atual || atual.barbeariaId !== barbeariaId) {
+    return { ok: false, mensagem: 'Agendamento não encontrado.' }
+  }
+  if (atual.telefone !== telefone) {
+    return { ok: false, mensagem: 'Você não tem autorização para cancelar este agendamento.' }
+  }
   if (atual.status !== 'Agendado') {
     return { ok: false, mensagem: 'Só um horário agendado pode ser cancelado.' }
   }
@@ -243,33 +299,50 @@ export async function cancelarAgendamento(
     return { ok: false, mensagem: 'Não é possível cancelar um horário que já passou.' }
   }
 
-  return mudarStatus(id, 'Cancelado')
+  return mudarStatus(barbeariaId, id, 'Cancelado')
 }
 
-export async function concluirAgendamento(id: string): Promise<Resultado<AgendamentoDetalhado>> {
-  const atual = (await obterRepositorio().listarAgendamentos()).find((item) => item.id === id)
+export async function concluirAgendamento(
+  barbeariaId: string,
+  id: string,
+): Promise<Resultado<AgendamentoDetalhado>> {
+  const repositorio = obterRepositorio()
+  const atual = await repositorio.obterAgendamentoPorId(barbeariaId, id)
 
-  if (!atual) return { ok: false, mensagem: 'Agendamento não encontrado.' }
+  if (!atual || atual.barbeariaId !== barbeariaId) {
+    return { ok: false, mensagem: 'Agendamento não encontrado.' }
+  }
   if (atual.status !== 'Agendado') {
     return { ok: false, mensagem: 'Só um horário agendado pode ser concluído.' }
   }
 
-  return mudarStatus(id, 'Concluído')
+  return mudarStatus(barbeariaId, id, 'Concluído')
 }
 
 async function mudarStatus(
+  barbeariaId: string,
   id: string,
   status: 'Cancelado' | 'Concluído',
 ): Promise<Resultado<AgendamentoDetalhado>> {
   const repositorio = obterRepositorio()
   try {
-    await repositorio.atualizarStatus(id, status)
+    await repositorio.atualizarStatus(barbeariaId, id, status)
   } catch (erro) {
     return { ok: false, mensagem: erro instanceof Error ? erro.message : 'Não foi possível atualizar.' }
   }
-  const atualizado = (await listarAgenda()).find((item) => item.id === id)
+
+  const atualizado = await repositorio.obterAgendamentoPorId(barbeariaId, id)
   if (!atualizado) return { ok: false, mensagem: 'Agendamento não encontrado.' }
-  return { ok: true, valor: atualizado }
+
+  const [servico, profissional] = await Promise.all([
+    repositorio.obterServico(barbeariaId, atualizado.servicoId),
+    repositorio.obterProfissional(barbeariaId, atualizado.profissionalId),
+  ])
+
+  return {
+    ok: true,
+    valor: detalhar(atualizado, servico ? [servico] : [], profissional ? [profissional] : []),
+  }
 }
 
 function agoraDoCliente(dataAtual: string, horaAtual: string): Date | null {

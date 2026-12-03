@@ -14,6 +14,46 @@ export const DIAS_SEMANA = [
 
 export type DiaSemana = (typeof DIAS_SEMANA)[number]
 
+export type PapelAdmin = 'dono' | 'gerente'
+
+export interface Barbearia {
+  id: string
+  slug: string
+  nome: string
+  subtitulo: string
+  logoUrl: string | null
+  ficticia: boolean
+  notificacoesAtivas: boolean
+  ativa: boolean
+}
+
+export interface BarbeariaPublica {
+  id: string
+  slug: string
+  nome: string
+  subtitulo: string
+  logoUrl: string | null
+  ficticia: boolean
+}
+
+export interface UsuarioAdmin {
+  id: string
+  barbeariaId: string
+  email: string
+  nome: string
+  senhaHash: string
+  papel: PapelAdmin
+  ativo: boolean
+}
+
+export interface UsuarioAdminPublico {
+  id: string
+  barbeariaId: string
+  email: string
+  nome: string
+  papel: PapelAdmin
+}
+
 export interface Servico {
   id: string
   nome: string
@@ -30,12 +70,15 @@ export interface Profissional {
 
 export interface Agendamento {
   id: string
+  barbeariaId: string
   clienteNome: string
   telefone: string
   servicoId: string
   profissionalId: string
   data: string
   horario: string
+  /** Foto da duração do serviço no momento da reserva. */
+  duracaoMinutos: number
   observacoes: string
   status: StatusAgendamento
   criadoEm: string
@@ -48,9 +91,9 @@ export interface ExpedienteDia {
 }
 
 export interface Configuracao {
-  senhaAdmin: string
   intervaloMinutos: number
   telefoneContato: string
+  endereco: string
   expediente: Record<DiaSemana, ExpedienteDia>
 }
 
@@ -60,15 +103,76 @@ export interface DadosAdmin {
   profissionais: Profissional[]
   expediente: Record<DiaSemana, ExpedienteDia>
   telefoneContato: string
+  endereco: string
+  usuario: UsuarioAdminPublico
 }
 
 export interface AgendamentoDetalhado extends Agendamento {
   servicoNome: string
   profissionalNome: string
-  duracaoMinutos: number
   preco: number
 }
 
 export type Resultado<T> =
   | { ok: true; valor: T }
   | { ok: false; mensagem: string }
+
+export interface ServicoOnboardingInput {
+  nome: string
+  duracaoMinutos: number
+  preco: number
+}
+
+export interface ProfissionalOnboardingInput {
+  nome: string
+}
+
+export interface OnboardingBarbeariaInput {
+  slug: string
+  nome: string
+  subtitulo: string
+  logoUrl?: string | null
+  telefoneContato: string
+  endereco: string
+  intervaloMinutos?: number
+  expediente: Record<DiaSemana, ExpedienteDia>
+  servicos: ServicoOnboardingInput[]
+  profissionais: ProfissionalOnboardingInput[]
+  admin: {
+    nome: string
+    email: string
+    senha: string
+  }
+}
+
+export interface RegistroOnboardingBarbearia {
+  barbearia: Barbearia
+  intervaloMinutos: number
+  telefoneContato: string
+  endereco: string
+  expediente: Record<DiaSemana, ExpedienteDia>
+  servicos: Servico[]
+  profissionais: Profissional[]
+  admin: {
+    email: string
+    nome: string
+    senhaHash: string
+    papel: PapelAdmin
+  }
+}
+
+export type AcaoAuditoriaPlataforma =
+  | 'barbearia_criada'
+  | 'barbearia_editada'
+  | 'barbearia_ativada'
+  | 'barbearia_desativada'
+  | 'admin_senha_redefinida'
+
+export interface RegistroAuditoriaPlataforma {
+  id: string
+  ator: string
+  acao: AcaoAuditoriaPlataforma
+  barbeariaId: string
+  detalhes: string
+  criadoEm: string
+}

@@ -1,3 +1,4 @@
+import { BARBEARIA_PADRAO } from '@/constants/barbearia'
 import type { AgendamentoDetalhado } from '@/models/tipos'
 import { apenasDigitos, formatarTelefone } from '@/utils/telefone'
 import { formatarDataCurta } from '@/utils/tempo'
@@ -89,30 +90,39 @@ export function construirHistoricoClientes(
   )
 }
 
-export function montarMensagemWhatsappRetorno(cliente: ClienteHistorico): string {
+export function montarMensagemWhatsappRetorno(
+  cliente: ClienteHistorico,
+  nomeBarbearia = BARBEARIA_PADRAO.nome,
+): string {
   const primeiroNome = cliente.nome.trim().split(/\s+/)[0] || cliente.nome
   const ultimaDataBr = formatarDataCurta(cliente.ultimaData)
   const proximaDataBr = formatarDataCurta(cliente.proximaDataSugerida)
 
   return (
-    `Olá, ${primeiroNome}! Aqui é da João Guilherme Barbearia. ` +
+    `Olá, ${primeiroNome}! Aqui é da ${nomeBarbearia}. ` +
     `Seu último atendimento (${cliente.ultimoServico}) foi em ${ultimaDataBr} às ${cliente.ultimoHorario}. ` +
     `Que tal já garantirmos o próximo para o dia ${proximaDataBr} às ${cliente.ultimoHorario}?\n\n` +
     `Digite *1* para reagendar ou digite *2* para desconsiderar a mensagem.`
   )
 }
 
-export function gerarLinkWhatsapp(cliente: ClienteHistorico): string {
+export function gerarLinkWhatsapp(
+  cliente: ClienteHistorico,
+  nomeBarbearia = BARBEARIA_PADRAO.nome,
+): string {
   const digitos = apenasDigitos(cliente.telefone)
   const numeroComDdi = digitos.startsWith('55') ? digitos : `55${digitos}`
-  const texto = encodeURIComponent(montarMensagemWhatsappRetorno(cliente))
+  const texto = encodeURIComponent(montarMensagemWhatsappRetorno(cliente, nomeBarbearia))
   return `https://wa.me/${numeroComDdi}?text=${texto}`
 }
 
-export function montarMensagemLembreteAgendamento(item: AgendamentoDetalhado): string {
+export function montarMensagemLembreteAgendamento(
+  item: AgendamentoDetalhado,
+  nomeBarbearia = BARBEARIA_PADRAO.nome,
+): string {
   const dataBr = formatarDataCurta(item.data)
   return (
-    `Olá, ${item.clienteNome}! Lembrete do seu agendamento na BarberGold:\n\n` +
+    `Olá, ${item.clienteNome}! Lembrete do seu agendamento na ${nomeBarbearia}:\n\n` +
     `Serviço: ${item.servicoNome}\n` +
     `Profissional: ${item.profissionalNome}\n` +
     `Data: ${dataBr} às ${item.horario}\n\n` +
@@ -120,10 +130,13 @@ export function montarMensagemLembreteAgendamento(item: AgendamentoDetalhado): s
   )
 }
 
-export function gerarLinkWhatsappLembrete(item: AgendamentoDetalhado): string {
+export function gerarLinkWhatsappLembrete(
+  item: AgendamentoDetalhado,
+  nomeBarbearia = BARBEARIA_PADRAO.nome,
+): string {
   const digitos = apenasDigitos(item.telefone)
   const numeroComDdi = digitos.startsWith('55') ? digitos : `55${digitos}`
-  const texto = encodeURIComponent(montarMensagemLembreteAgendamento(item))
+  const texto = encodeURIComponent(montarMensagemLembreteAgendamento(item, nomeBarbearia))
   return `https://wa.me/${numeroComDdi}?text=${texto}`
 }
 

@@ -3,40 +3,87 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
+import { BARBEARIA_PADRAO, BARBEARIA_PADRAO_ID } from '@/constants/barbearia'
+import { rotasDaBarbearia } from '@/lib/tenant'
 import { cn } from '@/lib/utils'
 
-const LINKS = [
-  { href: '/', rotulo: 'Início' },
-  { href: '/agendar', rotulo: 'Agendar' },
-  { href: '/consultar', rotulo: 'Meus horários' },
-  { href: '/admin', rotulo: 'Administração' },
-]
+function extrairSlugDaRota(caminho: string): string {
+  const match = caminho.match(/^\/b\/([a-z0-9-]+)(?:\/|$)/)
+  return match?.[1] ?? BARBEARIA_PADRAO_ID
+}
+
+function ehRotaCliente(caminho: string): boolean {
+  if (caminho === '/' || caminho === '/agendar' || caminho === '/consultar') return true
+  return /^\/b\/[a-z0-9-]+(\/agendar|\/consultar)?$/.test(caminho)
+}
+
+function ehRotaPlataforma(caminho: string): boolean {
+  return caminho === '/plataforma' || caminho.startsWith('/plataforma/')
+}
 
 export function Cabecalho() {
   const caminho = usePathname()
 
-  if (caminho === '/' || caminho === '/agendar' || caminho === '/consultar') {
+  if (ehRotaCliente(caminho)) {
     return null
   }
 
+  // Área da plataforma: cabeçalho próprio com logotipo horizontal BarberGold.
+  if (ehRotaPlataforma(caminho)) {
+    return (
+      <header className="border-b border-white/14 bg-[#25232B]">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3.5">
+          <Link href="/plataforma" className="flex items-center gap-3">
+            <img
+              src="/brand/barbergold-logo-horizontal.png"
+              alt="BarberGold"
+              className="h-9 w-auto object-contain"
+            />
+            <span className="font-heading rounded-full border border-[#EBA33C]/40 bg-[#393640] px-2.5 py-0.5 text-xs font-semibold tracking-wide text-[#EBA33C]">
+              Plataforma
+            </span>
+          </Link>
+        </div>
+      </header>
+    )
+  }
+
+  const slug = extrairSlugDaRota(caminho)
+  const rotas = rotasDaBarbearia(slug)
+  const tituloContexto = slug === BARBEARIA_PADRAO_ID ? BARBEARIA_PADRAO.nome : 'Administração'
+
+  const links = [
+    { href: rotas.inicio, rotulo: 'Início' },
+    { href: rotas.agendar, rotulo: 'Agendar' },
+    { href: rotas.consultar, rotulo: 'Meus horários' },
+    { href: rotas.admin, rotulo: 'Administração' },
+  ]
+
   return (
-    <header className="border-b border-white/10 bg-[#23202a]">
-      <div className="mx-auto flex max-w-3xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <Link href="/" className="text-lg font-semibold tracking-tight text-[#e69b38]">
-          João Guilherme Barbearia
+    <header className="border-b border-white/14 bg-[#25232B]">
+      <div className="mx-auto flex max-w-3xl flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <Link href={rotas.inicio} className="flex items-center gap-3">
+          <img
+            src="/brand/barbergold-logo-horizontal.png"
+            alt="BarberGold"
+            className="h-8 w-auto object-contain"
+          />
+          <span className="font-heading border-l border-white/15 pl-3 text-sm font-semibold tracking-tight text-white/90">
+            {tituloContexto}
+          </span>
         </Link>
-        <nav className="flex flex-wrap gap-1" aria-label="Seções">
-          {LINKS.map((link) => {
+        <nav className="flex flex-wrap gap-1.5" aria-label="Seções">
+          {links.map((link) => {
             const ativo = caminho === link.href
             return (
               <Link
                 key={link.href}
                 href={link.href}
                 className={cn(
-                  'rounded-lg px-3 py-2 text-sm transition',
+                  'font-heading rounded-lg px-3 py-2 text-sm transition',
                   ativo
-                    ? 'bg-[#e69b38] font-medium text-[#1b1922]'
-                    : 'text-white/70 hover:bg-white/10 hover:text-white',
+                    ? 'bg-[#EBA33C] font-semibold text-[#25232B]'
+                    : 'text-white/80 hover:bg-[#393640] hover:text-white',
                 )}
                 aria-current={ativo ? 'page' : undefined}
               >

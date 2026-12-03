@@ -10,6 +10,7 @@ import {
   entrarAdmin,
   excluirProfissionalAdmin,
   reagendarAutomaticoAdmin,
+  salvarEnderecoAdmin,
   salvarExpedienteAdmin,
   salvarProfissionalAdmin,
   salvarServicoAdmin,
@@ -19,7 +20,15 @@ import {
 import { Button } from '@/components/ui/button'
 import { Aviso, Pagina, classeCampo } from '@/components/ui-app'
 import { ORDEM_DIAS, ROTULO_DIA } from '@/constants/barbearia'
-import type { AgendamentoDetalhado, Configuracao, Profissional, Servico } from '@/models/tipos'
+import { BARBEARIA_PADRAO_PUBLICA, chaveStorageDaBarbearia } from '@/lib/tenant'
+import type {
+  AgendamentoDetalhado,
+  BarbeariaPublica,
+  Configuracao,
+  Profissional,
+  Servico,
+  UsuarioAdminPublico,
+} from '@/models/tipos'
 import { dataHoraLocalAtual, formatarDataCurta, formatarPreco } from '@/utils/tempo'
 import { formatarTelefone } from '@/utils/telefone'
 import { calcularResumoConcluidos, gerarPlanilhaCsv } from '@/utils/relatorio-financeiro'
@@ -49,6 +58,7 @@ type Aba =
   | 'profissionais'
   | 'expediente'
   | 'contato'
+  | 'endereco'
 
 const ABAS: { id: Aba; rotulo: string }[] = [
   { id: 'agenda', rotulo: 'Agenda' },
@@ -58,11 +68,18 @@ const ABAS: { id: Aba; rotulo: string }[] = [
   { id: 'profissionais', rotulo: 'Profissionais' },
   { id: 'expediente', rotulo: 'Expediente' },
   { id: 'contato', rotulo: 'Contato' },
+  { id: 'endereco', rotulo: 'Endereço' },
 ]
 
-export function PainelAdmin() {
+export function PainelAdmin({
+  barbearia = BARBEARIA_PADRAO_PUBLICA,
+}: {
+  barbearia?: BarbeariaPublica
+}) {
   const [verificando, setVerificando] = useState(true)
   const [entrou, setEntrou] = useState(false)
+  const [usuario, setUsuario] = useState<UsuarioAdminPublico | null>(null)
+  const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState('')
   const [aba, setAba] = useState<Aba>('agenda')
@@ -71,19 +88,21 @@ export function PainelAdmin() {
   const [profissionais, setProfissionais] = useState<Profissional[]>([])
   const [expediente, setExpediente] = useState<Configuracao['expediente'] | null>(null)
   const [telefoneContato, setTelefoneContato] = useState('')
+  const [endereco, setEndereco] = useState('')
   const [aviso, setAviso] = useState('')
   const [janelaMultaAberta, setJanelaMultaAberta] = useState(false)
   const [politicaMulta, setPoliticaMulta] =
     useState<PoliticaMultaCancelamento>(POLITICA_MULTA_PADRAO)
 
   useEffect(() => {
-    setPoliticaMulta(lerPoliticaMulta())
-  }, [])
+    setPoliticaMulta(lerPoliticaMulta(barbearia.id))
+  }, [barbearia.id])
 
   async function carregar(): Promise<boolean> {
-    const resultado = await carregarAdmin()
+    const resultado = await carregarAdmin(barbearia.slug)
     if (!resultado.ok) {
       setEntrou(false)
+      setUsuario(null)
       setErro(resultado.mensagem)
       return false
     }
@@ -92,12 +111,14 @@ export function PainelAdmin() {
     setProfissionais(resultado.valor.profissionais)
     setExpediente(resultado.valor.expediente)
     setTelefoneContato(resultado.valor.telefoneContato)
+    setEndereco(resultado.valor.endereco)
+    setUsuario(resultado.valor.usuario)
     return true
   }
 
   useEffect(() => {
     let cancelado = false
-    adminAutenticado()
+    adminAutenticado(barbearia.slug)
       .then(async (ativa) => {
         if (cancelado) return
         if (ativa) {
@@ -112,23 +133,25 @@ export function PainelAdmin() {
       cancelado = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [barbearia.slug])
 
   async function entrar(event: React.FormEvent) {
     event.preventDefault()
-    const resultado = await entrarAdmin(senha)
+    const resultado = await entrarAdmin(email, senha, barbearia.slug)
     if (!resultado.ok) {
       setErro(resultado.mensagem)
       return
     }
     setEntrou(true)
+    setSenha('')
     setErro('')
     await carregar()
   }
 
   async function sair() {
-    await sairAdmin()
+    await sairAdmin(barbearia.slug)
     setEntrou(false)
+    setUsuario(null)
     setSenha('')
     setErro('')
     setAviso('')
@@ -136,7 +159,7 @@ export function PainelAdmin() {
 
   if (verificando) {
     return (
-      <Pagina titulo="Administração" descricao="Verificando acesso…">
+      <Pagina titulo={`Administração · ${barbearia.nome}`} descricao="Verificando acesso…">
         <span />
       </Pagina>
     )
@@ -144,8 +167,22 @@ export function PainelAdmin() {
 
   if (!entrou) {
     return (
-      <Pagina titulo="Administração" descricao="Área do dono. Informe a senha para entrar.">
+      <Pagina
+        titulo={`Administração · ${barbearia.nome}`}
+        descricao="Acesso restrito. Informe seu e-mail e senha de administrador."
+      >
         <form className="flex flex-col gap-3" onSubmit={entrar}>
+          <label className="flex flex-col gap-1 text-sm">
+            E-mail
+            <input
+              className={classeCampo}
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              autoComplete="username"
+              required
+            />
+          </label>
           <label className="flex flex-col gap-1 text-sm">
             Senha
             <input
@@ -165,7 +202,15 @@ export function PainelAdmin() {
   }
 
   return (
-    <Pagina titulo="Administração" descricao="Cadastros, expediente e agenda da barbearia." larga>
+    <Pagina
+      titulo={`Administração · ${barbearia.nome}`}
+      descricao={
+        usuario
+          ? `Cadastros, expediente e agenda · Conectado como ${usuario.nome} (${usuario.email})`
+          : 'Cadastros, expediente e agenda da barbearia.'
+      }
+      larga
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1" role="tablist">
           {ABAS.map((item) => (
@@ -204,7 +249,7 @@ export function PainelAdmin() {
           politicaInicial={politicaMulta}
           onFechar={() => setJanelaMultaAberta(false)}
           onSalvar={(nova) => {
-            salvarPoliticaMulta(nova)
+            salvarPoliticaMulta(nova, barbearia.id)
             setPoliticaMulta(nova)
             setJanelaMultaAberta(false)
             setAviso(
@@ -223,8 +268,9 @@ export function PainelAdmin() {
         <AgendaLista
           agenda={agenda}
           profissionais={profissionais}
+          nomeBarbearia={barbearia.nome}
           onConcluir={async (id) => {
-            const resultado = await concluirReserva(id)
+            const resultado = await concluirReserva(id, barbearia.slug)
             if (!resultado.ok) {
               setErro(resultado.mensagem)
               return
@@ -235,17 +281,23 @@ export function PainelAdmin() {
         />
       ) : null}
 
-      {aba === 'contabilidade' ? <ContabilidadePainel agenda={agenda} /> : null}
+      {aba === 'contabilidade' ? (
+        <ContabilidadePainel agenda={agenda} barbeariaId={barbearia.id} />
+      ) : null}
 
       {aba === 'clientes' ? (
-        <HistoricoClientes agenda={agenda} onAtualizarAgenda={carregar} />
+        <HistoricoClientes
+          agenda={agenda}
+          barbearia={barbearia}
+          onAtualizarAgenda={carregar}
+        />
       ) : null}
 
       {aba === 'servicos' ? (
         <FormServico
           servicos={servicos}
           onSalvar={async (dados) => {
-            const resultado = await salvarServicoAdmin(dados)
+            const resultado = await salvarServicoAdmin(dados, barbearia.slug)
             if (!resultado.ok) {
               setErro(resultado.mensagem)
               setAviso('')
@@ -263,7 +315,7 @@ export function PainelAdmin() {
         <FormProfissional
           profissionais={profissionais}
           onSalvar={async (dados) => {
-            const resultado = await salvarProfissionalAdmin(dados)
+            const resultado = await salvarProfissionalAdmin(dados, barbearia.slug)
             if (!resultado.ok) {
               setErro(resultado.mensagem)
               setAviso('')
@@ -275,7 +327,7 @@ export function PainelAdmin() {
             return true
           }}
           onExcluir={async (id) => {
-            const resultado = await excluirProfissionalAdmin(id)
+            const resultado = await excluirProfissionalAdmin(id, barbearia.slug)
             if (!resultado.ok) {
               setErro(resultado.mensagem)
               setAviso('')
@@ -294,7 +346,7 @@ export function PainelAdmin() {
           expediente={expediente}
           onChange={setExpediente}
           onSalvar={async () => {
-            const resultado = await salvarExpedienteAdmin(expediente)
+            const resultado = await salvarExpedienteAdmin(expediente, barbearia.slug)
             if (!resultado.ok) {
               setErro(resultado.mensagem)
               setAviso('')
@@ -312,7 +364,7 @@ export function PainelAdmin() {
           className="flex flex-col gap-3 rounded-xl border border-border p-4"
           onSubmit={async (event) => {
             event.preventDefault()
-            const resultado = await salvarTelefoneContatoAdmin(telefoneContato)
+            const resultado = await salvarTelefoneContatoAdmin(telefoneContato, barbearia.slug)
             if (!resultado.ok) {
               setErro(resultado.mensagem)
               setAviso('')
@@ -340,6 +392,51 @@ export function PainelAdmin() {
           </div>
         </form>
       ) : null}
+
+      {aba === 'endereco' ? (
+        <form
+          className="flex flex-col gap-3 rounded-xl border border-border p-4"
+          onSubmit={async (event) => {
+            event.preventDefault()
+            const resultado = await salvarEnderecoAdmin(endereco, barbearia.slug)
+            if (!resultado.ok) {
+              setErro(resultado.mensagem)
+              setAviso('')
+              return
+            }
+            setErro('')
+            setAviso('Endereço atualizado.')
+            await carregar()
+          }}
+        >
+          <h2 className="font-medium">Endereço da barbearia</h2>
+          <p className="text-xs text-muted-foreground">
+            Localização exibida na tela de agendamento e usada no link do Google Maps. Apenas o
+            administrador pode alterar este endereço.
+          </p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              className={`${classeCampo} flex-1`}
+              type="text"
+              value={endereco}
+              onChange={(event) => setEndereco(event.target.value)}
+              placeholder="Rua, número, bairro, cidade, estado, CEP"
+              required
+            />
+            <Button type="submit">Salvar endereço</Button>
+          </div>
+          {endereco.trim() ? (
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(endereco.trim())}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-fit text-xs font-medium text-primary hover:underline"
+            >
+              Testar no Google Maps
+            </a>
+          ) : null}
+        </form>
+      ) : null}
     </Pagina>
   )
 }
@@ -347,10 +444,12 @@ export function PainelAdmin() {
 function AgendaLista({
   agenda,
   profissionais,
+  nomeBarbearia,
   onConcluir,
 }: {
   agenda: AgendamentoDetalhado[]
   profissionais: Profissional[]
+  nomeBarbearia: string
   onConcluir: (id: string) => void
 }) {
   const [busca, setBusca] = useState('')
@@ -504,7 +603,7 @@ function AgendaLista({
                     Concluir atendimento
                   </Button>
                   <a
-                    href={gerarLinkWhatsappLembrete(item)}
+                    href={gerarLinkWhatsappLembrete(item, nomeBarbearia)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-600/15 px-3 text-sm font-medium text-emerald-300 transition hover:bg-emerald-600/25"
@@ -522,22 +621,29 @@ function AgendaLista({
   )
 }
 
-function ContabilidadePainel({ agenda }: { agenda: AgendamentoDetalhado[] }) {
+function ContabilidadePainel({
+  agenda,
+  barbeariaId,
+}: {
+  agenda: AgendamentoDetalhado[]
+  barbeariaId: string
+}) {
+  const chaveAliquota = chaveStorageDaBarbearia(CHAVE_ALIQUOTA_IMPOSTO, barbeariaId)
   const [aliquotaTexto, setAliquotaTexto] = useState('6')
 
   useEffect(() => {
     try {
-      const salvo = window.localStorage.getItem(CHAVE_ALIQUOTA_IMPOSTO)
+      const salvo = window.localStorage.getItem(chaveAliquota)
       if (salvo !== null) setAliquotaTexto(salvo)
     } catch {
       // ignora erro de leitura
     }
-  }, [])
+  }, [chaveAliquota])
 
   function atualizarAliquota(valor: string) {
     setAliquotaTexto(valor)
     try {
-      window.localStorage.setItem(CHAVE_ALIQUOTA_IMPOSTO, valor)
+      window.localStorage.setItem(chaveAliquota, valor)
     } catch {
       // ignora erro de escrita
     }
@@ -673,28 +779,31 @@ function ContabilidadePainel({ agenda }: { agenda: AgendamentoDetalhado[] }) {
 
 function HistoricoClientes({
   agenda,
+  barbearia,
   onAtualizarAgenda,
 }: {
   agenda: AgendamentoDetalhado[]
+  barbearia: BarbeariaPublica
   onAtualizarAgenda: () => Promise<boolean>
 }) {
+  const chaveDias = chaveStorageDaBarbearia(CHAVE_DIAS_RETORNO, barbearia.id)
   const [busca, setBusca] = useState('')
   const [diasTexto, setDiasTexto] = useState('7')
   const [clienteSimulado, setClienteSimulado] = useState<ClienteHistorico | null>(null)
 
   useEffect(() => {
     try {
-      const salvo = window.localStorage.getItem(CHAVE_DIAS_RETORNO)
+      const salvo = window.localStorage.getItem(chaveDias)
       if (salvo !== null) setDiasTexto(salvo)
     } catch {
       // ignora erro de leitura
     }
-  }, [])
+  }, [chaveDias])
 
   function atualizarDias(valor: string) {
     setDiasTexto(valor)
     try {
-      window.localStorage.setItem(CHAVE_DIAS_RETORNO, valor)
+      window.localStorage.setItem(chaveDias, valor)
     } catch {
       // ignora erro de escrita
     }
@@ -806,7 +915,7 @@ function HistoricoClientes({
                   </button>
 
                   <a
-                    href={gerarLinkWhatsapp(cliente)}
+                    href={gerarLinkWhatsapp(cliente, barbearia.nome)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
@@ -860,6 +969,7 @@ function HistoricoClientes({
           onAgendado={async () => {
             await onAtualizarAgenda()
           }}
+          barbearia={barbearia}
         />
       ) : null}
     </div>
@@ -873,15 +983,17 @@ interface MensagemSimulada {
 
 function SimuladorWhatsappModal({
   cliente,
+  barbearia,
   onFechar,
   onAgendado,
 }: {
   cliente: ClienteHistorico
+  barbearia: BarbeariaPublica
   onFechar: () => void
   onAgendado: () => Promise<void>
 }) {
   const [mensagens, setMensagens] = useState<MensagemSimulada[]>(() => [
-    { autor: 'barbearia', texto: montarMensagemWhatsappRetorno(cliente) },
+    { autor: 'barbearia', texto: montarMensagemWhatsappRetorno(cliente, barbearia.nome) },
   ])
   const [resposta, setResposta] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -909,6 +1021,7 @@ function SimuladorWhatsappModal({
       try {
         const { dataAtual, horaAtual } = dataHoraLocalAtual()
         const resultado = await reagendarAutomaticoAdmin({
+          barbeariaSlug: barbearia.slug,
           servicoId: cliente.ultimoServicoId,
           profissionalId: cliente.ultimoProfissionalId,
           data: cliente.proximaDataSugerida,
@@ -1476,7 +1589,7 @@ function JanelaPoliticaMulta({
               type="checkbox"
               checked={ativa}
               onChange={(event) => setAtiva(event.target.checked)}
-              className="h-4 w-4 accent-[#e69b38]"
+              className="h-4 w-4 accent-[#EBA33C]"
             />
           </label>
 

@@ -1,84 +1,405 @@
 import {
+  BARBEARIA_PADRAO,
+  BARBEARIA_PADRAO_ID,
   CONFIGURACAO_INICIAL,
   PROFISSIONAIS_INICIAIS,
   SERVICOS_INICIAIS,
 } from '@/constants/barbearia'
-import type { Agendamento, Profissional, Servico } from '@/models/tipos'
-import { ErroConflitoHorario, type Expediente, type Repositorio } from '@/storage/repositorio'
+import type {
+  Agendamento,
+  Barbearia,
+  Profissional,
+  RegistroAuditoriaPlataforma,
+  Servico,
+  UsuarioAdmin,
+} from '@/models/tipos'
+import {
+  ErroConflitoHorario,
+  ErroIntegridadeTenant,
+  ErroSlugDuplicado,
+  type Expediente,
+  type FiltroAgendamentosPeriodo,
+  type Repositorio,
+} from '@/storage/repositorio'
 import { intervalosCruzam, minutosDoHorario } from '@/utils/tempo'
 
 function copiar<T>(valor: T): T {
   return JSON.parse(JSON.stringify(valor)) as T
 }
 
-/** Repositório em memória, para testes. Replica as regras que o banco aplica. */
-export function criarRepositorioMemoria(): Repositorio {
-  let servicos: Servico[] = copiar(SERVICOS_INICIAIS)
-  let profissionais: Profissional[] = copiar(PROFISSIONAIS_INICIAIS)
-  let agendamentos: Agendamento[] = []
-  let duracoes = new Map<string, number>()
-  let expediente: Expediente = copiar(CONFIGURACAO_INICIAL.expediente)
-  let telefoneContato = CONFIGURACAO_INICIAL.telefoneContato
+interface EstadoTenant {
+  barbearia: Barbearia
+  servicos: Servico[]
+  profissionais: Profissional[]
+  agendamentos: Agendamento[]
+  lembreteEnviadoEm: Map<string, string>
+  lembreteLockEm: Map<string, number>
+  expediente: Expediente
+  intervaloMinutos: number
+  telefoneContato: string
+  endereco: string
+  usuariosAdmin: UsuarioAdmin[]
+}
+
+export interface RepositorioMemoria extends Repositorio {
+  registrarBarbearia(
+    barbearia: Barbearia,
+    dados?: {
+      servicos?: Servico[]
+      profissionais?: Profissional[]
+      expediente?: Expediente
+      telefoneContato?: string
+      endereco?: string
+      usuariosAdmin?: UsuarioAdmin[]
+    },
+  ): void
+  registrarUsuarioAdmin(usuario: UsuarioAdmin): void
+}
+
+function criarEstadoPadrao(barbearia: Barbearia): EstadoTenant {
+  const ehPadrao = barbearia.id === BARBEARIA_PADRAO_ID
+  return {
+    barbearia: copiar(barbearia),
+    servicos: ehPadrao ? copiar(SERVICOS_INICIAIS) : [],
+    profissionais: ehPadrao ? copiar(PROFISSIONAIS_INICIAIS) : [],
+    agendamentos: [],
+    lembreteEnviadoEm: new Map(),
+    lembreteLockEm: new Map(),
+    expediente: copiar(CONFIGURACAO_INICIAL.expediente),
+    intervaloMinutos: CONFIGURACAO_INICIAL.intervaloMinutos,
+    telefoneContato: CONFIGURACAO_INICIAL.telefoneContato,
+    endereco: CONFIGURACAO_INICIAL.endereco,
+    usuariosAdmin: [],
+  }
+}
+
+/** Repositório multiempresa em memória para validações futuras. Replica as regras do banco. */
+export function criarRepositorioMemoria(): RepositorioMemoria {
+  const tenants = new Map<string, EstadoTenant>([
+    [BARBEARIA_PADRAO_ID, criarEstadoPadrao(BARBEARIA_PADRAO)],
+  ])
+  const auditoriaPlataforma: RegistroAuditoriaPlataforma[] = []
+
+  function exigirTenant(barbeariaId: string): EstadoTenant {
+    const estado = tenants.get(barbeariaId)
+    if (!estado) throw new Error(`Barbearia '${barbeariaId}' não encontrada.`)
+    return estado
+  }
 
   return {
-    async listarServicos() {
-      return copiar(servicos)
+    registrarBarbearia(barbearia, dados) {
+      if (barbearia.ficticia && barbearia.notificacoesAtivas) {
+        throw new Error('Barbearia fictícia não pode ter notificações ativas.')
+      }
+      const estado = criarEstadoPadrao(barbearia)
+      if (dados?.servicos) estado.servicos = copiar(dados.servicos)
+      if (dados?.profissionais) estado.profissionais = copiar(dados.profissionais)
+      if (dados?.expediente) estado.expediente = copiar(dados.expediente)
+      if (dados?.telefoneContato) estado.telefoneContato = dados.telefoneContato
+      if (dados?.endereco) estado.endereco = dados.endereco
+      if (dados?.usuariosAdmin) estado.usuariosAdmin = copiar(dados.usuariosAdmin)
+      tenants.set(barbearia.id, estado)
     },
-    async salvarServico(servico) {
-      const indice = servicos.findIndex((item) => item.id === servico.id)
-      if (indice >= 0) servicos[indice] = copiar(servico)
-      else servicos = [...servicos, copiar(servico)]
+
+    registrarUsuarioAdmin(usuario) {
+      const estado = exigirTenant(usuario.barbeariaId)
+      const emailNorm = usuario.email.trim().toLowerCase()
+      const existente = estado.usuariosAdmin.findIndex(
+        (u) => u.id === usuario.id || u.email.trim().toLowerCase() === emailNorm,
+      )
+      if (existente >= 0) estado.usuariosAdmin[existente] = copiar(usuario)
+      else estado.usuariosAdmin.push(copiar(usuario))
     },
-    async listarProfissionais() {
-      return copiar(profissionais)
+
+    async obterBarbeariaPorId(barbeariaId) {
+      const estado = tenants.get(barbeariaId)
+      return estado ? copiar(estado.barbearia) : null
     },
-    async salvarProfissional(profissional) {
-      const indice = profissionais.findIndex((item) => item.id === profissional.id)
-      if (indice >= 0) profissionais[indice] = copiar(profissional)
-      else profissionais = [...profissionais, copiar(profissional)]
+
+    async obterBarbeariaPorSlug(slug) {
+      for (const estado of tenants.values()) {
+        if (estado.barbearia.slug === slug) return copiar(estado.barbearia)
+      }
+      return null
     },
-    async excluirProfissional(id) {
-      profissionais = profissionais.filter((item) => item.id !== id)
+
+    async listarBarbearias() {
+      return [...tenants.values()].map((estado) => copiar(estado.barbearia))
     },
-    async obterConfiguracao() {
+
+    async listarBarbeariasElegiveisLembrete() {
+      return [...tenants.values()]
+        .map((estado) => estado.barbearia)
+        .filter((b) => b.ativa && !b.ficticia && b.notificacoesAtivas)
+        .map(copiar)
+    },
+
+    async criarBarbeariaOnboarding(registro) {
+      const slug = registro.barbearia.slug
+      for (const estado of tenants.values()) {
+        if (estado.barbearia.id === slug || estado.barbearia.slug === slug) {
+          throw new ErroSlugDuplicado()
+        }
+      }
+      if (registro.barbearia.ficticia && registro.barbearia.notificacoesAtivas) {
+        throw new Error('Barbearia fictícia não pode ter notificações ativas.')
+      }
+
+      const novoEstado: EstadoTenant = {
+        barbearia: copiar(registro.barbearia),
+        servicos: copiar(registro.servicos),
+        profissionais: copiar(registro.profissionais),
+        agendamentos: [],
+        lembreteEnviadoEm: new Map(),
+        lembreteLockEm: new Map(),
+        expediente: copiar(registro.expediente),
+        intervaloMinutos: registro.intervaloMinutos,
+        telefoneContato: registro.telefoneContato,
+        endereco: registro.endereco,
+        usuariosAdmin: [
+          {
+            id: `usr-${slug}-1`,
+            barbeariaId: registro.barbearia.id,
+            email: registro.admin.email,
+            nome: registro.admin.nome,
+            senhaHash: registro.admin.senhaHash,
+            papel: registro.admin.papel,
+            ativo: true,
+          },
+        ],
+      }
+      tenants.set(registro.barbearia.id, novoEstado)
+      return copiar(registro.barbearia)
+    },
+
+    async listarServicos(barbeariaId) {
+      return copiar(exigirTenant(barbeariaId).servicos)
+    },
+
+    async obterServico(barbeariaId, id) {
+      const encontrado = exigirTenant(barbeariaId).servicos.find((item) => item.id === id)
+      return encontrado ? copiar(encontrado) : null
+    },
+
+    async salvarServico(barbeariaId, servico) {
+      const estado = exigirTenant(barbeariaId)
+      const indice = estado.servicos.findIndex((item) => item.id === servico.id)
+      if (indice >= 0) estado.servicos[indice] = copiar(servico)
+      else estado.servicos = [...estado.servicos, copiar(servico)]
+    },
+
+    async listarProfissionais(barbeariaId) {
+      return copiar(exigirTenant(barbeariaId).profissionais)
+    },
+
+    async obterProfissional(barbeariaId, id) {
+      const encontrado = exigirTenant(barbeariaId).profissionais.find((item) => item.id === id)
+      return encontrado ? copiar(encontrado) : null
+    },
+
+    async salvarProfissional(barbeariaId, profissional) {
+      const estado = exigirTenant(barbeariaId)
+      const indice = estado.profissionais.findIndex((item) => item.id === profissional.id)
+      if (indice >= 0) estado.profissionais[indice] = copiar(profissional)
+      else estado.profissionais = [...estado.profissionais, copiar(profissional)]
+    },
+
+    async excluirProfissional(barbeariaId, id) {
+      const estado = exigirTenant(barbeariaId)
+      estado.profissionais = estado.profissionais.filter((item) => item.id !== id)
+    },
+
+    async obterConfiguracao(barbeariaId) {
+      const estado = exigirTenant(barbeariaId)
       return {
-        senhaAdmin: CONFIGURACAO_INICIAL.senhaAdmin,
-        intervaloMinutos: CONFIGURACAO_INICIAL.intervaloMinutos,
-        telefoneContato,
+        intervaloMinutos: estado.intervaloMinutos,
+        telefoneContato: estado.telefoneContato,
+        endereco: estado.endereco,
       }
     },
-    async salvarTelefoneContato(telefone) {
-      telefoneContato = telefone
+
+    async salvarTelefoneContato(barbeariaId, telefone) {
+      exigirTenant(barbeariaId).telefoneContato = telefone
     },
-    async listarExpediente() {
-      return copiar(expediente)
+
+    async salvarEndereco(barbeariaId, endereco) {
+      exigirTenant(barbeariaId).endereco = endereco
     },
-    async salvarExpediente(proximo) {
-      expediente = copiar(proximo)
+
+    async listarExpediente(barbeariaId) {
+      return copiar(exigirTenant(barbeariaId).expediente)
     },
-    async listarAgendamentos() {
-      return copiar(agendamentos)
+
+    async salvarExpediente(barbeariaId, proximo) {
+      exigirTenant(barbeariaId).expediente = copiar(proximo)
     },
-    async inserirAgendamento(agendamento, duracaoMinutos) {
+
+    async listarAgendamentos(barbeariaId) {
+      return copiar(exigirTenant(barbeariaId).agendamentos)
+    },
+
+    async listarAgendamentosPorPeriodo(barbeariaId, filtro: FiltroAgendamentosPeriodo) {
+      return copiar(
+        exigirTenant(barbeariaId).agendamentos.filter((item) => {
+          if (item.profissionalId !== filtro.profissionalId) return false
+          if (item.data < filtro.dataInicio || item.data > filtro.dataFim) return false
+          if (filtro.apenasAgendados && item.status !== 'Agendado') return false
+          return true
+        }),
+      )
+    },
+
+    async listarAgendamentosPorTelefone(barbeariaId, telefone) {
+      return copiar(
+        exigirTenant(barbeariaId).agendamentos.filter((item) => item.telefone === telefone),
+      )
+    },
+
+    async obterAgendamentoPorId(barbeariaId, id) {
+      const encontrado = exigirTenant(barbeariaId).agendamentos.find((item) => item.id === id)
+      return encontrado ? copiar(encontrado) : null
+    },
+
+    async profissionalPossuiAgendamentos(barbeariaId, profissionalId) {
+      return exigirTenant(barbeariaId).agendamentos.some(
+        (item) => item.profissionalId === profissionalId,
+      )
+    },
+
+    async inserirAgendamento(barbeariaId, agendamento) {
+      const estado = exigirTenant(barbeariaId)
+      const servicoExiste = estado.servicos.some((item) => item.id === agendamento.servicoId)
+      const profissionalExiste = estado.profissionais.some(
+        (item) => item.id === agendamento.profissionalId,
+      )
+      if (!servicoExiste || !profissionalExiste) {
+        throw new ErroIntegridadeTenant()
+      }
+
       const inicio = minutosDoHorario(agendamento.horario)
-      const cruza = agendamentos.some(
+      const cruza = estado.agendamentos.some(
         (item) =>
           item.status === 'Agendado' &&
           item.profissionalId === agendamento.profissionalId &&
           item.data === agendamento.data &&
           intervalosCruzam(
             inicio,
-            inicio + duracaoMinutos,
+            inicio + agendamento.duracaoMinutos,
             minutosDoHorario(item.horario),
-            minutosDoHorario(item.horario) + (duracoes.get(item.id) ?? 0),
+            minutosDoHorario(item.horario) + item.duracaoMinutos,
           ),
       )
       if (cruza && agendamento.status === 'Agendado') throw new ErroConflitoHorario()
-      duracoes.set(agendamento.id, duracaoMinutos)
-      agendamentos = [...agendamentos, copiar(agendamento)]
+
+      estado.agendamentos = [
+        ...estado.agendamentos,
+        copiar({ ...agendamento, barbeariaId }),
+      ]
     },
-    async atualizarStatus(id, status) {
-      agendamentos = agendamentos.map((item) => (item.id === id ? { ...item, status } : item))
+
+    async atualizarStatus(barbeariaId, id, status) {
+      const estado = exigirTenant(barbeariaId)
+      estado.agendamentos = estado.agendamentos.map((item) =>
+        item.id === id ? { ...item, status } : item,
+      )
+    },
+
+    async obterUsuarioAdminPorEmail(barbeariaId, email) {
+      const normalizado = email.trim().toLowerCase()
+      const encontrado = exigirTenant(barbeariaId).usuariosAdmin.find(
+        (u) => u.email.trim().toLowerCase() === normalizado,
+      )
+      return encontrado ? copiar(encontrado) : null
+    },
+
+    async obterUsuarioAdminPorId(barbeariaId, usuarioId) {
+      const encontrado = exigirTenant(barbeariaId).usuariosAdmin.find((u) => u.id === usuarioId)
+      return encontrado ? copiar(encontrado) : null
+    },
+
+    async listarUsuariosAdmin(barbeariaId) {
+      return copiar(exigirTenant(barbeariaId).usuariosAdmin)
+    },
+
+    async atualizarSenhaUsuarioAdmin(barbeariaId, usuarioId, senhaHash) {
+      const usuario = exigirTenant(barbeariaId).usuariosAdmin.find((u) => u.id === usuarioId)
+      if (!usuario) throw new Error('Usuário administrador não encontrado nesta barbearia.')
+      usuario.senhaHash = senhaHash
+    },
+
+    async atualizarBarbearia(barbeariaId, dados) {
+      const estado = exigirTenant(barbeariaId)
+      estado.barbearia = {
+        ...estado.barbearia,
+        nome: dados.nome,
+        subtitulo: dados.subtitulo,
+        logoUrl: dados.logoUrl,
+        ativa: dados.ativa,
+      }
+    },
+
+    async registrarAuditoriaPlataforma(entrada) {
+      auditoriaPlataforma.unshift({
+        id: `aud-${Date.now()}-${auditoriaPlataforma.length + 1}`,
+        ator: entrada.ator,
+        acao: entrada.acao,
+        barbeariaId: entrada.barbeariaId,
+        detalhes: entrada.detalhes ?? '',
+        criadoEm: new Date().toISOString(),
+      })
+    },
+
+    async listarAuditoriaPlataforma(limite = 50) {
+      return copiar(auditoriaPlataforma.slice(0, Math.max(1, limite)))
+    },
+
+    async reivindicarLembretesPendentes(
+      barbeariaId,
+      inicioMinIso,
+      inicioMaxIso,
+      lockMinutos = 15,
+    ) {
+      const estado = tenants.get(barbeariaId)
+      if (
+        !estado ||
+        !estado.barbearia.ativa ||
+        estado.barbearia.ficticia ||
+        !estado.barbearia.notificacoesAtivas
+      ) {
+        return []
+      }
+
+      const agoraMs = Date.now()
+      const lockMs = Math.max(1, lockMinutos) * 60 * 1000
+      const reivindicados: Agendamento[] = []
+
+      for (const item of estado.agendamentos) {
+        if (item.status !== 'Agendado') continue
+        if (estado.lembreteEnviadoEm.has(item.id)) continue
+        const travadoEm = estado.lembreteLockEm.get(item.id)
+        if (travadoEm !== undefined && agoraMs - travadoEm < lockMs) continue
+
+        const inicioStr = `${item.data}T${item.horario}:00`
+        if (inicioStr > inicioMinIso && inicioStr <= inicioMaxIso) {
+          estado.lembreteLockEm.set(item.id, agoraMs)
+          reivindicados.push(copiar(item))
+        }
+      }
+
+      return reivindicados
+    },
+
+    async confirmarLembreteEnviado(barbeariaId, agendamentoId) {
+      const estado = exigirTenant(barbeariaId)
+      estado.lembreteEnviadoEm.set(agendamentoId, new Date().toISOString())
+      estado.lembreteLockEm.delete(agendamentoId)
+    },
+
+    async liberarLockLembrete(barbeariaId, agendamentoId) {
+      const estado = exigirTenant(barbeariaId)
+      if (!estado.lembreteEnviadoEm.has(agendamentoId)) {
+        estado.lembreteLockEm.delete(agendamentoId)
+      }
     },
   }
 }

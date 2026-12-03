@@ -10,15 +10,18 @@ export interface DadosServico {
   ativo: boolean
 }
 
-export async function listarServicos(): Promise<Servico[]> {
-  return obterRepositorio().listarServicos()
+export async function listarServicos(barbeariaId: string): Promise<Servico[]> {
+  return obterRepositorio().listarServicos(barbeariaId)
 }
 
-export async function listarServicosAtivos(): Promise<Servico[]> {
-  return (await listarServicos()).filter((servico) => servico.ativo)
+export async function listarServicosAtivos(barbeariaId: string): Promise<Servico[]> {
+  return (await listarServicos(barbeariaId)).filter((servico) => servico.ativo)
 }
 
-export async function salvarServico(dados: DadosServico): Promise<Resultado<Servico>> {
+export async function salvarServico(
+  barbeariaId: string,
+  dados: DadosServico,
+): Promise<Resultado<Servico>> {
   const nome = dados.nome.trim()
   if (!nome) return { ok: false, mensagem: 'Informe o nome do serviço.' }
   if (!Number.isInteger(dados.duracaoMinutos) || dados.duracaoMinutos <= 0) {
@@ -31,8 +34,7 @@ export async function salvarServico(dados: DadosServico): Promise<Resultado<Serv
   const repositorio = obterRepositorio()
 
   if (dados.id) {
-    const lista = await repositorio.listarServicos()
-    const atual = lista.find((servico) => servico.id === dados.id)
+    const atual = await repositorio.obterServico(barbeariaId, dados.id)
     if (!atual) return { ok: false, mensagem: 'Serviço não encontrado.' }
     const atualizado: Servico = {
       ...atual,
@@ -41,7 +43,7 @@ export async function salvarServico(dados: DadosServico): Promise<Resultado<Serv
       preco: dados.preco,
       ativo: dados.ativo,
     }
-    await repositorio.salvarServico(atualizado)
+    await repositorio.salvarServico(barbeariaId, atualizado)
     return { ok: true, valor: atualizado }
   }
 
@@ -52,6 +54,6 @@ export async function salvarServico(dados: DadosServico): Promise<Resultado<Serv
     preco: dados.preco,
     ativo: dados.ativo,
   }
-  await repositorio.salvarServico(servico)
+  await repositorio.salvarServico(barbeariaId, servico)
   return { ok: true, valor: servico }
 }

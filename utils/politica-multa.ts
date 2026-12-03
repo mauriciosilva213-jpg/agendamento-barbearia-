@@ -1,3 +1,5 @@
+import { chaveStorageDaBarbearia } from '@/lib/tenant'
+
 export const CHAVE_POLITICA_MULTA = 'barbershop_politica_multa'
 
 export interface PoliticaMultaCancelamento {
@@ -12,10 +14,12 @@ export const POLITICA_MULTA_PADRAO: PoliticaMultaCancelamento = {
   percentual: 50,
 }
 
-export function lerPoliticaMulta(): PoliticaMultaCancelamento {
+export function lerPoliticaMulta(barbeariaId?: string): PoliticaMultaCancelamento {
   if (typeof window === 'undefined') return POLITICA_MULTA_PADRAO
   try {
-    const salvo = window.localStorage.getItem(CHAVE_POLITICA_MULTA)
+    const salvo = window.localStorage.getItem(
+      chaveStorageDaBarbearia(CHAVE_POLITICA_MULTA, barbeariaId),
+    )
     if (!salvo) return POLITICA_MULTA_PADRAO
     const dados = JSON.parse(salvo) as Partial<PoliticaMultaCancelamento>
     const ativa = typeof dados.ativa === 'boolean' ? dados.ativa : POLITICA_MULTA_PADRAO.ativa
@@ -37,10 +41,16 @@ export function lerPoliticaMulta(): PoliticaMultaCancelamento {
   }
 }
 
-export function salvarPoliticaMulta(politica: PoliticaMultaCancelamento): void {
+export function salvarPoliticaMulta(
+  politica: PoliticaMultaCancelamento,
+  barbeariaId?: string,
+): void {
   if (typeof window === 'undefined') return
   try {
-    window.localStorage.setItem(CHAVE_POLITICA_MULTA, JSON.stringify(politica))
+    window.localStorage.setItem(
+      chaveStorageDaBarbearia(CHAVE_POLITICA_MULTA, barbeariaId),
+      JSON.stringify(politica),
+    )
   } catch {
     // ignora erro de escrita no storage
   }

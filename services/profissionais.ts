@@ -8,45 +8,48 @@ export interface DadosProfissional {
   ativo: boolean
 }
 
-export async function listarProfissionais(): Promise<Profissional[]> {
-  return obterRepositorio().listarProfissionais()
+export async function listarProfissionais(barbeariaId: string): Promise<Profissional[]> {
+  return obterRepositorio().listarProfissionais(barbeariaId)
 }
 
-export async function listarProfissionaisAtivos(): Promise<Profissional[]> {
-  return (await listarProfissionais()).filter((profissional) => profissional.ativo)
+export async function listarProfissionaisAtivos(barbeariaId: string): Promise<Profissional[]> {
+  return (await listarProfissionais(barbeariaId)).filter((profissional) => profissional.ativo)
 }
 
-export async function salvarProfissional(dados: DadosProfissional): Promise<Resultado<Profissional>> {
+export async function salvarProfissional(
+  barbeariaId: string,
+  dados: DadosProfissional,
+): Promise<Resultado<Profissional>> {
   const nome = dados.nome.trim()
   if (!nome) return { ok: false, mensagem: 'Informe o nome do profissional.' }
 
   const repositorio = obterRepositorio()
 
   if (dados.id) {
-    const lista = await repositorio.listarProfissionais()
-    const atual = lista.find((profissional) => profissional.id === dados.id)
+    const atual = await repositorio.obterProfissional(barbeariaId, dados.id)
     if (!atual) return { ok: false, mensagem: 'Profissional não encontrado.' }
     const atualizado: Profissional = { ...atual, nome, ativo: dados.ativo }
-    await repositorio.salvarProfissional(atualizado)
+    await repositorio.salvarProfissional(barbeariaId, atualizado)
     return { ok: true, valor: atualizado }
   }
 
   const profissional: Profissional = { id: criarId(), nome, ativo: dados.ativo }
-  await repositorio.salvarProfissional(profissional)
+  await repositorio.salvarProfissional(barbeariaId, profissional)
   return { ok: true, valor: profissional }
 }
 
-export async function excluirProfissional(id: string): Promise<Resultado<null>> {
+export async function excluirProfissional(
+  barbeariaId: string,
+  id: string,
+): Promise<Resultado<null>> {
   const repositorio = obterRepositorio()
-  const [profissionais, agendamentos] = await Promise.all([
-    repositorio.listarProfissionais(),
-    repositorio.listarAgendamentos(),
+  const [atual, temAgendamentos] = await Promise.all([
+    repositorio.obterProfissional(barbeariaId, id),
+    repositorio.profissionalPossuiAgendamentos(barbeariaId, id),
   ])
 
-  const atual = profissionais.find((item) => item.id === id)
   if (!atual) return { ok: false, mensagem: 'Profissional não encontrado.' }
 
-  const temAgendamentos = agendamentos.some((item) => item.profissionalId === id)
   if (temAgendamentos) {
     return {
       ok: false,
@@ -55,6 +58,6 @@ export async function excluirProfissional(id: string): Promise<Resultado<null>> 
     }
   }
 
-  await repositorio.excluirProfissional(id)
+  await repositorio.excluirProfissional(barbeariaId, id)
   return { ok: true, valor: null }
 }

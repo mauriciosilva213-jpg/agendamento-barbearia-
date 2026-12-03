@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "admin:criar": "tsx --env-file=.env.development.local scripts/criar-admin.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

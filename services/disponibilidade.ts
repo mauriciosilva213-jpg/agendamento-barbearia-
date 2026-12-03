@@ -25,8 +25,11 @@ export function intervalosOcupados(
         agendamento.data === data,
     )
     .map((agendamento) => {
+      // Prioriza a duração histórica gravada no agendamento; usa o serviço atual apenas como fallback.
       const duracao =
-        servicos.find((servico) => servico.id === agendamento.servicoId)?.duracaoMinutos ?? 0
+        agendamento.duracaoMinutos > 0
+          ? agendamento.duracaoMinutos
+          : (servicos.find((servico) => servico.id === agendamento.servicoId)?.duracaoMinutos ?? 0)
       const inicioMinutos = minutosDoHorario(agendamento.horario)
       return { inicioMinutos, fimMinutos: inicioMinutos + duracao }
     })

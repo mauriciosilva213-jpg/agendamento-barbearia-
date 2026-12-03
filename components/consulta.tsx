@@ -6,7 +6,12 @@ import { useEffect, useState } from 'react'
 
 import { cancelarReserva, consultarPorTelefone } from '@/app/acoes'
 import { CHAVE_CLIENTE_INICIAL } from '@/components/pagina-inicial'
-import type { AgendamentoDetalhado } from '@/models/tipos'
+import {
+  BARBEARIA_PADRAO_PUBLICA,
+  chaveStorageDaBarbearia,
+  rotasDaBarbearia,
+} from '@/lib/tenant'
+import type { AgendamentoDetalhado, BarbeariaPublica } from '@/models/tipos'
 import {
   lerPoliticaMulta,
   POLITICA_MULTA_PADRAO,
@@ -25,13 +30,18 @@ const HORA_MS = 60 * 60 * 1000
 
 const MSG_FALHA = 'Não foi possível consultar agora. Tente de novo em instantes.'
 
-const ITENS_MENU = [
-  { href: '/', rotulo: 'Início', icone: Home },
-  { href: '/agendar', rotulo: 'Agendar horário', icone: CalendarCheck },
-  { href: '/admin', rotulo: 'Administração', icone: ShieldCheck },
-]
-
-export function Consulta() {
+export function Consulta({
+  barbearia = BARBEARIA_PADRAO_PUBLICA,
+}: {
+  barbearia?: BarbeariaPublica
+}) {
+  const rotas = rotasDaBarbearia(barbearia.slug)
+  const chaveCliente = chaveStorageDaBarbearia(CHAVE_CLIENTE_INICIAL, barbearia.id)
+  const itensMenu = [
+    { href: rotas.inicio, rotulo: 'Início', icone: Home },
+    { href: rotas.agendar, rotulo: 'Agendar horário', icone: CalendarCheck },
+    { href: rotas.admin, rotulo: 'Administração', icone: ShieldCheck },
+  ]
   const [menuAberto, setMenuAberto] = useState(false)
   const [nomeUsuario, setNomeUsuario] = useState('')
   const [telefone, setTelefone] = useState('')
@@ -44,18 +54,18 @@ export function Consulta() {
     useState<PoliticaMultaCancelamento>(POLITICA_MULTA_PADRAO)
 
   useEffect(() => {
-    setPoliticaMulta(lerPoliticaMulta())
-  }, [])
+    setPoliticaMulta(lerPoliticaMulta(barbearia.id))
+  }, [barbearia.id])
 
   useEffect(() => {
     try {
-      const salvo = window.localStorage.getItem(CHAVE_CLIENTE_INICIAL)
+      const salvo = window.localStorage.getItem(chaveCliente)
       if (!salvo) return
       const dados = JSON.parse(salvo) as { nome?: string; telefone?: string }
       if (dados.nome) setNomeUsuario(dados.nome)
       if (dados.telefone) {
         setTelefone(dados.telefone)
-        consultarPorTelefone(dados.telefone)
+        consultarPorTelefone(dados.telefone, barbearia.slug)
           .then((encontrados) => {
             setLista(encontrados)
             setBuscou(true)
@@ -65,7 +75,7 @@ export function Consulta() {
     } catch {
       // ignora erro de leitura
     }
-  }, [])
+  }, [barbearia.slug, chaveCliente])
 
   useEffect(() => {
     if (!paraCancelar) return
@@ -80,7 +90,7 @@ export function Consulta() {
     event.preventDefault()
     setErro('')
     try {
-      const encontrados = await consultarPorTelefone(telefone)
+      const encontrados = await consultarPorTelefone(telefone, barbearia.slug)
       setLista(encontrados)
       setBuscou(true)
       if (!nomeUsuario && encontrados[0]?.clienteNome) {
@@ -104,21 +114,21 @@ export function Consulta() {
 
   async function cancelar(id: string) {
     const { dataAtual, horaAtual } = dataHoraLocalAtual()
-    const resultado = await cancelarReserva(id, dataAtual, horaAtual)
+    const resultado = await cancelarReserva(id, dataAtual, horaAtual, barbearia.slug, telefone)
     if (!resultado.ok) {
       setErro(resultado.mensagem)
       return
     }
     setErro('')
-    setLista(await consultarPorTelefone(telefone))
+    setLista(await consultarPorTelefone(telefone, barbearia.slug))
   }
 
   const nomeExibicao = nomeUsuario.trim() || lista[0]?.clienteNome || 'visitante'
   const primeiroNome = nomeExibicao.split(/\s+/)[0]
 
   return (
-    <div className="relative flex min-h-screen items-start justify-center bg-[#1b1922] px-4 py-6 text-white">
-      <div className="relative flex min-h-[calc(100vh-3rem)] w-full max-w-md flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-[#2e2b36] shadow-2xl">
+    <div className="relative flex min-h-screen items-start justify-center bg-[#25232B] px-4 py-6 text-white">
+      <div className="relative flex min-h-[calc(100vh-3rem)] w-full max-w-md flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-[#393640] shadow-2xl">
         {/* Reflexo sutil diagonal */}
         <div
           aria-hidden="true"
@@ -132,7 +142,7 @@ export function Consulta() {
             onClick={() => setMenuAberto((aberto) => !aberto)}
             aria-label={menuAberto ? 'Fechar menu' : 'Abrir menu'}
             aria-expanded={menuAberto}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#e69b38] transition hover:bg-white/10"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#EBA33C] transition hover:bg-white/10"
           >
             {menuAberto ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
@@ -142,18 +152,18 @@ export function Consulta() {
         {menuAberto && (
           <nav
             aria-label="Menu principal"
-            className="relative z-20 mx-5 mb-2 rounded-2xl border border-[#e69b38]/30 bg-[#23202a]/95 p-2 shadow-lg backdrop-blur"
+            className="relative z-20 mx-5 mb-2 rounded-2xl border border-[#EBA33C]/30 bg-[#25232B]/95 p-2 shadow-lg backdrop-blur"
           >
-            {ITENS_MENU.map((item) => {
+            {itensMenu.map((item) => {
               const Icone = item.icone
               return (
                 <Link
                   key={item.href}
                   href={item.href}
                   onClick={() => setMenuAberto(false)}
-                  className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white/90 transition hover:bg-[#e69b38]/15 hover:text-[#f3b55a]"
+                  className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white/90 transition hover:bg-[#EBA33C]/15 hover:text-[#EBA33C]"
                 >
-                  <Icone className="h-4 w-4 text-[#e69b38]" />
+                  <Icone className="h-4 w-4 text-[#EBA33C]" />
                   <span>{item.rotulo}</span>
                 </Link>
               )
@@ -165,17 +175,22 @@ export function Consulta() {
           {/* Saudação com nome do usuário + ícone da foto do usuário */}
           <section className="flex items-center justify-between gap-4">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-2xl font-medium italic text-white/95">
+              {barbearia.ficticia && (
+                <span className="font-heading mb-1.5 inline-flex items-center rounded-full border border-[#EBA33C]/60 bg-[#25232B] px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#EBA33C] uppercase">
+                  Demo
+                </span>
+              )}
+              <p className="font-heading truncate text-2xl font-semibold italic text-white/95">
                 Olá, {primeiroNome}
               </p>
-              <div className="mt-2 h-[2px] w-44 bg-gradient-to-r from-[#e69b38] to-transparent" />
+              <div className="mt-2 h-[2px] w-44 bg-gradient-to-r from-[#EBA33C] to-transparent" />
             </div>
 
             <div
               aria-label="Perfil do usuário"
-              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-[#e69b38] bg-[#24212c] shadow-md"
+              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-[#EBA33C] bg-[#25232B] shadow-md"
             >
-              <User className="h-9 w-9 fill-[#e69b38] text-[#e69b38]" />
+              <User className="h-9 w-9 fill-[#EBA33C] text-[#EBA33C]" />
             </div>
           </section>
 
@@ -183,10 +198,10 @@ export function Consulta() {
           <section className="mt-7 flex flex-col">
             <div className="mb-4 flex items-end gap-2">
               <div className="flex-1">
-                <h1 className="text-lg font-medium italic text-[#e69b38]">Meus horários</h1>
+                <h1 className="text-lg font-medium italic text-[#EBA33C]">Meus horários</h1>
                 <div className="mt-1 border-b-2 border-dotted border-white/35" />
               </div>
-              <Clock className="mb-0.5 h-5 w-5 text-[#e69b38]" />
+              <Clock className="mb-0.5 h-5 w-5 text-[#EBA33C]" />
             </div>
 
             <form className="mb-5 flex gap-2" onSubmit={buscar}>
@@ -197,11 +212,11 @@ export function Consulta() {
                 onChange={(event) => setTelefone(event.target.value)}
                 placeholder="Informe o telefone usado na reserva"
                 required
-                className="flex-1 rounded-xl border border-white/15 bg-[#23202a] px-3.5 py-2.5 text-sm text-white placeholder:text-white/45 focus:border-[#e69b38] focus:outline-none"
+                className="flex-1 rounded-xl border border-white/15 bg-[#25232B] px-3.5 py-2.5 text-sm text-white placeholder:text-white/45 focus:border-[#EBA33C] focus:outline-none"
               />
               <button
                 type="submit"
-                className="rounded-xl bg-gradient-to-r from-[#e69b38] to-[#f0ad4e] px-4 py-2.5 text-sm font-semibold text-[#1b1922] shadow-md shadow-[#e69b38]/20 transition hover:brightness-105"
+                className="rounded-xl bg-gradient-to-r from-[#EBA33C] to-[#C58A2B] px-4 py-2.5 text-sm font-semibold text-[#25232B] shadow-md shadow-[#EBA33C]/20 transition hover:brightness-105"
               >
                 Consultar
               </button>
@@ -217,7 +232,7 @@ export function Consulta() {
             )}
 
             {buscou && lista.length === 0 ? (
-              <p className="rounded-xl border border-white/10 bg-[#3b3745]/60 p-4 text-center text-sm text-white/70">
+              <p className="rounded-xl border border-white/10 bg-[#393640]/60 p-4 text-center text-sm text-white/70">
                 Nenhum agendamento encontrado com esse telefone.
               </p>
             ) : null}
@@ -229,13 +244,13 @@ export function Consulta() {
                 return (
                   <article
                     key={item.id}
-                    className="rounded-xl border border-white/10 bg-[#3b3745] p-4 shadow-md"
+                    className="rounded-xl border border-white/10 bg-[#393640] p-4 shadow-md"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <h2 className="text-sm font-semibold italic text-white/95">
                         {item.servicoNome}
                       </h2>
-                      <span className="rounded-full border border-[#e69b38]/40 bg-[#23202a] px-2.5 py-0.5 text-xs font-medium text-[#e69b38]">
+                      <span className="rounded-full border border-[#EBA33C]/40 bg-[#25232B] px-2.5 py-0.5 text-xs font-medium text-[#EBA33C]">
                         {item.status}
                       </span>
                     </div>
@@ -248,7 +263,7 @@ export function Consulta() {
 
                     <p className="text-xs text-white/85">
                       {item.clienteNome} · {formatarTelefone(item.telefone)} ·{' '}
-                      <span className="font-medium text-[#e69b38]">
+                      <span className="font-medium text-[#EBA33C]">
                         {formatarPreco(item.preco)}
                       </span>
                     </p>
@@ -274,10 +289,10 @@ export function Consulta() {
         </main>
 
         {/* Rodapé com botão para voltar à tela de início */}
-        <footer className="relative z-10 border-t border-white/10 bg-[#23202a]/85 px-6 py-4 backdrop-blur">
+        <footer className="relative z-10 border-t border-white/10 bg-[#25232B]/85 px-6 py-4 backdrop-blur">
           <Link
-            href="/"
-            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#e69b38]/60 bg-[#2e2b36] px-4 py-3 text-sm font-medium text-[#e69b38] shadow-md transition hover:border-[#e69b38] hover:bg-[#e69b38]/15"
+            href={rotas.inicio}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#EBA33C]/60 bg-[#393640] px-4 py-3 text-sm font-medium text-[#EBA33C] shadow-md transition hover:border-[#EBA33C] hover:bg-[#EBA33C]/15"
           >
             <Home className="h-4 w-4" />
             <span>Voltar ao início</span>
@@ -292,10 +307,10 @@ export function Consulta() {
             aria-labelledby="titulo-confirmar-cancelamento"
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm"
           >
-            <div className="relative w-full max-w-sm rounded-3xl border border-[#e69b38]/35 bg-[#2e2b36] p-6 text-white shadow-2xl">
+            <div className="relative w-full max-w-sm rounded-3xl border border-[#EBA33C]/35 bg-[#393640] p-6 text-white shadow-2xl">
               <h2
                 id="titulo-confirmar-cancelamento"
-                className="text-xl font-semibold italic text-[#e69b38]"
+                className="text-xl font-semibold italic text-[#EBA33C]"
               >
                 Confirmar cancelamento?
               </h2>
@@ -330,7 +345,7 @@ export function Consulta() {
                   type="button"
                   onClick={() => setParaCancelar(null)}
                   disabled={cancelando}
-                  className="w-full rounded-full border border-[#e69b38]/50 bg-[#23202a] px-5 py-2.5 text-sm font-medium text-[#e69b38] transition hover:bg-[#e69b38]/10 disabled:opacity-60"
+                  className="w-full rounded-full border border-[#EBA33C]/50 bg-[#25232B] px-5 py-2.5 text-sm font-medium text-[#EBA33C] transition hover:bg-[#EBA33C]/10 disabled:opacity-60"
                 >
                   Não, voltar
                 </button>

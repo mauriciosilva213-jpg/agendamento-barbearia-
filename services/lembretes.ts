@@ -1,17 +1,17 @@
-import { createClient } from '@supabase/supabase-js'
-
-import { listarAgenda } from '@/services/agenda'
+import type { Agendamento, AgendamentoDetalhado, Profissional, Servico } from '@/models/tipos'
 import { enviarMensagemWhatsapp, whatsappConfigurado } from '@/services/whatsapp'
+import { obterRepositorio } from '@/storage'
 import { montarMensagemLembreteAgendamento } from '@/utils/clientes'
-import { dataParaDate } from '@/utils/tempo'
 
 export interface ResumoLembretes {
   configurado: boolean
   antecedenciaHoras: number
+  barbeariasProcessadas: number
   totalElegiveis: number
   enviados: number
   falhas: number
   detalhes: Array<{
+    barbeariaId: string
     agendamentoId: string
     clienteNome: string
     data: string
@@ -29,110 +29,142 @@ function obterAntecedenciaHoras(): number {
   return 24
 }
 
-function criarClienteSupabaseServidor() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const chave = process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!url || !chave) return null
-  return createClient(url, chave, { auth: { persistSession: false } })
+/** Formata Date como timestamp local ISO `YYYY-MM-DDTHH:mm:ss` compatível com `agendamentos.inicio_em`. */
+function formatarTimestampLocal(data: Date): string {
+  const ano = data.getFullYear()
+  const mes = String(data.getMonth() + 1).padStart(2, '0')
+  const dia = String(data.getDate()).padStart(2, '0')
+  const hora = String(data.getHours()).padStart(2, '0')
+  const min = String(data.getMinutes()).padStart(2, '0')
+  const seg = String(data.getSeconds()).padStart(2, '0')
+  return `${ano}-${mes}-${dia}T${hora}:${min}:${seg}`
 }
 
-async function obterIdsJaEnviados(ids: string[]): Promise<Set<string>> {
-  const resultado = new Set<string>()
-  if (ids.length === 0) return resultado
+function detalharParaMensagem(
+  agendamento: Agendamento,
+  servicos: Servico[],
+  profissionais: Profissional[],
+): AgendamentoDetalhado {
+  const servico = servicos.find((item) => item.id === agendamento.servicoId)
+  const profissional = profissionais.find((item) => item.id === agendamento.profissionalId)
 
-  const supabase = criarClienteSupabaseServidor()
-  if (!supabase) return resultado
-
-  const { data, error } = await supabase
-    .from('agendamentos')
-    .select('id, lembrete_enviado_em')
-    .in('id', ids)
-    .not('lembrete_enviado_em', 'is', null)
-
-  if (error || !data) return resultado
-  for (const linha of data) {
-    if (linha.id) resultado.add(String(linha.id))
+  return {
+    ...agendamento,
+    servicoNome: servico?.nome ?? 'Serviço',
+    profissionalNome: profissional?.nome ?? 'Profissional',
+    duracaoMinutos:
+      agendamento.duracaoMinutos > 0
+        ? agendamento.duracaoMinutos
+        : (servico?.duracaoMinutos ?? 0),
+    preco: servico?.preco ?? 0,
   }
-  return resultado
-}
-
-async function marcarLembreteEnviado(id: string): Promise<void> {
-  const supabase = criarClienteSupabaseServidor()
-  if (!supabase) return
-
-  await supabase
-    .from('agendamentos')
-    .update({ lembrete_enviado_em: new Date().toISOString() })
-    .eq('id', id)
 }
 
 export async function processarLembretesAutomaticos(agora = new Date()): Promise<ResumoLembretes> {
   const antecedenciaHoras = obterAntecedenciaHoras()
   const configurado = whatsappConfigurado()
-  const agenda = await listarAgenda()
+  const repositorio = obterRepositorio()
 
-  const limiteMs = antecedenciaHoras * 60 * 60 * 1000
-  const agoraMs = agora.getTime()
-
-  const candidatos = agenda.filter((item) => {
-    if (item.status !== 'Agendado') return false
-    const inicioMs = dataParaDate(item.data, item.horario).getTime()
-    const diferenca = inicioMs - agoraMs
-    return diferenca > 0 && diferenca <= limiteMs
-  })
-
-  const jaEnviados = await obterIdsJaEnviados(candidatos.map((item) => item.id))
-  const elegiveis = candidatos.filter((item) => !jaEnviados.has(item.id))
+  const barbearias = (await repositorio.listarBarbeariasElegiveisLembrete()).filter(
+    (b) => b.ativa && !b.ficticia && b.notificacoesAtivas,
+  )
 
   if (!configurado) {
     return {
       configurado: false,
       antecedenciaHoras,
-      totalElegiveis: elegiveis.length,
+      barbeariasProcessadas: barbearias.length,
+      totalElegiveis: 0,
       enviados: 0,
       falhas: 0,
       detalhes: [],
     }
   }
 
+  const limite = new Date(agora.getTime() + antecedenciaHoras * 60 * 60 * 1000)
+  const inicioMinIso = formatarTimestampLocal(agora)
+  const inicioMaxIso = formatarTimestampLocal(limite)
+
+  let totalElegiveis = 0
   let enviados = 0
   let falhas = 0
   const detalhes: ResumoLembretes['detalhes'] = []
 
-  for (const item of elegiveis) {
-    const mensagem = montarMensagemLembreteAgendamento(item)
-    const retorno = await enviarMensagemWhatsapp({
-      telefone: item.telefone,
-      mensagem,
-    })
+  for (const barbearia of barbearias) {
+    // Trava dupla no código do servidor antes de reivindicar qualquer agendamento
+    if (!barbearia.ativa || barbearia.ficticia || !barbearia.notificacoesAtivas) {
+      continue
+    }
 
-    if (retorno.ok) {
-      enviados += 1
-      await marcarLembreteEnviado(item.id)
-      detalhes.push({
-        agendamentoId: item.id,
-        clienteNome: item.clienteNome,
-        data: item.data,
-        horario: item.horario,
-        status: 'enviado',
-      })
-    } else {
-      falhas += 1
-      detalhes.push({
-        agendamentoId: item.id,
-        clienteNome: item.clienteNome,
-        data: item.data,
-        horario: item.horario,
-        status: 'falha',
-        erro: retorno.erro,
-      })
+    const reivindicados = await repositorio.reivindicarLembretesPendentes(
+      barbearia.id,
+      inicioMinIso,
+      inicioMaxIso,
+    )
+    if (reivindicados.length === 0) continue
+
+    const [servicos, profissionais] = await Promise.all([
+      repositorio.listarServicos(barbearia.id),
+      repositorio.listarProfissionais(barbearia.id),
+    ])
+
+    totalElegiveis += reivindicados.length
+
+    for (const item of reivindicados) {
+      const detalhado = detalharParaMensagem(item, servicos, profissionais)
+      const mensagem = montarMensagemLembreteAgendamento(detalhado, barbearia.nome)
+
+      try {
+        const retorno = await enviarMensagemWhatsapp({
+          telefone: detalhado.telefone,
+          mensagem,
+        })
+
+        if (retorno.ok) {
+          enviados += 1
+          await repositorio.confirmarLembreteEnviado(barbearia.id, detalhado.id)
+          detalhes.push({
+            barbeariaId: barbearia.id,
+            agendamentoId: detalhado.id,
+            clienteNome: detalhado.clienteNome,
+            data: detalhado.data,
+            horario: detalhado.horario,
+            status: 'enviado',
+          })
+        } else {
+          falhas += 1
+          await repositorio.liberarLockLembrete(barbearia.id, detalhado.id)
+          detalhes.push({
+            barbeariaId: barbearia.id,
+            agendamentoId: detalhado.id,
+            clienteNome: detalhado.clienteNome,
+            data: detalhado.data,
+            horario: detalhado.horario,
+            status: 'falha',
+            erro: retorno.erro,
+          })
+        }
+      } catch (erro) {
+        falhas += 1
+        await repositorio.liberarLockLembrete(barbearia.id, detalhado.id)
+        detalhes.push({
+          barbeariaId: barbearia.id,
+          agendamentoId: detalhado.id,
+          clienteNome: detalhado.clienteNome,
+          data: detalhado.data,
+          horario: detalhado.horario,
+          status: 'falha',
+          erro: erro instanceof Error ? erro.message : 'Erro inesperado ao enviar lembrete.',
+        })
+      }
     }
   }
 
   return {
     configurado: true,
     antecedenciaHoras,
-    totalElegiveis: elegiveis.length,
+    barbeariasProcessadas: barbearias.length,
+    totalElegiveis,
     enviados,
     falhas,
     detalhes,

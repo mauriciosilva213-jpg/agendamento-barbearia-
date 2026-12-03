@@ -1,20 +1,33 @@
 'use server'
 
+import { abrirSessaoAdmin, encerrarSessaoAdmin, obterSessaoAdmin } from '@/lib/sessao-admin'
+import { abrirSessaoCliente, obterTelefoneSessaoCliente } from '@/lib/sessao-cliente'
+import {
+  abrirSessaoPlataforma,
+  encerrarSessaoPlataforma,
+  obterSessaoPlataforma,
+  plataformaConfigurada,
+  validarChavePlataforma,
+} from '@/lib/sessao-plataforma'
 import type {
   AgendamentoDetalhado,
+  Barbearia,
   Configuracao,
   DadosAdmin,
+  OnboardingBarbeariaInput,
   Profissional,
+  RegistroAuditoriaPlataforma,
   Resultado,
   Servico,
 } from '@/models/tipos'
-import { abrirSessaoAdmin, encerrarSessaoAdmin, sessaoAdminAtiva } from '@/lib/sessao-admin'
 import {
+  autenticarAdmin,
   obterConfiguracao,
+  obterEndereco,
   obterTelefoneContato,
+  salvarEndereco,
   salvarExpediente,
   salvarTelefoneContato,
-  senhaConfere,
 } from '@/services/admin'
 import {
   buscarPorTelefone,
@@ -27,6 +40,20 @@ import {
   type DataDisponivel,
   type NovaReserva,
 } from '@/services/agenda'
+import { resolverBarbeariaAtiva } from '@/services/barbearias'
+import {
+  atualizarBarbeariaPlataforma,
+  cadastrarBarbeariaOnboarding,
+  definirAtivaBarbeariaPlataforma,
+  listarAdminsPlataforma,
+  obterDadosEdicaoPlataforma,
+  type DadosEdicaoPlataforma,
+  listarAuditoriaPlataformaServico,
+  listarBarbeariasPlataforma,
+  redefinirSenhaAdminPlataforma,
+  type AdminPlataforma,
+  type EdicaoBarbeariaInput,
+} from '@/services/onboarding'
 import {
   excluirProfissional,
   listarProfissionais,
@@ -40,11 +67,13 @@ import {
   salvarServico,
   type DadosServico,
 } from '@/services/servicos'
+import { apenasDigitos, telefoneValido } from '@/utils/telefone'
 import { agoraDeDataHora } from '@/utils/tempo'
 
 /*
  * Ponto único de entrada do navegador para o servidor.
- * Toda ação de administrador confere a sessão antes de tocar nos dados.
+ * Toda ação resolve e valida o tenant (`barbeariaSlug`) no servidor antes de acessar dados.
+ * Toda ação administrativa valida a sessão individual vinculada ao usuário e à barbearia.
  */
 
 const NAO_AUTORIZADO: Resultado<never> = {
@@ -52,34 +81,56 @@ const NAO_AUTORIZADO: Resultado<never> = {
   mensagem: 'Sessão expirada. Entre novamente na administração.',
 }
 
+const BARBEARIA_INDISPONIVEL: Resultado<never> = {
+  ok: false,
+  mensagem: 'Barbearia não encontrada ou inativa.',
+}
+
 function agoraDoCliente(dataAtual: string, horaAtual: string): Date {
   return agoraDeDataHora(dataAtual, horaAtual)
 }
 
-// ---------- Cliente ----------
-
-export async function carregarTelefoneContato(): Promise<string> {
-  return obterTelefoneContato()
+async function exigirBarbeariaId(barbeariaSlug?: string): Promise<string | null> {
+  const barbearia = await resolverBarbeariaAtiva(barbeariaSlug)
+  return barbearia?.id ?? null
 }
 
-export async function carregarCatalogo(): Promise<{
+// ---------- Cliente ----------
+
+export async function carregarTelefoneContato(barbeariaSlug?: string): Promise<string> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return ''
+  return obterTelefoneContato(barbeariaId)
+}
+
+export async function carregarCatalogo(barbeariaSlug?: string): Promise<{
   servicos: Servico[]
   profissionais: Profissional[]
+  endereco: string
 }> {
-  const [servicos, profissionais] = await Promise.all([
-    listarServicosAtivos(),
-    listarProfissionaisAtivos(),
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return { servicos: [], profissionais: [], endereco: '' }
+
+  const [servicos, profissionais, endereco] = await Promise.all([
+    listarServicosAtivos(barbeariaId),
+    listarProfissionaisAtivos(barbeariaId),
+    obterEndereco(barbeariaId),
   ])
-  return { servicos, profissionais }
+  return { servicos, profissionais, endereco }
 }
 
 export async function datasDisponiveisParaReserva(entrada: {
+  barbeariaSlug?: string
   servicoId: string
   profissionalId: string
   dataAtual: string
   horaAtual: string
 }): Promise<DataDisponivel[]> {
+  const barbeariaId = await exigirBarbeariaId(entrada.barbeariaSlug)
+  if (!barbeariaId) return []
+
   return datasDisponiveis(
+    barbeariaId,
     entrada.servicoId,
     entrada.profissionalId,
     agoraDoCliente(entrada.dataAtual, entrada.horaAtual),
@@ -87,13 +138,18 @@ export async function datasDisponiveisParaReserva(entrada: {
 }
 
 export async function horariosParaData(entrada: {
+  barbeariaSlug?: string
   servicoId: string
   profissionalId: string
   data: string
   dataAtual: string
   horaAtual: string
 }): Promise<string[]> {
+  const barbeariaId = await exigirBarbeariaId(entrada.barbeariaSlug)
+  if (!barbeariaId) return []
+
   return horariosDisponiveis(
+    barbeariaId,
     entrada.servicoId,
     entrada.profissionalId,
     entrada.data,
@@ -102,49 +158,111 @@ export async function horariosParaData(entrada: {
 }
 
 export async function confirmarReserva(
-  entrada: NovaReserva & { dataAtual: string; horaAtual: string },
+  entrada: NovaReserva & { barbeariaSlug?: string; dataAtual: string; horaAtual: string },
 ): Promise<Resultado<AgendamentoDetalhado>> {
-  return confirmarAgendamento(entrada, entrada.dataAtual, entrada.horaAtual)
+  const barbeariaId = await exigirBarbeariaId(entrada.barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+
+  const resultado = await confirmarAgendamento(
+    barbeariaId,
+    entrada,
+    entrada.dataAtual,
+    entrada.horaAtual,
+  )
+  if (resultado.ok) {
+    await abrirSessaoCliente(barbeariaId, resultado.valor.telefone)
+  }
+  return resultado
 }
 
-export async function consultarPorTelefone(telefone: string): Promise<AgendamentoDetalhado[]> {
-  return buscarPorTelefone(telefone)
+export async function consultarPorTelefone(
+  telefone: string,
+  barbeariaSlug?: string,
+): Promise<AgendamentoDetalhado[]> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return []
+
+  const digitos = apenasDigitos(telefone)
+  if (!telefoneValido(digitos)) return []
+
+  const encontrados = await buscarPorTelefone(barbeariaId, digitos)
+  // Registra a titularidade da consulta para autorizar cancelamentos apenas deste telefone e tenant
+  await abrirSessaoCliente(barbeariaId, digitos)
+  return encontrados
 }
 
 export async function cancelarReserva(
   id: string,
   dataAtual: string,
   horaAtual: string,
+  barbeariaSlug?: string,
+  telefoneInformado?: string,
 ): Promise<Resultado<AgendamentoDetalhado>> {
-  return cancelarAgendamento(id, dataAtual, horaAtual)
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+
+  const telefoneSessao = await obterTelefoneSessaoCliente(barbeariaId)
+  if (!telefoneSessao) {
+    return {
+      ok: false,
+      mensagem: 'Sessão de consulta expirada. Busque seus horários novamente com seu telefone.',
+    }
+  }
+
+  if (telefoneInformado) {
+    const digitosInformados = apenasDigitos(telefoneInformado)
+    if (digitosInformados && digitosInformados !== telefoneSessao) {
+      return {
+        ok: false,
+        mensagem: 'O telefone informado não corresponde à consulta atual. Busque novamente.',
+      }
+    }
+  }
+
+  return cancelarAgendamento(barbeariaId, id, telefoneSessao, dataAtual, horaAtual)
 }
 
 // ---------- Administração ----------
 
-export async function entrarAdmin(senha: string): Promise<Resultado<null>> {
-  if (!(await senhaConfere(senha))) {
-    return { ok: false, mensagem: 'Senha incorreta.' }
-  }
-  await abrirSessaoAdmin()
+export async function entrarAdmin(
+  email: string,
+  senha: string,
+  barbeariaSlug?: string,
+): Promise<Resultado<null>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+
+  const autenticacao = await autenticarAdmin(barbeariaId, email, senha)
+  if (!autenticacao.ok) return autenticacao
+
+  await abrirSessaoAdmin(barbeariaId, autenticacao.valor.id)
   return { ok: true, valor: null }
 }
 
-export async function sairAdmin(): Promise<void> {
-  await encerrarSessaoAdmin()
+export async function sairAdmin(barbeariaSlug?: string): Promise<void> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return
+  await encerrarSessaoAdmin(barbeariaId)
 }
 
-export async function adminAutenticado(): Promise<boolean> {
-  return sessaoAdminAtiva()
+export async function adminAutenticado(barbeariaSlug?: string): Promise<boolean> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return false
+  return (await obterSessaoAdmin(barbeariaId)) !== null
 }
 
-export async function carregarAdmin(): Promise<Resultado<DadosAdmin>> {
-  if (!(await sessaoAdminAtiva())) return NAO_AUTORIZADO
+export async function carregarAdmin(barbeariaSlug?: string): Promise<Resultado<DadosAdmin>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+
+  const usuario = await obterSessaoAdmin(barbeariaId)
+  if (!usuario) return NAO_AUTORIZADO
 
   const [agenda, servicos, profissionais, configuracao] = await Promise.all([
-    listarAgenda(),
-    listarServicos(),
-    listarProfissionais(),
-    obterConfiguracao(),
+    listarAgenda(barbeariaId),
+    listarServicos(barbeariaId),
+    listarProfissionais(barbeariaId),
+    obterConfiguracao(barbeariaId),
   ])
   return {
     ok: true,
@@ -154,49 +272,91 @@ export async function carregarAdmin(): Promise<Resultado<DadosAdmin>> {
       profissionais,
       expediente: configuracao.expediente,
       telefoneContato: configuracao.telefoneContato,
+      endereco: configuracao.endereco,
+      usuario,
     },
   }
 }
 
-export async function salvarTelefoneContatoAdmin(telefone: string): Promise<Resultado<string>> {
-  if (!(await sessaoAdminAtiva())) return NAO_AUTORIZADO
-  return salvarTelefoneContato(telefone)
+export async function salvarTelefoneContatoAdmin(
+  telefone: string,
+  barbeariaSlug?: string,
+): Promise<Resultado<string>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  return salvarTelefoneContato(barbeariaId, telefone)
 }
 
-export async function concluirReserva(id: string): Promise<Resultado<AgendamentoDetalhado>> {
-  if (!(await sessaoAdminAtiva())) return NAO_AUTORIZADO
-  return concluirAgendamento(id)
+export async function salvarEnderecoAdmin(
+  endereco: string,
+  barbeariaSlug?: string,
+): Promise<Resultado<string>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  return salvarEndereco(barbeariaId, endereco)
 }
 
-export async function salvarServicoAdmin(dados: DadosServico): Promise<Resultado<Servico>> {
-  if (!(await sessaoAdminAtiva())) return NAO_AUTORIZADO
-  return salvarServico(dados)
+export async function concluirReserva(
+  id: string,
+  barbeariaSlug?: string,
+): Promise<Resultado<AgendamentoDetalhado>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  return concluirAgendamento(barbeariaId, id)
+}
+
+export async function salvarServicoAdmin(
+  dados: DadosServico,
+  barbeariaSlug?: string,
+): Promise<Resultado<Servico>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  return salvarServico(barbeariaId, dados)
 }
 
 export async function salvarProfissionalAdmin(
   dados: DadosProfissional,
+  barbeariaSlug?: string,
 ): Promise<Resultado<Profissional>> {
-  if (!(await sessaoAdminAtiva())) return NAO_AUTORIZADO
-  return salvarProfissional(dados)
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  return salvarProfissional(barbeariaId, dados)
 }
 
-export async function excluirProfissionalAdmin(id: string): Promise<Resultado<null>> {
-  if (!(await sessaoAdminAtiva())) return NAO_AUTORIZADO
-  return excluirProfissional(id)
+export async function excluirProfissionalAdmin(
+  id: string,
+  barbeariaSlug?: string,
+): Promise<Resultado<null>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  return excluirProfissional(barbeariaId, id)
 }
 
 export async function salvarExpedienteAdmin(
   expediente: Configuracao['expediente'],
+  barbeariaSlug?: string,
 ): Promise<Resultado<Configuracao>> {
-  if (!(await sessaoAdminAtiva())) return NAO_AUTORIZADO
-  return salvarExpediente(expediente)
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  return salvarExpediente(barbeariaId, expediente)
 }
 
 export async function reagendarAutomaticoAdmin(
-  entrada: NovaReserva & { dataAtual: string; horaAtual: string },
+  entrada: NovaReserva & { barbeariaSlug?: string; dataAtual: string; horaAtual: string },
 ): Promise<Resultado<AgendamentoDetalhado>> {
-  if (!(await sessaoAdminAtiva())) return NAO_AUTORIZADO
+  const barbeariaId = await exigirBarbeariaId(entrada.barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+
   return confirmarAgendamento(
+    barbeariaId,
     {
       ...entrada,
       observacoes: entrada.observacoes || 'Reagendamento automático via WhatsApp (opção 1)',
@@ -204,4 +364,120 @@ export async function reagendarAutomaticoAdmin(
     entrada.dataAtual,
     entrada.horaAtual,
   )
+}
+
+// ---------- Plataforma (onboarding controlado) ----------
+
+const PLATAFORMA_NAO_AUTORIZADA: Resultado<never> = {
+  ok: false,
+  mensagem: 'Sessão da plataforma expirada. Entre novamente.',
+}
+
+export async function plataformaAutenticada(): Promise<{
+  configurada: boolean
+  autenticada: boolean
+  ator: string | null
+}> {
+  const configurada = plataformaConfigurada()
+  if (!configurada) return { configurada: false, autenticada: false, ator: null }
+  const sessao = await obterSessaoPlataforma()
+  return { configurada: true, autenticada: sessao !== null, ator: sessao?.ator ?? null }
+}
+
+export async function entrarPlataforma(
+  identificador: string,
+  chave: string,
+): Promise<Resultado<{ ator: string }>> {
+  if (!plataformaConfigurada()) {
+    return {
+      ok: false,
+      mensagem: 'Área da plataforma desabilitada (PLATFORM_ADMIN_SECRET não configurada).',
+    }
+  }
+  const ator = identificador.trim().toLowerCase()
+  if (ator.length < 3) {
+    return {
+      ok: false,
+      mensagem: 'Informe seu e-mail ou identificação de administrador da plataforma.',
+    }
+  }
+  if (!validarChavePlataforma(chave)) {
+    return {
+      ok: false,
+      mensagem:
+        'Chave inválida. Cole somente o valor depois do "=" na linha PLATFORM_ADMIN_SECRET do .env.development.local (sem o nome da variável e sem aspas).',
+    }
+  }
+  await abrirSessaoPlataforma(ator)
+  return { ok: true, valor: { ator } }
+}
+
+export async function sairPlataforma(): Promise<void> {
+  await encerrarSessaoPlataforma()
+}
+
+export async function carregarBarbeariasPlataforma(): Promise<Resultado<Barbearia[]>> {
+  const sessao = await obterSessaoPlataforma()
+  if (!sessao) return PLATAFORMA_NAO_AUTORIZADA
+  return { ok: true, valor: await listarBarbeariasPlataforma() }
+}
+
+export async function carregarAuditoriaPlataforma(): Promise<
+  Resultado<RegistroAuditoriaPlataforma[]>
+> {
+  const sessao = await obterSessaoPlataforma()
+  if (!sessao) return PLATAFORMA_NAO_AUTORIZADA
+  return { ok: true, valor: await listarAuditoriaPlataformaServico(50) }
+}
+
+export async function criarBarbeariaPlataforma(
+  entrada: OnboardingBarbeariaInput,
+): Promise<Resultado<Barbearia>> {
+  const sessao = await obterSessaoPlataforma()
+  if (!sessao) return PLATAFORMA_NAO_AUTORIZADA
+  return cadastrarBarbeariaOnboarding(entrada, sessao.ator)
+}
+
+export async function carregarEdicaoBarbeariaPlataforma(
+  barbeariaId: string,
+): Promise<Resultado<DadosEdicaoPlataforma>> {
+  const sessao = await obterSessaoPlataforma()
+  if (!sessao) return PLATAFORMA_NAO_AUTORIZADA
+  return obterDadosEdicaoPlataforma(barbeariaId)
+}
+
+export async function listarAdminsBarbeariaPlataforma(
+  barbeariaId: string,
+): Promise<Resultado<AdminPlataforma[]>> {
+  const sessao = await obterSessaoPlataforma()
+  if (!sessao) return PLATAFORMA_NAO_AUTORIZADA
+  return listarAdminsPlataforma(barbeariaId)
+}
+
+export async function editarBarbeariaPlataforma(
+  barbeariaId: string,
+  entrada: EdicaoBarbeariaInput,
+): Promise<Resultado<Barbearia>> {
+  const sessao = await obterSessaoPlataforma()
+  if (!sessao) return PLATAFORMA_NAO_AUTORIZADA
+  return atualizarBarbeariaPlataforma(barbeariaId, entrada, sessao.ator)
+}
+
+export async function definirAtivaBarbeariaPlataformaAcao(
+  barbeariaId: string,
+  ativa: boolean,
+): Promise<Resultado<Barbearia>> {
+  const sessao = await obterSessaoPlataforma()
+  if (!sessao) return PLATAFORMA_NAO_AUTORIZADA
+  return definirAtivaBarbeariaPlataforma(barbeariaId, ativa, sessao.ator)
+}
+
+export async function redefinirSenhaAdminPlataformaAcao(
+  barbeariaId: string,
+  usuarioId: string,
+  novaSenha: string,
+): Promise<Resultado<null>> {
+  const sessao = await obterSessaoPlataforma()
+  if (!sessao) return PLATAFORMA_NAO_AUTORIZADA
+  return redefinirSenhaAdminPlataforma(barbeariaId, usuarioId, novaSenha, sessao.ator)
 }
