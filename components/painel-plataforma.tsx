@@ -642,7 +642,8 @@ export function PainelPlataforma({
 
         {auditoria.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Nenhuma ação registrada ainda (ou migration local de auditoria pendente).
+            Nenhuma ação registrada ainda. Se a migration local de auditoria ainda não foi aplicada,
+            os eventos ainda não estão sendo gravados.
           </p>
         ) : (
           <div className="flex flex-col gap-2">
