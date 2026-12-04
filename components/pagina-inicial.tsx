@@ -1,6 +1,6 @@
 'use client'
 
-import { CalendarCheck, Clock, Menu, Phone, Search, ShieldCheck, X } from 'lucide-react'
+import { CalendarCheck, Clock, Menu, Phone, Scissors, Search, ShieldCheck, X } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -17,11 +17,35 @@ import { apenasDigitos, formatarTelefone, telefoneValido } from '@/utils/telefon
 
 export const CHAVE_CLIENTE_INICIAL = 'barbershop_cliente_inicial'
 
+const PREPOSICOES = new Set(['da', 'de', 'do', 'dos', 'das', 'e'])
+
+const PALETAS_AVATAR_BARBEARIA = [
+  'from-[#393640] via-[#25232B] to-[#1D1B22]',
+  'from-[#3E352B] via-[#25232B] to-[#1C1A20]',
+  'from-[#34323D] via-[#282530] to-[#1D1B22]',
+  'from-[#3B332A] via-[#27242C] to-[#1C1A20]',
+] as const
+
+function hashSlug(texto: string): number {
+  let hash = 0
+  for (let i = 0; i < texto.length; i++) {
+    hash = (hash * 31 + texto.charCodeAt(i)) >>> 0
+  }
+  return hash
+}
+
+function limparNomeExibicao(nome: string): string {
+  return nome.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim()
+}
+
 function iniciaisDaBarbearia(nome: string): string {
-  const palavras = nome
-    .trim()
+  const limpo = limparNomeExibicao(nome)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9\s]/g, ' ')
+  const palavras = limpo
     .split(/\s+/)
-    .filter((p) => p.length > 0)
+    .filter((p) => p.length > 0 && !PREPOSICOES.has(p.toLowerCase()))
   if (palavras.length === 0) return 'BG'
   if (palavras.length === 1) return palavras[0].slice(0, 2).toUpperCase()
   return `${palavras[0][0]}${palavras[palavras.length - 1][0]}`.toUpperCase()
@@ -201,15 +225,21 @@ export function PaginaInicial({
                   }
                 />
               ) : (
-                <div className="flex flex-col items-center justify-center gap-2 text-center">
-                  <span className="font-heading flex h-16 w-16 items-center justify-center rounded-full border border-brand-gold/30 bg-card text-2xl font-bold tracking-wider text-brand-gold">
+                <div
+                  aria-label={`Avatar de ${barbearia.nome}`}
+                  className={`flex h-full w-full flex-col items-center justify-center rounded-full border-2 border-[#EBA33C]/65 bg-gradient-to-br p-4 text-center shadow-inner ${
+                    PALETAS_AVATAR_BARBEARIA[
+                      hashSlug(barbearia.slug || barbearia.nome) % PALETAS_AVATAR_BARBEARIA.length
+                    ]
+                  }`}
+                >
+                  <Scissors className="mb-1.5 h-5 w-5 text-[#EBA33C]/90" aria-hidden="true" />
+                  <span className="font-heading text-4xl leading-none font-extrabold tracking-wider text-[#EBA33C]">
                     {iniciaisDaBarbearia(barbearia.nome)}
                   </span>
-                  <span className="font-heading line-clamp-2 text-sm font-bold tracking-wide text-foreground">
-                    {barbearia.nome}
-                  </span>
-                  <span className="text-[10px] tracking-[0.16em] text-text-subtle uppercase">
-                    Identidade da barbearia
+                  <span className="mt-2 h-[1.5px] w-14 bg-gradient-to-r from-transparent via-[#EBA33C]/70 to-transparent" />
+                  <span className="font-heading mt-2 line-clamp-2 px-2 text-xs font-semibold tracking-wide text-white/95">
+                    {limparNomeExibicao(barbearia.nome) || barbearia.nome}
                   </span>
                 </div>
               )}

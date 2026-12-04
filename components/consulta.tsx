@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
 import { cancelarReserva, consultarPorTelefone } from '@/app/acoes'
+import { FotoCliente } from '@/components/foto-cliente'
 import { CHAVE_CLIENTE_INICIAL } from '@/components/pagina-inicial'
 import {
   BARBEARIA_PADRAO_PUBLICA,
@@ -186,12 +187,7 @@ export function Consulta({
               <div className="mt-2 h-[1.5px] w-44 bg-gradient-to-r from-brand-gold/70 to-transparent" />
             </div>
 
-            <div
-              aria-label="Perfil do usuário"
-              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-brand-gold/40 bg-surface-subtle shadow-sm"
-            >
-              <User className="h-9 w-9 fill-brand-gold text-brand-gold" />
-            </div>
+            <FotoCliente nome={nomeUsuario} telefone={telefone} tamanho="lg" />
           </section>
 
           {/* Cabeçalho da seção Meus horários */}
