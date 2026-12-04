@@ -625,6 +625,53 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
       lancar(error)
     },
 
+    async verificarNomeNegocioEmUso(entrada: {
+      nomeNegocio: string
+      slugSugerido: string
+    }): Promise<'nome_negocio' | 'slug' | null> {
+      const nomeNorm = entrada.nomeNegocio.trim().toLowerCase()
+      const slugNorm = entrada.slugSugerido.trim().toLowerCase()
+
+      const [
+        { data: barbearias, error: erroBarbearias },
+        { data: solicitacoes, error: erroSolicitacoes },
+      ] = await Promise.all([
+        cliente.from('barbearias').select('id, slug, nome'),
+        cliente
+          .from('solicitacoes_cadastro')
+          .select('nome_negocio, slug_sugerido, status')
+          .neq('status', 'rejeitada'),
+      ])
+
+      lancar(erroBarbearias)
+      lancar(erroSolicitacoes)
+
+      if (
+        (barbearias ?? []).some(
+          (b: { nome: string }) => b.nome.trim().toLowerCase() === nomeNorm,
+        ) ||
+        (solicitacoes ?? []).some(
+          (s: { nome_negocio: string }) => s.nome_negocio.trim().toLowerCase() === nomeNorm,
+        )
+      ) {
+        return 'nome_negocio'
+      }
+
+      if (
+        (barbearias ?? []).some(
+          (b: { id: string; slug: string }) =>
+            b.id.toLowerCase() === slugNorm || b.slug.toLowerCase() === slugNorm,
+        ) ||
+        (solicitacoes ?? []).some(
+          (s: { slug_sugerido: string }) => s.slug_sugerido.trim().toLowerCase() === slugNorm,
+        )
+      ) {
+        return 'slug'
+      }
+
+      return null
+    },
+
     async verificarDuplicidadeCadastro(entrada: {
       email: string
       telefone: string

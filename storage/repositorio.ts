@@ -139,6 +139,10 @@ export interface Repositorio {
     nomeNegocio: string
     slugSugerido: string
   }): Promise<CampoDuplicidadeCadastro | null>
+  verificarNomeNegocioEmUso(entrada: {
+    nomeNegocio: string
+    slugSugerido: string
+  }): Promise<Extract<CampoDuplicidadeCadastro, 'nome_negocio' | 'slug'> | null>
   criarSolicitacaoCadastro(
     entrada: Omit<SolicitacaoCadastro, 'id' | 'criadoEm'>,
   ): Promise<SolicitacaoCadastro>

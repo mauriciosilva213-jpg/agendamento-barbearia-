@@ -9,95 +9,92 @@ const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export const MENSAGEM_NOME_EM_USO =
   'Ops! Esse nome de estabelecimento já está sendo utilizado, por favor escolha outro'
 
-interface PropsCardCadastroNegocio {
-  nomeEmUsoInicial?: boolean
-  onVoltar: () => void
-  onEnviar?: (dados: {
-    nomeNegocio: string
-    email: string
-    senha: string
-    cupom: string
-    aceitouTermos: boolean
-  }) => Promise<{ nomeEmUso?: boolean; erroGeral?: string } | void> | void
+export interface DadosCardCadastroNegocio {
+  nomeNegocio: string
+  email: string
+  cupom: string
+  aceitouTermos: boolean
 }
 
-export function CardCadastroNegocio({
-  nomeEmUsoInicial = false,
-  onVoltar,
-  onEnviar,
-}: PropsCardCadastroNegocio) {
+export interface ResultadoCardCadastroNegocio {
+  nomeEmUso?: boolean
+  erroGeral?: string
+}
+
+interface PropsCardCadastroNegocio {
+  onVoltar: () => void
+  onEnviar: (dados: DadosCardCadastroNegocio) => Promise<ResultadoCardCadastroNegocio | void>
+}
+
+const CLASSE_CAMPO =
+  'h-10 w-full rounded-xl border bg-surface-subtle pr-3 pl-9.5 text-sm text-foreground placeholder:text-text-subtle outline-none transition focus:ring-2'
+
+function classeCampo(temErro: boolean): string {
+  return `${CLASSE_CAMPO} ${
+    temErro
+      ? 'border-destructive focus:border-destructive focus:ring-destructive/30'
+      : 'border-input focus:border-brand-gold/60 focus:ring-ring/30'
+  }`
+}
+
+export function CardCadastroNegocio({ onVoltar, onEnviar }: PropsCardCadastroNegocio) {
   const [nomeNegocio, setNomeNegocio] = useState('')
   const [email, setEmail] = useState('')
+  // A senha é apenas validada aqui: ainda não existe campo no banco para guardá-la.
   const [senha, setSenha] = useState('')
   const [mostrarSenha, setMostrarSenha] = useState(false)
   const [mostrarCupom, setMostrarCupom] = useState(false)
   const [cupom, setCupom] = useState('')
-  const [aceitouTermos, setAceitouTermos] = useState(true)
+  const [aceitouTermos, setAceitouTermos] = useState(false)
 
-  const [erroNome, setErroNome] = useState(nomeEmUsoInicial ? MENSAGEM_NOME_EM_USO : '')
+  const [erroNome, setErroNome] = useState('')
   const [erroEmail, setErroEmail] = useState('')
   const [erroSenha, setErroSenha] = useState('')
   const [erroTermos, setErroTermos] = useState('')
   const [erroGeral, setErroGeral] = useState('')
   const [enviando, setEnviando] = useState(false)
-  const [confirmado, setConfirmado] = useState(false)
 
   async function aoSubmeter(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (enviando) return
 
-    let valido = true
-    setErroNome('')
-    setErroEmail('')
-    setErroSenha('')
-    setErroTermos('')
+    const nomeLimpo = nomeNegocio.trim()
+    const emailLimpo = email.trim().toLowerCase()
+
+    const novoErroNome =
+      nomeLimpo.length < 3 || nomeLimpo.length > 120
+        ? 'Informe o nome do negócio (entre 3 e 120 caracteres).'
+        : ''
+    const novoErroEmail =
+      !REGEX_EMAIL.test(emailLimpo) || emailLimpo.length > 160 ? 'Informe um e-mail válido.' : ''
+    const novoErroSenha =
+      senha.length < 8 ? 'A senha deve ter pelo menos 8 caracteres.' : ''
+    const novoErroTermos = aceitouTermos
+      ? ''
+      : 'Você precisa aceitar o termo de uso e a política de privacidade.'
+
+    setErroNome(novoErroNome)
+    setErroEmail(novoErroEmail)
+    setErroSenha(novoErroSenha)
+    setErroTermos(novoErroTermos)
     setErroGeral('')
 
-    const nomeLimpo = nomeNegocio.trim()
-    if (nomeLimpo.length < 3 || nomeLimpo.length > 120) {
-      setErroNome('Informe o nome do negócio (entre 3 e 120 caracteres).')
-      valido = false
-    }
-
-    const emailLimpo = email.trim().toLowerCase()
-    if (!REGEX_EMAIL.test(emailLimpo) || emailLimpo.length > 160) {
-      setErroEmail('Informe um e-mail válido.')
-      valido = false
-    }
-
-    if (senha.length < 8) {
-      setErroSenha('A senha deve ter pelo menos 8 caracteres.')
-      valido = false
-    }
-
-    if (!aceitouTermos) {
-      setErroTermos('Você precisa aceitar o termo de uso e a política de privacidade.')
-      valido = false
-    }
-
-    if (!valido) return
+    if (novoErroNome || novoErroEmail || novoErroSenha || novoErroTermos) return
 
     setEnviando(true)
     try {
-      const resultado = await onEnviar?.({
+      const resultado = await onEnviar({
         nomeNegocio: nomeLimpo,
         email: emailLimpo,
-        senha,
         cupom: mostrarCupom ? cupom.trim() : '',
         aceitouTermos,
       })
 
       if (resultado?.nomeEmUso) {
         setErroNome(MENSAGEM_NOME_EM_USO)
-        return
-      }
-
-      if (resultado?.erroGeral) {
+      } else if (resultado?.erroGeral) {
         setErroGeral(resultado.erroGeral)
-        return
       }
-
-      setConfirmado(true)
     } catch {
       setErroGeral('Não foi possível concluir agora. Tente novamente em instantes.')
     } finally {
@@ -126,17 +123,12 @@ export function CardCadastroNegocio({
           Venha fazer parte!
         </h1>
 
-        <p className="text-xs leading-snug text-muted-foreground sm:text-sm">
-          Cadastre seu negócio
-        </p>
+        <p className="text-xs leading-snug text-muted-foreground sm:text-sm">Cadastre seu negócio</p>
       </header>
 
       <form className="flex flex-col gap-3" onSubmit={aoSubmeter} noValidate>
         <div className="flex flex-col gap-1">
-          <label
-            htmlFor="cadastro-negocio-nome"
-            className="text-xs font-medium text-muted-foreground"
-          >
+          <label htmlFor="cadastro-negocio-nome" className="text-xs font-medium text-muted-foreground">
             Nome do negócio
           </label>
           <div className="relative">
@@ -152,37 +144,23 @@ export function CardCadastroNegocio({
               onChange={(event) => {
                 setNomeNegocio(event.target.value)
                 if (erroNome) setErroNome('')
-                if (confirmado) setConfirmado(false)
               }}
               autoComplete="organization"
-              required
-              minLength={3}
               maxLength={120}
               aria-invalid={Boolean(erroNome)}
               aria-describedby={erroNome ? 'erro-cadastro-negocio-nome' : undefined}
-              className={`h-10 w-full rounded-xl border bg-surface-subtle pr-3 pl-9.5 text-sm text-foreground placeholder:text-text-subtle outline-none transition focus:ring-2 ${
-                erroNome
-                  ? 'border-destructive focus:border-destructive focus:ring-destructive/30'
-                  : 'border-input focus:border-brand-gold/60 focus:ring-ring/30'
-              }`}
+              className={classeCampo(Boolean(erroNome))}
             />
           </div>
           {erroNome ? (
-            <p
-              id="erro-cadastro-negocio-nome"
-              role="alert"
-              className="text-xs leading-snug text-destructive"
-            >
+            <p id="erro-cadastro-negocio-nome" role="alert" className="text-xs leading-snug text-destructive">
               {erroNome}
             </p>
           ) : null}
         </div>
 
         <div className="flex flex-col gap-1">
-          <label
-            htmlFor="cadastro-negocio-email"
-            className="text-xs font-medium text-muted-foreground"
-          >
+          <label htmlFor="cadastro-negocio-email" className="text-xs font-medium text-muted-foreground">
             E-mail
           </label>
           <div className="relative">
@@ -198,36 +176,23 @@ export function CardCadastroNegocio({
               onChange={(event) => {
                 setEmail(event.target.value)
                 if (erroEmail) setErroEmail('')
-                if (confirmado) setConfirmado(false)
               }}
               autoComplete="email"
-              required
               maxLength={160}
               aria-invalid={Boolean(erroEmail)}
               aria-describedby={erroEmail ? 'erro-cadastro-negocio-email' : undefined}
-              className={`h-10 w-full rounded-xl border bg-surface-subtle pr-3 pl-9.5 text-sm text-foreground placeholder:text-text-subtle outline-none transition focus:ring-2 ${
-                erroEmail
-                  ? 'border-destructive focus:border-destructive focus:ring-destructive/30'
-                  : 'border-input focus:border-brand-gold/60 focus:ring-ring/30'
-              }`}
+              className={classeCampo(Boolean(erroEmail))}
             />
           </div>
           {erroEmail ? (
-            <p
-              id="erro-cadastro-negocio-email"
-              role="alert"
-              className="text-xs leading-snug text-destructive"
-            >
+            <p id="erro-cadastro-negocio-email" role="alert" className="text-xs leading-snug text-destructive">
               {erroEmail}
             </p>
           ) : null}
         </div>
 
         <div className="flex flex-col gap-1">
-          <label
-            htmlFor="cadastro-negocio-senha"
-            className="text-xs font-medium text-muted-foreground"
-          >
+          <label htmlFor="cadastro-negocio-senha" className="text-xs font-medium text-muted-foreground">
             Digite a sua senha
           </label>
           <div className="relative">
@@ -243,34 +208,23 @@ export function CardCadastroNegocio({
               onChange={(event) => {
                 setSenha(event.target.value)
                 if (erroSenha) setErroSenha('')
-                if (confirmado) setConfirmado(false)
               }}
               autoComplete="new-password"
-              required
-              minLength={8}
               aria-invalid={Boolean(erroSenha)}
               aria-describedby={erroSenha ? 'erro-cadastro-negocio-senha' : undefined}
-              className={`h-10 w-full rounded-xl border bg-surface-subtle pr-10 pl-9.5 text-sm text-foreground placeholder:text-text-subtle outline-none transition focus:ring-2 ${
-                erroSenha
-                  ? 'border-destructive focus:border-destructive focus:ring-destructive/30'
-                  : 'border-input focus:border-brand-gold/60 focus:ring-ring/30'
-              }`}
+              className={`${classeCampo(Boolean(erroSenha))} pr-10`}
             />
             <button
               type="button"
               onClick={() => setMostrarSenha((atual) => !atual)}
               aria-label={mostrarSenha ? 'Ocultar senha' : 'Mostrar senha'}
-              className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-text-subtle transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-text-subtle transition hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
             >
               {mostrarSenha ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
           {erroSenha ? (
-            <p
-              id="erro-cadastro-negocio-senha"
-              role="alert"
-              className="text-xs leading-snug text-destructive"
-            >
+            <p id="erro-cadastro-negocio-senha" role="alert" className="text-xs leading-snug text-destructive">
               {erroSenha}
             </p>
           ) : null}
@@ -281,7 +235,7 @@ export function CardCadastroNegocio({
             type="button"
             onClick={() => setMostrarCupom((atual) => !atual)}
             aria-expanded={mostrarCupom}
-            className="font-heading inline-flex items-center gap-1.5 font-semibold text-brand-gold transition hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-sm"
+            className="font-heading inline-flex items-center gap-1.5 rounded-sm font-semibold text-brand-gold transition hover:underline focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
             <Tag className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Tenho cupom</span>
@@ -289,7 +243,7 @@ export function CardCadastroNegocio({
 
           <Link
             href="/entrar"
-            className="font-heading font-semibold text-muted-foreground transition hover:text-brand-gold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-sm"
+            className="font-heading rounded-sm font-semibold text-muted-foreground transition hover:text-brand-gold hover:underline focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
             Esqueceu a senha?
           </Link>
@@ -308,8 +262,11 @@ export function CardCadastroNegocio({
               onChange={(event) => setCupom(event.target.value.toUpperCase())}
               placeholder="Digite o código do cupom"
               maxLength={40}
-              className="h-9.5 w-full rounded-xl border border-input bg-surface-subtle px-3 text-sm text-foreground uppercase placeholder:normal-case placeholder:text-text-subtle outline-none transition focus:border-brand-gold/60 focus:ring-2 focus:ring-ring/30"
+              className="h-10 w-full rounded-xl border border-input bg-surface-subtle px-3 text-sm text-foreground uppercase placeholder:normal-case placeholder:text-text-subtle outline-none transition focus:border-brand-gold/60 focus:ring-2 focus:ring-ring/30"
             />
+            <p className="text-[11px] leading-snug text-text-subtle">
+              Registrado apenas para análise; nenhum desconto é aplicado automaticamente.
+            </p>
           </div>
         ) : null}
 
@@ -329,7 +286,7 @@ export function CardCadastroNegocio({
               }}
               aria-invalid={Boolean(erroTermos)}
               aria-describedby={erroTermos ? 'erro-cadastro-negocio-termos' : undefined}
-              className="mt-0.5 h-4 w-4 shrink-0 rounded border-input accent-brand-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-input accent-brand-gold focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
             />
             <span>
               Li e aceito o{' '}
@@ -353,11 +310,7 @@ export function CardCadastroNegocio({
             </span>
           </label>
           {erroTermos ? (
-            <p
-              id="erro-cadastro-negocio-termos"
-              role="alert"
-              className="text-xs leading-snug text-destructive"
-            >
+            <p id="erro-cadastro-negocio-termos" role="alert" className="text-xs leading-snug text-destructive">
               {erroTermos}
             </p>
           ) : null}
@@ -372,21 +325,11 @@ export function CardCadastroNegocio({
           </p>
         ) : null}
 
-        {confirmado ? (
-          <p
-            role="status"
-            className="rounded-xl border border-brand-gold/35 bg-surface-subtle px-3 py-2 text-center text-xs text-foreground"
-          >
-            Dados registrados! Período de 5 dias grátis em preparação — pagamento pausado nesta
-            etapa.
-          </p>
-        ) : null}
-
         <div className="mt-1 flex flex-col gap-2.5">
           <button
             type="submit"
             disabled={enviando}
-            className="font-heading inline-flex h-11 w-full items-center justify-center rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-6 text-sm font-bold text-primary-foreground shadow-sm transition duration-200 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:opacity-60"
+            className="font-heading inline-flex h-11 w-full items-center justify-center rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-6 text-sm font-bold text-primary-foreground shadow-sm transition duration-200 hover:brightness-105 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:opacity-60"
           >
             {enviando ? 'Enviando…' : 'Entrar'}
           </button>
@@ -394,7 +337,8 @@ export function CardCadastroNegocio({
           <button
             type="button"
             onClick={onVoltar}
-            className="font-heading inline-flex h-11 w-full items-center justify-center rounded-full border border-border bg-surface-subtle px-6 text-sm font-semibold text-foreground transition hover:border-brand-gold/35 hover:bg-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            disabled={enviando}
+            className="font-heading inline-flex h-11 w-full items-center justify-center rounded-full border border-border bg-surface-subtle px-6 text-sm font-semibold text-foreground transition hover:border-brand-gold/35 hover:bg-surface-elevated focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-60"
           >
             Voltar
           </button>

@@ -40,6 +40,7 @@ import {
   marcarSolicitacaoAprovadaServico,
   rejeitarSolicitacaoCadastroServico,
   verificarNomeNegocioDisponivelServico,
+  type VerificacaoNomeNegocio,
 } from '@/services/cadastro'
 import {
   buscarPorTelefone,
@@ -538,7 +539,7 @@ export async function solicitarCadastroBarbearia(
 
 export async function verificarNomeNegocioDisponivel(
   nomeNegocio: string,
-): Promise<{ disponivel: boolean }> {
+): Promise<VerificacaoNomeNegocio> {
   return verificarNomeNegocioDisponivelServico(nomeNegocio)
 }
 

@@ -239,22 +239,28 @@ export async function rejeitarSolicitacaoCadastroServico(
   return { ok: true, valor: atualizada }
 }
 
+export type VerificacaoNomeNegocio = {
+  disponivel: boolean
+  motivo?: 'invalido' | 'reservado' | 'em_uso'
+}
+
 export async function verificarNomeNegocioDisponivelServico(
   nomeNegocioBruto: string,
-): Promise<{ disponivel: boolean }> {
+): Promise<VerificacaoNomeNegocio> {
   const nomeNegocio = nomeNegocioBruto.trim()
   const slugSugerido = gerarSlugDoNegocio(nomeNegocio)
-  if (!nomeNegocio || !slugValido(slugSugerido) || SLUGS_RESERVADOS.has(slugSugerido)) {
-    return { disponivel: false }
+  if (nomeNegocio.length < 3 || !slugValido(slugSugerido) || slugSugerido.length < 3) {
+    return { disponivel: false, motivo: 'invalido' }
+  }
+  if (SLUGS_RESERVADOS.has(slugSugerido)) {
+    return { disponivel: false, motivo: 'reservado' }
   }
 
   const repositorio = obterRepositorio()
-  const campoDuplicado = await repositorio.verificarDuplicidadeCadastro({
-    email: '',
-    telefone: '',
-    nomeNegocio,
-    slugSugerido,
-  })
+  const campoEmUso = await repositorio.verificarNomeNegocioEmUso({ nomeNegocio, slugSugerido })
 
-  return { disponivel: campoDuplicado !== 'nomeNegocio' && campoDuplicado !== 'slug' }
+  if (campoEmUso) {
+    return { disponivel: false, motivo: 'em_uso' }
+  }
+  return { disponivel: true }
 }

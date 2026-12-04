@@ -407,6 +407,30 @@ export function criarRepositorioMemoria(): RepositorioMemoria {
       }
     },
 
+    async verificarNomeNegocioEmUso(entrada): Promise<'nome_negocio' | 'slug' | null> {
+      const nomeNorm = entrada.nomeNegocio.trim().toLowerCase()
+      const slugNorm = entrada.slugSugerido.trim().toLowerCase()
+      const solicitacoesAtivas = solicitacoesCadastro.filter((s) => s.status !== 'rejeitada')
+
+      if (
+        [...tenants.values()].some((estado) => estado.barbearia.nome.trim().toLowerCase() === nomeNorm) ||
+        solicitacoesAtivas.some((s) => s.nomeNegocio.trim().toLowerCase() === nomeNorm)
+      ) {
+        return 'nome_negocio'
+      }
+      if (
+        [...tenants.values()].some(
+          (estado) =>
+            estado.barbearia.id.toLowerCase() === slugNorm ||
+            estado.barbearia.slug.toLowerCase() === slugNorm,
+        ) ||
+        solicitacoesAtivas.some((s) => s.slugSugerido.trim().toLowerCase() === slugNorm)
+      ) {
+        return 'slug'
+      }
+      return null
+    },
+
     async verificarDuplicidadeCadastro(entrada): Promise<CampoDuplicidadeCadastro | null> {
       const emailNorm = entrada.email.trim().toLowerCase()
       const telefoneDigitos = apenasDigitos(entrada.telefone)
