@@ -97,6 +97,11 @@ export function PainelPlataforma({
   const [solicitacoes, setSolicitacoes] = useState<SolicitacaoCadastro[]>(solicitacoesIniciais)
   const [processandoSolicitacaoId, setProcessandoSolicitacaoId] = useState<string | null>(null)
   const [solicitacaoEmAprovacaoId, setSolicitacaoEmAprovacaoId] = useState<string | null>(null)
+  const [filtroSolicitacao, setFiltroSolicitacao] = useState<
+    'pendente_aprovacao' | 'aprovada' | 'rejeitada' | 'todas'
+  >('pendente_aprovacao')
+  const [confirmandoPagamentoId, setConfirmandoPagamentoId] = useState<string | null>(null)
+  const [checkExtratoConfirmado, setCheckExtratoConfirmado] = useState(false)
   const [qrSolicitacaoId, setQrSolicitacaoId] = useState<string | null>(null)
   const [pixChave, setPixChave] = useState(
     process.env.NEXT_PUBLIC_BARBERGOLD_PIX_CHAVE?.trim() ?? '',
@@ -162,6 +167,9 @@ export function PainelPlataforma({
       setAviso(
         `Pagamento confirmado para "${res.valor.nomeNegocio}". Agora você pode aprovar e criar a barbearia.`,
       )
+      setConfirmandoPagamentoId(null)
+      setCheckExtratoConfirmado(false)
+      if (qrSolicitacaoId === id) setQrSolicitacaoId(null)
       await carregarLista()
     } finally {
       setProcessandoSolicitacaoId(null)
@@ -430,70 +438,111 @@ export function PainelPlataforma({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-medium">
-              Solicitações de cadastro ({solicitacoes.filter((s) => s.status === 'pendente_aprovacao').length}{' '}
-              pendentes)
+              Solicitações de cadastro (
+              {solicitacoes.filter((s) => s.status === 'pendente_aprovacao').length} pendentes)
             </h2>
             <p className="text-xs text-muted-foreground">
-              Confirme o pagamento antes de liberar a aprovação e criação do espaço exclusivo da
-              barbearia (/b/slug).
+              Gere o QR Code Pix, confira o recebimento no extrato e confirme o pagamento antes de
+              aprovar e criar o espaço da barbearia (/b/slug).
             </p>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                ['pendente_aprovacao', 'Pendentes'],
+                ['aprovada', 'Aprovadas'],
+                ['rejeitada', 'Rejeitadas'],
+                ['todas', 'Todas'],
+              ] as const
+            ).map(([chaveFiltro, rotulo]) => {
+              const ativo = filtroSolicitacao === chaveFiltro
+              return (
+                <button
+                  key={chaveFiltro}
+                  type="button"
+                  onClick={() => setFiltroSolicitacao(chaveFiltro)}
+                  className={`font-heading rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                    ativo
+                      ? 'border-brand-gold bg-brand-gold text-[#25232B]'
+                      : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {rotulo}
+                </button>
+              )
+            })}
           </div>
         </div>
 
-        {solicitacoes.length === 0 ? (
+        {solicitacoes.filter(
+          (s) => filtroSolicitacao === 'todas' || s.status === filtroSolicitacao,
+        ).length === 0 ? (
           <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
-            Nenhuma solicitação de cadastro registrada até o momento.
+            Nenhuma solicitação encontrada neste filtro.
           </p>
         ) : (
           <div className="flex flex-col gap-2.5">
-            {solicitacoes.map((sol) => {
-              const pendente = sol.status === 'pendente_aprovacao'
-              const processando = processandoSolicitacaoId === sol.id
-              return (
-                <div
-                  key={sol.id}
-                  className="flex flex-col gap-2.5 rounded-lg border border-border bg-surface-subtle/40 p-3 text-sm sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex flex-col gap-0.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium text-foreground">{sol.nomeNegocio}</span>
-                      <span className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
-                        /b/{sol.slugSugerido}
-                      </span>
-                      <span
-                        className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
-                          sol.status === 'aprovada'
-                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                            : sol.status === 'rejeitada'
-                              ? 'border-destructive/30 bg-destructive/10 text-destructive'
-                              : 'border-brand-gold/30 bg-brand-gold/10 text-brand-gold'
-                        }`}
-                      >
-                        {sol.status === 'pendente_aprovacao'
-                          ? 'Pendente de aprovação'
-                          : sol.status === 'aprovada'
-                            ? 'Aprovada'
-                            : 'Rejeitada'}
-                      </span>
-                      <span
-                        className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
-                          sol.pagamentoConfirmado
-                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                            : 'border-amber-500/30 bg-amber-500/10 text-amber-300'
-                        }`}
-                      >
-                        {sol.pagamentoConfirmado
-                          ? 'Pagamento confirmado'
-                          : 'Aguardando pagamento'}
-                      </span>
+            {solicitacoes
+              .filter((s) => filtroSolicitacao === 'todas' || s.status === filtroSolicitacao)
+              .map((sol) => {
+                const pendente = sol.status === 'pendente_aprovacao'
+                const processando = processandoSolicitacaoId === sol.id
+                const protocolo = `BG${sol.id.slice(0, 8).toUpperCase()}`
+                const valorEsperado = obterValorPlano(sol.planoInteresse)
+                return (
+                  <div
+                    key={sol.id}
+                    className="flex flex-col gap-3 rounded-lg border border-border bg-surface-subtle/40 p-3 text-sm"
+                  >
+                    <div className="flex flex-col gap-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-foreground">{sol.nomeNegocio}</span>
+                        <span className="rounded-full border border-border px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+                          #{sol.id.slice(0, 8).toUpperCase()}
+                        </span>
+                        <span className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
+                          /b/{sol.slugSugerido}
+                        </span>
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                            sol.status === 'aprovada'
+                              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                              : sol.status === 'rejeitada'
+                                ? 'border-destructive/30 bg-destructive/10 text-destructive'
+                                : 'border-brand-gold/30 bg-brand-gold/10 text-brand-gold'
+                          }`}
+                        >
+                          {sol.status === 'pendente_aprovacao'
+                            ? 'Pendente de aprovação'
+                            : sol.status === 'aprovada'
+                              ? 'Aprovada'
+                              : 'Rejeitada'}
+                        </span>
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                            sol.pagamentoConfirmado
+                              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                              : 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+                          }`}
+                        >
+                          {sol.pagamentoConfirmado
+                            ? 'Pagamento confirmado'
+                            : 'Aguardando pagamento'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Responsável: {sol.nomeResponsavel} · {sol.email} ·{' '}
+                        {formatarTelefone(sol.telefone)}
+                        {sol.planoInteresse ? ` · Plano: ${sol.planoInteresse}` : ''}
+                        {sol.cupomInformado ? ` · Cupom: ${sol.cupomInformado}` : ''}
+                      </p>
+                      {sol.pagamentoConfirmado ? (
+                        <p className="text-[11px] text-emerald-400/90">
+                          Pagamento validado pela equipe BarberGold · pronto para aprovação e
+                          criação da barbearia.
+                        </p>
+                      ) : null}
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      Responsável: {sol.nomeResponsavel} · {sol.email} ·{' '}
-                      {formatarTelefone(sol.telefone)}
-                      {sol.planoInteresse ? ` · Plano: ${sol.planoInteresse}` : ''}
-                      {sol.cupomInformado ? ` · Cupom: ${sol.cupomInformado}` : ''}
-                    </p>
-                  </div>
 
                   {pendente ? (
                     <div className="flex flex-col gap-3">
@@ -520,9 +569,19 @@ export function PainelPlataforma({
                               type="button"
                               size="sm"
                               disabled={processando}
-                              onClick={() => void confirmarPagamentoSolicitacao(sol.id)}
+                              onClick={() => {
+                                if (confirmandoPagamentoId === sol.id) {
+                                  setConfirmandoPagamentoId(null)
+                                  setCheckExtratoConfirmado(false)
+                                } else {
+                                  setConfirmandoPagamentoId(sol.id)
+                                  setCheckExtratoConfirmado(false)
+                                }
+                              }}
                             >
-                              {processando ? 'Confirmando…' : 'Confirmar pagamento'}
+                              {confirmandoPagamentoId === sol.id
+                                ? 'Cancelar confirmação'
+                                : 'Confirmar pagamento'}
                             </Button>
                           </>
                         ) : (
@@ -545,6 +604,55 @@ export function PainelPlataforma({
                           Rejeitar
                         </Button>
                       </div>
+
+                      {confirmandoPagamentoId === sol.id && !sol.pagamentoConfirmado ? (
+                        <div className="flex flex-col gap-3 rounded-xl border border-emerald-500/35 bg-emerald-500/5 p-4 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="font-heading font-semibold text-emerald-400">
+                              Validação de pagamento Pix · {protocolo}
+                            </p>
+                            {valorEsperado ? (
+                              <span className="font-heading rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 font-bold text-emerald-300">
+                                Valor esperado: R$ {valorEsperado.toFixed(2).replace('.', ',')}
+                              </span>
+                            ) : null}
+                          </div>
+                          <label className="flex cursor-pointer items-start gap-2 text-foreground/90">
+                            <input
+                              type="checkbox"
+                              className="mt-0.5 h-4 w-4 accent-[#EBA33C]"
+                              checked={checkExtratoConfirmado}
+                              onChange={(e) => setCheckExtratoConfirmado(e.target.checked)}
+                            />
+                            <span>
+                              Confirmo que o Pix referente a <strong>{sol.nomeNegocio}</strong> (
+                              {sol.nomeResponsavel}, identificador <code>{protocolo}</code>) foi
+                              recebido na conta da BarberGold.
+                            </span>
+                          </label>
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={processando || !checkExtratoConfirmado}
+                              onClick={() => void confirmarPagamentoSolicitacao(sol.id)}
+                            >
+                              {processando ? 'Validando…' : 'Validar pagamento agora'}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setConfirmandoPagamentoId(null)
+                                setCheckExtratoConfirmado(false)
+                              }}
+                            >
+                              Voltar
+                            </Button>
+                          </div>
+                        </div>
+                      ) : null}
 
                       {qrSolicitacaoId === sol.id && !sol.pagamentoConfirmado ? (
                         <div className="grid gap-4 rounded-xl border border-brand-gold/35 bg-card/80 p-4 md:grid-cols-2">
