@@ -100,13 +100,13 @@ export function PaginaInicial({
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-[#25232B] px-4 py-6 text-white">
+    <div className="relative flex min-h-screen items-center justify-center bg-background px-4 py-6 text-foreground">
       {/* Container principal estilo app mobile da referência */}
-      <div className="relative flex w-full max-w-sm flex-col overflow-hidden rounded-[2rem] border border-white/14 bg-[#393640] shadow-2xl">
+      <div className="relative flex w-full max-w-sm flex-col overflow-hidden rounded-[2rem] border border-border bg-card shadow-lg shadow-black/20">
         {/* Reflexo sutil diagonal */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/[0.05] via-transparent to-black/25"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-brand-white/[0.03] via-transparent to-black/10"
         />
 
         {/* Barra superior: Menu hambúrguer + Logo BarberGold + Busca (Meus horários) */}
@@ -116,7 +116,7 @@ export function PaginaInicial({
             onClick={() => setMenuAberto((aberto) => !aberto)}
             aria-label={menuAberto ? 'Fechar menu' : 'Abrir menu'}
             aria-expanded={menuAberto}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#EBA33C] transition hover:bg-white/10"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-brand-gold transition hover:bg-surface-elevated/70"
           >
             {menuAberto ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
@@ -133,7 +133,7 @@ export function PaginaInicial({
             href={rotas.consultar}
             aria-label="Consultar meus horários"
             title="Meus horários"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white/85 transition hover:bg-white/10 hover:text-white"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-surface-elevated/70 hover:text-foreground"
           >
             <Search className="h-5 w-5" />
           </Link>
@@ -143,7 +143,7 @@ export function PaginaInicial({
         {menuAberto && (
           <nav
             aria-label="Menu principal"
-            className="relative z-20 mx-5 mb-2 rounded-2xl border border-[#EBA33C]/35 bg-[#25232B]/95 p-2 shadow-lg backdrop-blur"
+            className="relative z-20 mx-5 mb-2 rounded-2xl border border-brand-gold/25 bg-surface-subtle/95 p-2 shadow-md shadow-black/15 backdrop-blur-sm"
           >
             {itensMenu.map((item) => {
               const Icone = item.icone
@@ -152,9 +152,9 @@ export function PaginaInicial({
                   key={item.href}
                   href={item.href}
                   onClick={() => setMenuAberto(false)}
-                  className="font-heading flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white/90 transition hover:bg-[#EBA33C]/15 hover:text-[#EBA33C]"
+                  className="font-heading flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground/90 transition hover:bg-brand-gold/10 hover:text-brand-gold"
                 >
-                  <Icone className="h-4 w-4 text-[#EBA33C]" />
+                  <Icone className="h-4 w-4 text-brand-gold" />
                   <span>{item.rotulo}</span>
                 </Link>
               )
@@ -165,31 +165,31 @@ export function PaginaInicial({
         {/* Conteúdo central */}
         <main className="relative z-10 flex flex-1 flex-col items-center px-6 pt-3 pb-8">
           {barbearia.ficticia && (
-            <span className="font-heading mb-3 inline-flex items-center rounded-full border border-[#EBA33C]/60 bg-[#25232B] px-3 py-0.5 text-[11px] font-semibold tracking-wider text-[#EBA33C] uppercase">
+            <span className="font-heading mb-3 inline-flex items-center rounded-full border border-brand-gold/40 bg-surface-subtle px-3 py-0.5 text-[11px] font-semibold tracking-wider text-brand-gold uppercase">
               Demo
             </span>
           )}
 
           {/* Linha dourada superior */}
-          <div className="pulso-linha mb-6 h-[2px] w-40 bg-gradient-to-r from-transparent via-[#EBA33C] to-transparent" />
+          <div className="pulso-linha mb-6 h-[1.5px] w-40 bg-gradient-to-r from-transparent via-brand-gold/75 to-transparent" />
 
           {/* 1 - Logo da barbearia em moldura circular */}
           <div className="pulso-logo relative flex flex-col items-center">
             {/* Detalhes losango dourados */}
             <span
               aria-hidden="true"
-              className="absolute -top-1 right-5 h-2.5 w-2.5 rotate-45 bg-[#EBA33C]"
+              className="absolute -top-1 right-5 h-2 w-2 rotate-45 bg-brand-gold/75"
             />
             <span
               aria-hidden="true"
-              className="absolute top-1/2 -left-2 h-2 w-2 -translate-y-1/2 rotate-45 bg-[#EBA33C]"
+              className="absolute top-1/2 -left-2 h-1.5 w-1.5 -translate-y-1/2 rotate-45 bg-brand-gold/70"
             />
             <span
               aria-hidden="true"
-              className="absolute right-1 bottom-10 h-2 w-2 rotate-45 bg-[#EBA33C]"
+              className="absolute right-1 bottom-10 h-1.5 w-1.5 rotate-45 bg-brand-gold/70"
             />
 
-            <div className="flex h-52 w-52 items-center justify-center overflow-hidden rounded-full border border-dashed border-[#EBA33C]/65 bg-[#25232B] p-5 shadow-inner">
+            <div className="flex h-52 w-52 items-center justify-center overflow-hidden rounded-full border border-dashed border-brand-gold/35 bg-surface-subtle p-5">
               {barbearia.logoUrl ? (
                 <img
                   src={barbearia.logoUrl}
@@ -202,13 +202,13 @@ export function PaginaInicial({
                 />
               ) : (
                 <div className="flex flex-col items-center justify-center gap-2 text-center">
-                  <span className="font-heading flex h-16 w-16 items-center justify-center rounded-full border border-[#EBA33C]/50 bg-[#393640] text-2xl font-bold tracking-wider text-[#EBA33C]">
+                  <span className="font-heading flex h-16 w-16 items-center justify-center rounded-full border border-brand-gold/30 bg-card text-2xl font-bold tracking-wider text-brand-gold">
                     {iniciaisDaBarbearia(barbearia.nome)}
                   </span>
-                  <span className="font-heading line-clamp-2 text-sm font-bold tracking-wide text-white">
+                  <span className="font-heading line-clamp-2 text-sm font-bold tracking-wide text-foreground">
                     {barbearia.nome}
                   </span>
-                  <span className="text-[10px] tracking-[0.16em] text-white/55 uppercase">
+                  <span className="text-[10px] tracking-[0.16em] text-text-subtle uppercase">
                     Identidade da barbearia
                   </span>
                 </div>
@@ -217,8 +217,8 @@ export function PaginaInicial({
           </div>
 
           {/* Linha dourada inferior + subtítulo */}
-          <div className="pulso-linha mt-6 h-[2px] w-40 bg-gradient-to-r from-transparent via-[#EBA33C] to-transparent" />
-          <p className="pulso-nome font-heading mt-2.5 text-xs font-semibold tracking-[0.22em] text-[#EBA33C] uppercase italic">
+          <div className="pulso-linha mt-6 h-[1.5px] w-40 bg-gradient-to-r from-transparent via-brand-gold/75 to-transparent" />
+          <p className="pulso-nome font-heading mt-2.5 text-xs font-semibold tracking-[0.22em] text-brand-gold/90 uppercase italic">
             {barbearia.subtitulo}
           </p>
 
@@ -238,7 +238,7 @@ export function PaginaInicial({
                 }}
                 placeholder="Seu nome"
                 autoComplete="name"
-                className="w-full rounded-xl border border-white/18 bg-[#25232B] px-4 py-3 text-sm text-white placeholder:text-white/55 focus:border-[#EBA33C] focus:outline-none"
+                className="w-full rounded-xl border border-input bg-surface-subtle px-4 py-3 text-sm text-foreground placeholder:text-text-subtle focus:border-brand-gold/60 focus:outline-none"
               />
             </div>
 
@@ -253,32 +253,28 @@ export function PaginaInicial({
                 onChange={(e) => atualizarTelefone(e.target.value)}
                 placeholder="Seu telefone (DDD + número)"
                 autoComplete="tel"
-                className="w-full rounded-xl border border-white/18 bg-[#25232B] px-4 py-3 text-sm text-white placeholder:text-white/55 focus:border-[#EBA33C] focus:outline-none"
+                className="w-full rounded-xl border border-input bg-surface-subtle px-4 py-3 text-sm text-foreground placeholder:text-text-subtle focus:border-brand-gold/60 focus:outline-none"
               />
             </div>
 
             {erro && (
-              <p role="alert" className="text-center text-xs text-[#EBA33C]">
+              <p role="alert" className="text-center text-xs text-brand-gold">
                 {erro}
               </p>
             )}
 
             {/* Caixa 1: Agende seu corte (com o botão Agendar horário dentro) */}
-            <div className="relative mt-2 overflow-hidden rounded-2xl border border-[#EBA33C]/70 bg-gradient-to-br from-[#25232B] via-[#25232B] to-[#393640] p-5 shadow-lg shadow-black/40">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full bg-[#EBA33C]/12 blur-2xl"
-              />
+            <div className="relative mt-2 overflow-hidden rounded-2xl border border-brand-gold/25 bg-surface-subtle p-5 shadow-sm">
               <div className="relative flex flex-col items-center text-center">
-                <h2 className="font-heading text-lg leading-tight font-bold text-white">
+                <h2 className="font-heading text-lg leading-tight font-bold text-foreground">
                   Agende seu corte
                 </h2>
-                <p className="mt-1 text-xs leading-relaxed text-white/75">
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                   Reserve seu horário para um corte de cabelo ou barba.
                 </p>
                 <button
                   type="submit"
-                  className="font-heading mt-4 w-full rounded-full bg-gradient-to-r from-[#EBA33C] to-[#C58A2B] px-5 py-3 text-sm font-bold text-[#25232B] shadow-lg shadow-[#EBA33C]/20 transition hover:brightness-105 active:scale-[0.99]"
+                  className="font-heading mt-4 w-full rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-5 py-3 text-sm font-bold text-primary-foreground shadow-sm transition hover:brightness-105 active:scale-[0.99]"
                 >
                   Agendar horário
                 </button>
@@ -288,21 +284,17 @@ export function PaginaInicial({
 
           {/* Caixa 2: Consultar meus horários */}
           <section aria-label="Consultar horários" className="mt-4 w-full">
-            <div className="relative overflow-hidden rounded-2xl border border-[#EBA33C]/70 bg-gradient-to-br from-[#25232B] via-[#25232B] to-[#393640] p-5 shadow-lg shadow-black/40">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -bottom-8 -left-8 h-24 w-24 rounded-full bg-[#EBA33C]/12 blur-2xl"
-              />
+            <div className="relative overflow-hidden rounded-2xl border border-border bg-surface-subtle p-5 shadow-sm">
               <div className="relative flex flex-col items-center text-center">
-                <h2 className="font-heading text-base leading-tight font-extrabold tracking-wide text-white uppercase">
+                <h2 className="font-heading text-base leading-tight font-extrabold tracking-wide text-foreground uppercase">
                   Estilo e horários
                 </h2>
-                <p className="mt-1 text-xs leading-relaxed text-white/75">
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                   Já tem agendamento? Acompanhe ou cancele seus horários marcados.
                 </p>
                 <Link
                   href={rotas.consultar}
-                  className="font-heading mt-4 inline-flex w-full items-center justify-center rounded-full bg-gradient-to-r from-[#EBA33C] to-[#C58A2B] px-5 py-3 text-sm font-bold text-[#25232B] shadow-lg shadow-[#EBA33C]/20 transition hover:brightness-105"
+                  className="font-heading mt-4 inline-flex w-full items-center justify-center rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-5 py-3 text-sm font-bold text-primary-foreground shadow-sm transition hover:brightness-105"
                 >
                   Consultar meus horários
                 </Link>
@@ -312,12 +304,12 @@ export function PaginaInicial({
 
           {/* Telefone de contato (editável apenas pelo administrador) */}
           <footer className="mt-5 flex flex-col items-center gap-1 text-center">
-            <span className="text-[10px] font-medium tracking-[0.2em] text-white/55 uppercase">
+            <span className="text-[10px] font-medium tracking-[0.2em] text-text-subtle uppercase">
               Contato
             </span>
             <a
               href={`tel:${telefoneContato.replace(/[^\d+]/g, '')}`}
-              className="font-heading inline-flex items-center gap-2 rounded-full border border-[#EBA33C]/40 bg-[#25232B]/90 px-4 py-2 text-xs font-semibold text-[#EBA33C] transition hover:border-[#EBA33C] hover:bg-[#EBA33C]/10"
+              className="font-heading inline-flex items-center gap-2 rounded-full border border-brand-gold/25 bg-surface-subtle px-4 py-2 text-xs font-semibold text-brand-gold transition hover:border-brand-gold/50 hover:bg-brand-gold/10"
             >
               <Phone className="h-3.5 w-3.5" />
               <span>{telefoneContato}</span>

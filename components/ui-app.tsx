@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils'
 
 export const classeCampo =
-  'h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
+  'h-10 w-full rounded-lg border border-input bg-surface-subtle px-3 text-sm text-foreground placeholder:text-text-subtle outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35'
 
 export function Pagina({
   titulo,
@@ -17,7 +17,7 @@ export function Pagina({
   return (
     <main className={cn('mx-auto flex flex-col gap-6 px-4 py-6', larga ? 'max-w-3xl' : 'max-w-lg')}>
       <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-white">{titulo}</h1>
+        <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">{titulo}</h1>
         {descricao ? <p className="text-sm text-muted-foreground">{descricao}</p> : null}
       </div>
       {children}

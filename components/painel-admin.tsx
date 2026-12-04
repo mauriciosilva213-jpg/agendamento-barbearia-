@@ -1409,9 +1409,9 @@ function FormProfissional({
           role="dialog"
           aria-modal="true"
           aria-labelledby="titulo-excluir-profissional"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-2xl">
+          <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-xl shadow-black/25">
             <h3 id="titulo-excluir-profissional" className="text-lg font-semibold">
               Excluir profissional?
             </h3>
@@ -1560,9 +1560,9 @@ function JanelaPoliticaMulta({
       role="dialog"
       aria-modal="true"
       aria-labelledby="titulo-politica-multa"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-4 backdrop-blur-sm"
     >
-      <div className="relative w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl">
+      <div className="relative w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-xl shadow-black/25">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id="titulo-politica-multa" className="text-lg font-semibold">
@@ -1589,7 +1589,7 @@ function JanelaPoliticaMulta({
               type="checkbox"
               checked={ativa}
               onChange={(event) => setAtiva(event.target.checked)}
-              className="h-4 w-4 accent-[#EBA33C]"
+              className="h-4 w-4 accent-brand-gold"
             />
           </label>
 

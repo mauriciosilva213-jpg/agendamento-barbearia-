@@ -80,6 +80,62 @@ export async function autenticarAdmin(
   }
 }
 
+export interface DestinoAdminAutenticado {
+  usuario: UsuarioAdminPublico
+  barbeariaSlug: string
+  barbeariaNome: string
+}
+
+/**
+ * Autentica um administrador a partir de e-mail e senha sem depender de rota prévia de tenant.
+ * Retorna apenas vínculos ativos em barbearias ativas, preservando isolamento estrito por tenant.
+ */
+export async function autenticarAdminGlobal(
+  emailInformado: string,
+  senhaInformada: string,
+  barbeariaSlugOpcional?: string,
+): Promise<Resultado<DestinoAdminAutenticado[]>> {
+  const email = emailInformado.trim().toLowerCase()
+  const senha = senhaInformada
+
+  if (!email || !senha) {
+    return { ok: false, mensagem: 'Informe e-mail e senha.' }
+  }
+
+  const repositorio = obterRepositorio()
+  const barbearias = (await repositorio.listarBarbearias()).filter((b) => b.ativa)
+
+  const candidatas = barbeariaSlugOpcional
+    ? barbearias.filter((b) => b.slug === barbeariaSlugOpcional.trim().toLowerCase())
+    : barbearias
+
+  const correspondencias: DestinoAdminAutenticado[] = []
+
+  for (const barbearia of candidatas) {
+    const usuario = await repositorio.obterUsuarioAdminPorEmail(barbearia.id, email)
+    if (!usuario || !usuario.ativo || usuario.barbeariaId !== barbearia.id) continue
+    if (!verificarSenha(senha, usuario.senhaHash)) continue
+
+    correspondencias.push({
+      usuario: {
+        id: usuario.id,
+        barbeariaId: usuario.barbeariaId,
+        email: usuario.email,
+        nome: usuario.nome,
+        papel: usuario.papel,
+      },
+      barbeariaSlug: barbearia.slug,
+      barbeariaNome: barbearia.nome,
+    })
+  }
+
+  if (correspondencias.length === 0) {
+    return { ok: false, mensagem: 'E-mail ou senha inválidos.' }
+  }
+
+  return { ok: true, valor: correspondencias }
+}
+
 export async function salvarExpediente(
   barbeariaId: string,
   expediente: Configuracao['expediente'],

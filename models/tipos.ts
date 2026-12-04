@@ -176,3 +176,32 @@ export interface RegistroAuditoriaPlataforma {
   detalhes: string
   criadoEm: string
 }
+
+export type StatusSolicitacaoCadastro = 'pendente_aprovacao' | 'aprovada' | 'rejeitada'
+
+export interface SolicitacaoCadastroInput {
+  nomeResponsavel: string
+  telefone: string
+  email: string
+  nomeNegocio: string
+  planoInteresse?: string
+  cupomInformado?: string
+  cienciaTermos: boolean
+}
+
+export interface SolicitacaoCadastro {
+  id: string
+  status: StatusSolicitacaoCadastro
+  pagamentoConfirmado: boolean
+  nomeResponsavel: string
+  telefone: string
+  email: string
+  nomeNegocio: string
+  slugSugerido: string
+  planoInteresse: string | null
+  cupomInformado: string | null
+  termosAceitos: boolean
+  termosPendentesPublicacao: boolean
+  criadoEm: string
+}
+

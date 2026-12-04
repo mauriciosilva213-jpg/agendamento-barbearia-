@@ -9,18 +9,23 @@ import type {
   Profissional,
   RegistroOnboardingBarbearia,
   Servico,
+  SolicitacaoCadastro,
   StatusAgendamento,
+  StatusSolicitacaoCadastro,
   UsuarioAdmin,
 } from '@/models/tipos'
 import { DIAS_SEMANA } from '@/models/tipos'
 import {
+  type CampoDuplicidadeCadastro,
   ErroConflitoHorario,
   ErroIntegridadeTenant,
   ErroSlugDuplicado,
+  ErroSolicitacaoDuplicada,
   type Expediente,
   type FiltroAgendamentosPeriodo,
   type Repositorio,
 } from '@/storage/repositorio'
+import { apenasDigitos } from '@/utils/telefone'
 
 interface LinhaBarbearia {
   id: string
@@ -618,6 +623,341 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         .eq('id', agendamentoId)
         .is('lembrete_enviado_em', null)
       lancar(error)
+    },
+
+    async verificarDuplicidadeCadastro(entrada: {
+      email: string
+      telefone: string
+      nomeNegocio: string
+      slugSugerido: string
+    }): Promise<CampoDuplicidadeCadastro | null> {
+      const emailNorm = entrada.email.trim().toLowerCase()
+      const telefoneDigitos = apenasDigitos(entrada.telefone)
+      const nomeNorm = entrada.nomeNegocio.trim().toLowerCase()
+      const slugNorm = entrada.slugSugerido.trim().toLowerCase()
+
+      const [
+        { data: barbearias, error: erroBarbearias },
+        { data: admins, error: erroAdmins },
+        { data: configs, error: erroConfigs },
+        { data: solicitacoes, error: erroSolicitacoes },
+      ] = await Promise.all([
+        cliente.from('barbearias').select('id, slug, nome'),
+        cliente.from('usuarios_admin').select('email'),
+        cliente.from('configuracao').select('telefone_contato'),
+        cliente
+          .from('solicitacoes_cadastro')
+          .select('email, telefone, nome_negocio, slug_sugerido, status')
+          .neq('status', 'rejeitada'),
+      ])
+
+      lancar(erroBarbearias)
+      lancar(erroAdmins)
+      lancar(erroConfigs)
+      lancar(erroSolicitacoes)
+
+      if (
+        (admins ?? []).some((a: { email: string }) => a.email.trim().toLowerCase() === emailNorm) ||
+        (solicitacoes ?? []).some(
+          (s: { email: string }) => s.email.trim().toLowerCase() === emailNorm,
+        )
+      ) {
+        return 'email'
+      }
+
+      if (
+        (configs ?? []).some(
+          (c: { telefone_contato: string | null }) =>
+            apenasDigitos(c.telefone_contato ?? '') === telefoneDigitos,
+        ) ||
+        (solicitacoes ?? []).some(
+          (s: { telefone: string }) => apenasDigitos(s.telefone) === telefoneDigitos,
+        )
+      ) {
+        return 'telefone'
+      }
+
+      if (
+        (barbearias ?? []).some(
+          (b: { nome: string }) => b.nome.trim().toLowerCase() === nomeNorm,
+        ) ||
+        (solicitacoes ?? []).some(
+          (s: { nome_negocio: string }) => s.nome_negocio.trim().toLowerCase() === nomeNorm,
+        )
+      ) {
+        return 'nome_negocio'
+      }
+
+      if (
+        (barbearias ?? []).some(
+          (b: { id: string; slug: string }) =>
+            b.id.toLowerCase() === slugNorm || b.slug.toLowerCase() === slugNorm,
+        ) ||
+        (solicitacoes ?? []).some(
+          (s: { slug_sugerido: string }) => s.slug_sugerido.trim().toLowerCase() === slugNorm,
+        )
+      ) {
+        return 'slug'
+      }
+
+      return null
+    },
+
+    async criarSolicitacaoCadastro(
+      entrada: Omit<SolicitacaoCadastro, 'id' | 'criadoEm'>,
+    ): Promise<SolicitacaoCadastro> {
+      const { data, error } = await cliente
+        .from('solicitacoes_cadastro')
+        .insert({
+          status: entrada.status,
+          pagamento_confirmado: entrada.pagamentoConfirmado,
+          nome_responsavel: entrada.nomeResponsavel,
+          telefone: entrada.telefone,
+          email: entrada.email,
+          nome_negocio: entrada.nomeNegocio,
+          slug_sugerido: entrada.slugSugerido,
+          plano_interesse: entrada.planoInteresse,
+          cupom_informado: entrada.cupomInformado,
+          termos_aceitos: entrada.termosAceitos,
+          termos_pendentes_publicacao: entrada.termosPendentesPublicacao,
+        })
+        .select(
+          'id, status, pagamento_confirmado, nome_responsavel, telefone, email, nome_negocio, slug_sugerido, plano_interesse, cupom_informado, termos_aceitos, termos_pendentes_publicacao, criado_em',
+        )
+        .single()
+
+      if (error?.code === '23505') {
+        const msg = (error.message ?? '').toLowerCase()
+        if (msg.includes('email')) {
+          throw new ErroSolicitacaoDuplicada('Já existe um cadastro ou solicitação com este e-mail.', 'email')
+        }
+        if (msg.includes('telefone')) {
+          throw new ErroSolicitacaoDuplicada('Já existe um cadastro ou solicitação com este celular.', 'telefone')
+        }
+        if (msg.includes('nome')) {
+          throw new ErroSolicitacaoDuplicada('Já existe um negócio ou solicitação com este nome.', 'nome_negocio')
+        }
+        if (msg.includes('slug')) {
+          throw new ErroSolicitacaoDuplicada('Já existe uma barbearia ou solicitação com endereço semelhante.', 'slug')
+        }
+        throw new ErroSolicitacaoDuplicada()
+      }
+      lancar(error)
+
+      const linha = data as {
+        id: string
+        status: StatusSolicitacaoCadastro
+        pagamento_confirmado: boolean
+        nome_responsavel: string
+        telefone: string
+        email: string
+        nome_negocio: string
+        slug_sugerido: string
+        plano_interesse: string | null
+        cupom_informado: string | null
+        termos_aceitos: boolean
+        termos_pendentes_publicacao: boolean
+        criado_em: string
+      }
+
+      return {
+        id: linha.id,
+        status: linha.status,
+        pagamentoConfirmado: linha.pagamento_confirmado,
+        nomeResponsavel: linha.nome_responsavel,
+        telefone: linha.telefone,
+        email: linha.email,
+        nomeNegocio: linha.nome_negocio,
+        slugSugerido: linha.slug_sugerido,
+        planoInteresse: linha.plano_interesse ?? null,
+        cupomInformado: linha.cupom_informado,
+        termosAceitos: linha.termos_aceitos,
+        termosPendentesPublicacao: linha.termos_pendentes_publicacao,
+        criadoEm: linha.criado_em,
+      }
+    },
+
+    async listarSolicitacoesCadastro(limite = 50): Promise<SolicitacaoCadastro[]> {
+      const { data, error } = await cliente
+        .from('solicitacoes_cadastro')
+        .select(
+          'id, status, pagamento_confirmado, nome_responsavel, telefone, email, nome_negocio, slug_sugerido, plano_interesse, cupom_informado, termos_aceitos, termos_pendentes_publicacao, criado_em',
+        )
+        .order('criado_em', { ascending: false })
+        .limit(Math.max(1, Math.min(200, limite)))
+      lancar(error)
+      return (
+        (data ?? []) as Array<{
+          id: string
+          status: StatusSolicitacaoCadastro
+          pagamento_confirmado: boolean
+          nome_responsavel: string
+          telefone: string
+          email: string
+          nome_negocio: string
+          slug_sugerido: string
+          plano_interesse: string | null
+          cupom_informado: string | null
+          termos_aceitos: boolean
+          termos_pendentes_publicacao: boolean
+          criado_em: string
+        }>
+      ).map((linha) => ({
+        id: linha.id,
+        status: linha.status,
+        pagamentoConfirmado: linha.pagamento_confirmado,
+        nomeResponsavel: linha.nome_responsavel,
+        telefone: linha.telefone,
+        email: linha.email,
+        nomeNegocio: linha.nome_negocio,
+        slugSugerido: linha.slug_sugerido,
+        planoInteresse: linha.plano_interesse ?? null,
+        cupomInformado: linha.cupom_informado,
+        termosAceitos: linha.termos_aceitos,
+        termosPendentesPublicacao: linha.termos_pendentes_publicacao,
+        criadoEm: linha.criado_em,
+      }))
+    },
+
+    async obterSolicitacaoCadastroPorId(id: string): Promise<SolicitacaoCadastro | null> {
+      const { data, error } = await cliente
+        .from('solicitacoes_cadastro')
+        .select(
+          'id, status, pagamento_confirmado, nome_responsavel, telefone, email, nome_negocio, slug_sugerido, plano_interesse, cupom_informado, termos_aceitos, termos_pendentes_publicacao, criado_em',
+        )
+        .eq('id', id)
+        .maybeSingle()
+      lancar(error)
+      if (!data) return null
+      const linha = data as {
+        id: string
+        status: StatusSolicitacaoCadastro
+        pagamento_confirmado: boolean
+        nome_responsavel: string
+        telefone: string
+        email: string
+        nome_negocio: string
+        slug_sugerido: string
+        plano_interesse: string | null
+        cupom_informado: string | null
+        termos_aceitos: boolean
+        termos_pendentes_publicacao: boolean
+        criado_em: string
+      }
+      return {
+        id: linha.id,
+        status: linha.status,
+        pagamentoConfirmado: linha.pagamento_confirmado,
+        nomeResponsavel: linha.nome_responsavel,
+        telefone: linha.telefone,
+        email: linha.email,
+        nomeNegocio: linha.nome_negocio,
+        slugSugerido: linha.slug_sugerido,
+        planoInteresse: linha.plano_interesse ?? null,
+        cupomInformado: linha.cupom_informado,
+        termosAceitos: linha.termos_aceitos,
+        termosPendentesPublicacao: linha.termos_pendentes_publicacao,
+        criadoEm: linha.criado_em,
+      }
+    },
+
+    async confirmarPagamentoSolicitacaoCadastro(
+      id: string,
+      ator: string,
+    ): Promise<SolicitacaoCadastro> {
+      const agora = new Date().toISOString()
+      const { data, error } = await cliente
+        .from('solicitacoes_cadastro')
+        .update({
+          pagamento_confirmado: true,
+          pagamento_confirmado_em: agora,
+          pagamento_confirmado_por: ator,
+          atualizado_em: agora,
+        })
+        .eq('id', id)
+        .select(
+          'id, status, pagamento_confirmado, nome_responsavel, telefone, email, nome_negocio, slug_sugerido, plano_interesse, cupom_informado, termos_aceitos, termos_pendentes_publicacao, criado_em',
+        )
+        .single()
+      lancar(error)
+      const linha = data as {
+        id: string
+        status: StatusSolicitacaoCadastro
+        pagamento_confirmado: boolean
+        nome_responsavel: string
+        telefone: string
+        email: string
+        nome_negocio: string
+        slug_sugerido: string
+        plano_interesse: string | null
+        cupom_informado: string | null
+        termos_aceitos: boolean
+        termos_pendentes_publicacao: boolean
+        criado_em: string
+      }
+      return {
+        id: linha.id,
+        status: linha.status,
+        pagamentoConfirmado: linha.pagamento_confirmado,
+        nomeResponsavel: linha.nome_responsavel,
+        telefone: linha.telefone,
+        email: linha.email,
+        nomeNegocio: linha.nome_negocio,
+        slugSugerido: linha.slug_sugerido,
+        planoInteresse: linha.plano_interesse ?? null,
+        cupomInformado: linha.cupom_informado,
+        termosAceitos: linha.termos_aceitos,
+        termosPendentesPublicacao: linha.termos_pendentes_publicacao,
+        criadoEm: linha.criado_em,
+      }
+    },
+
+    async atualizarStatusSolicitacaoCadastro(
+      id: string,
+      status: StatusSolicitacaoCadastro,
+    ): Promise<SolicitacaoCadastro> {
+      const { data, error } = await cliente
+        .from('solicitacoes_cadastro')
+        .update({
+          status,
+          atualizado_em: new Date().toISOString(),
+        })
+        .eq('id', id)
+        .select(
+          'id, status, pagamento_confirmado, nome_responsavel, telefone, email, nome_negocio, slug_sugerido, plano_interesse, cupom_informado, termos_aceitos, termos_pendentes_publicacao, criado_em',
+        )
+        .single()
+      lancar(error)
+      const linha = data as {
+        id: string
+        status: StatusSolicitacaoCadastro
+        pagamento_confirmado: boolean
+        nome_responsavel: string
+        telefone: string
+        email: string
+        nome_negocio: string
+        slug_sugerido: string
+        plano_interesse: string | null
+        cupom_informado: string | null
+        termos_aceitos: boolean
+        termos_pendentes_publicacao: boolean
+        criado_em: string
+      }
+      return {
+        id: linha.id,
+        status: linha.status,
+        pagamentoConfirmado: linha.pagamento_confirmado,
+        nomeResponsavel: linha.nome_responsavel,
+        telefone: linha.telefone,
+        email: linha.email,
+        nomeNegocio: linha.nome_negocio,
+        slugSugerido: linha.slug_sugerido,
+        planoInteresse: linha.plano_interesse ?? null,
+        cupomInformado: linha.cupom_informado,
+        termosAceitos: linha.termos_aceitos,
+        termosPendentesPublicacao: linha.termos_pendentes_publicacao,
+        criadoEm: linha.criado_em,
+      }
     },
   }
 }

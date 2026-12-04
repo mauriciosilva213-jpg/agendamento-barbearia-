@@ -11,16 +11,20 @@ import type {
   Profissional,
   RegistroAuditoriaPlataforma,
   Servico,
+  SolicitacaoCadastro,
   UsuarioAdmin,
 } from '@/models/tipos'
 import {
+  type CampoDuplicidadeCadastro,
   ErroConflitoHorario,
   ErroIntegridadeTenant,
   ErroSlugDuplicado,
+  ErroSolicitacaoDuplicada,
   type Expediente,
   type FiltroAgendamentosPeriodo,
   type Repositorio,
 } from '@/storage/repositorio'
+import { apenasDigitos } from '@/utils/telefone'
 import { intervalosCruzam, minutosDoHorario } from '@/utils/tempo'
 
 function copiar<T>(valor: T): T {
@@ -79,6 +83,7 @@ export function criarRepositorioMemoria(): RepositorioMemoria {
     [BARBEARIA_PADRAO_ID, criarEstadoPadrao(BARBEARIA_PADRAO)],
   ])
   const auditoriaPlataforma: RegistroAuditoriaPlataforma[] = []
+  const solicitacoesCadastro: SolicitacaoCadastro[] = []
 
   function exigirTenant(barbeariaId: string): EstadoTenant {
     const estado = tenants.get(barbeariaId)
@@ -400,6 +405,102 @@ export function criarRepositorioMemoria(): RepositorioMemoria {
       if (!estado.lembreteEnviadoEm.has(agendamentoId)) {
         estado.lembreteLockEm.delete(agendamentoId)
       }
+    },
+
+    async verificarDuplicidadeCadastro(entrada): Promise<CampoDuplicidadeCadastro | null> {
+      const emailNorm = entrada.email.trim().toLowerCase()
+      const telefoneDigitos = apenasDigitos(entrada.telefone)
+      const nomeNorm = entrada.nomeNegocio.trim().toLowerCase()
+      const slugNorm = entrada.slugSugerido.trim().toLowerCase()
+
+      const solicitacoesAtivas = solicitacoesCadastro.filter((s) => s.status !== 'rejeitada')
+
+      for (const estado of tenants.values()) {
+        if (estado.usuariosAdmin.some((u) => u.email.trim().toLowerCase() === emailNorm)) {
+          return 'email'
+        }
+      }
+      if (solicitacoesAtivas.some((s) => s.email.trim().toLowerCase() === emailNorm)) {
+        return 'email'
+      }
+
+      for (const estado of tenants.values()) {
+        if (apenasDigitos(estado.telefoneContato) === telefoneDigitos) {
+          return 'telefone'
+        }
+      }
+      if (solicitacoesAtivas.some((s) => apenasDigitos(s.telefone) === telefoneDigitos)) {
+        return 'telefone'
+      }
+
+      for (const estado of tenants.values()) {
+        if (estado.barbearia.nome.trim().toLowerCase() === nomeNorm) {
+          return 'nome_negocio'
+        }
+      }
+      if (solicitacoesAtivas.some((s) => s.nomeNegocio.trim().toLowerCase() === nomeNorm)) {
+        return 'nome_negocio'
+      }
+
+      for (const estado of tenants.values()) {
+        if (
+          estado.barbearia.id.toLowerCase() === slugNorm ||
+          estado.barbearia.slug.toLowerCase() === slugNorm
+        ) {
+          return 'slug'
+        }
+      }
+      if (solicitacoesAtivas.some((s) => s.slugSugerido.trim().toLowerCase() === slugNorm)) {
+        return 'slug'
+      }
+
+      return null
+    },
+
+    async criarSolicitacaoCadastro(entrada): Promise<SolicitacaoCadastro> {
+      const duplicidade = await this.verificarDuplicidadeCadastro({
+        email: entrada.email,
+        telefone: entrada.telefone,
+        nomeNegocio: entrada.nomeNegocio,
+        slugSugerido: entrada.slugSugerido,
+      })
+      if (duplicidade) {
+        throw new ErroSolicitacaoDuplicada(undefined, duplicidade)
+      }
+
+      const criada: SolicitacaoCadastro = {
+        ...entrada,
+        id: `sol-${Date.now()}-${solicitacoesCadastro.length + 1}`,
+        criadoEm: new Date().toISOString(),
+      }
+      solicitacoesCadastro.unshift(criada)
+      return copiar(criada)
+    },
+
+    async listarSolicitacoesCadastro(limite = 50): Promise<SolicitacaoCadastro[]> {
+      return copiar(solicitacoesCadastro.slice(0, Math.max(1, limite)))
+    },
+
+    async obterSolicitacaoCadastroPorId(id: string): Promise<SolicitacaoCadastro | null> {
+      const encontrada = solicitacoesCadastro.find((item) => item.id === id)
+      return encontrada ? copiar(encontrada) : null
+    },
+
+    async confirmarPagamentoSolicitacaoCadastro(id: string): Promise<SolicitacaoCadastro> {
+      const encontrada = solicitacoesCadastro.find((item) => item.id === id)
+      if (!encontrada) throw new Error('Solicitação de cadastro não encontrada.')
+      encontrada.pagamentoConfirmado = true
+      return copiar(encontrada)
+    },
+
+    async atualizarStatusSolicitacaoCadastro(id, status): Promise<SolicitacaoCadastro> {
+      const encontrada = solicitacoesCadastro.find((item) => item.id === id)
+      if (!encontrada) throw new Error('Solicitação de cadastro não encontrada.')
+      if (status === 'aprovada' && !encontrada.pagamentoConfirmado) {
+        throw new Error('Aprovação exige confirmação prévia de pagamento.')
+      }
+      encontrada.status = status
+      return copiar(encontrada)
     },
   }
 }

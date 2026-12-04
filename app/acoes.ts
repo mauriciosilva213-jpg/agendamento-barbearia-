@@ -2,6 +2,7 @@
 
 import { abrirSessaoAdmin, encerrarSessaoAdmin, obterSessaoAdmin } from '@/lib/sessao-admin'
 import { abrirSessaoCliente, obterTelefoneSessaoCliente } from '@/lib/sessao-cliente'
+import { rotasDaBarbearia } from '@/lib/tenant'
 import {
   abrirSessaoPlataforma,
   encerrarSessaoPlataforma,
@@ -19,9 +20,12 @@ import type {
   RegistroAuditoriaPlataforma,
   Resultado,
   Servico,
+  SolicitacaoCadastro,
+  SolicitacaoCadastroInput,
 } from '@/models/tipos'
 import {
   autenticarAdmin,
+  autenticarAdminGlobal,
   obterConfiguracao,
   obterEndereco,
   obterTelefoneContato,
@@ -29,6 +33,13 @@ import {
   salvarExpediente,
   salvarTelefoneContato,
 } from '@/services/admin'
+import {
+  confirmarPagamentoSolicitacaoServico,
+  criarSolicitacaoCadastroServico,
+  listarSolicitacoesCadastroPlataforma,
+  marcarSolicitacaoAprovadaServico,
+  rejeitarSolicitacaoCadastroServico,
+} from '@/services/cadastro'
 import {
   buscarPorTelefone,
   cancelarAgendamento,
@@ -237,6 +248,42 @@ export async function entrarAdmin(
 
   await abrirSessaoAdmin(barbeariaId, autenticacao.valor.id)
   return { ok: true, valor: null }
+}
+
+export type RetornoLoginAdminGlobal =
+  | { tipo: 'redirecionar'; destino: string }
+  | { tipo: 'escolher_barbearia'; opcoes: { slug: string; nome: string }[] }
+
+export async function entrarAdminGlobal(
+  email: string,
+  senha: string,
+  barbeariaSlugOpcional?: string,
+): Promise<Resultado<RetornoLoginAdminGlobal>> {
+  const autenticacao = await autenticarAdminGlobal(email, senha, barbeariaSlugOpcional)
+  if (!autenticacao.ok) return autenticacao
+
+  if (autenticacao.valor.length === 1) {
+    const unico = autenticacao.valor[0]
+    await abrirSessaoAdmin(unico.usuario.barbeariaId, unico.usuario.id)
+    return {
+      ok: true,
+      valor: {
+        tipo: 'redirecionar',
+        destino: rotasDaBarbearia(unico.barbeariaSlug).admin,
+      },
+    }
+  }
+
+  return {
+    ok: true,
+    valor: {
+      tipo: 'escolher_barbearia',
+      opcoes: autenticacao.valor.map((item) => ({
+        slug: item.barbeariaSlug,
+        nome: item.barbeariaNome,
+      })),
+    },
+  }
 }
 
 export async function sairAdmin(barbeariaSlug?: string): Promise<void> {
@@ -480,4 +527,42 @@ export async function redefinirSenhaAdminPlataformaAcao(
   const sessao = await obterSessaoPlataforma()
   if (!sessao) return PLATAFORMA_NAO_AUTORIZADA
   return redefinirSenhaAdminPlataforma(barbeariaId, usuarioId, novaSenha, sessao.ator)
+}
+
+export async function solicitarCadastroBarbearia(
+  entrada: SolicitacaoCadastroInput,
+): Promise<Resultado<SolicitacaoCadastro>> {
+  return criarSolicitacaoCadastroServico(entrada)
+}
+
+export async function carregarSolicitacoesCadastroPlataforma(): Promise<
+  Resultado<SolicitacaoCadastro[]>
+> {
+  const sessao = await obterSessaoPlataforma()
+  if (!sessao) return PLATAFORMA_NAO_AUTORIZADA
+  return { ok: true, valor: await listarSolicitacoesCadastroPlataforma(50) }
+}
+
+export async function confirmarPagamentoSolicitacaoPlataforma(
+  id: string,
+): Promise<Resultado<SolicitacaoCadastro>> {
+  const sessao = await obterSessaoPlataforma()
+  if (!sessao) return PLATAFORMA_NAO_AUTORIZADA
+  return confirmarPagamentoSolicitacaoServico(id, sessao.ator)
+}
+
+export async function aprovarSolicitacaoCadastroPlataforma(
+  id: string,
+): Promise<Resultado<SolicitacaoCadastro>> {
+  const sessao = await obterSessaoPlataforma()
+  if (!sessao) return PLATAFORMA_NAO_AUTORIZADA
+  return marcarSolicitacaoAprovadaServico(id)
+}
+
+export async function rejeitarSolicitacaoCadastroPlataforma(
+  id: string,
+): Promise<Resultado<SolicitacaoCadastro>> {
+  const sessao = await obterSessaoPlataforma()
+  if (!sessao) return PLATAFORMA_NAO_AUTORIZADA
+  return rejeitarSolicitacaoCadastroServico(id)
 }

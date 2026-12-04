@@ -4,10 +4,14 @@ import Link from 'next/link'
 import { useState } from 'react'
 
 import {
+  aprovarSolicitacaoCadastroPlataforma,
   carregarAuditoriaPlataforma,
   carregarBarbeariasPlataforma,
+  carregarSolicitacoesCadastroPlataforma,
+  confirmarPagamentoSolicitacaoPlataforma,
   criarBarbeariaPlataforma,
   entrarPlataforma,
+  rejeitarSolicitacaoCadastroPlataforma,
   sairPlataforma,
 } from '@/app/acoes'
 import { GestaoBarbearia } from '@/components/gestao-barbearia-plataforma'
@@ -20,7 +24,9 @@ import type {
   Configuracao,
   DiaSemana,
   RegistroAuditoriaPlataforma,
+  SolicitacaoCadastro,
 } from '@/models/tipos'
+import { formatarTelefone } from '@/utils/telefone'
 
 interface ServicoForm {
   nome: string
@@ -67,11 +73,13 @@ export function PainelPlataforma({
   atorInicial,
   barbeariasIniciais,
   auditoriaInicial,
+  solicitacoesIniciais,
 }: {
   configuradaInicial: boolean
   atorInicial: string | null
   barbeariasIniciais: Barbearia[]
   auditoriaInicial: RegistroAuditoriaPlataforma[]
+  solicitacoesIniciais: SolicitacaoCadastro[]
 }) {
   const [configurada] = useState(configuradaInicial)
   const [ator, setAtor] = useState<string | null>(atorInicial)
@@ -84,6 +92,9 @@ export function PainelPlataforma({
 
   const [barbearias, setBarbearias] = useState<Barbearia[]>(barbeariasIniciais)
   const [auditoria, setAuditoria] = useState<RegistroAuditoriaPlataforma[]>(auditoriaInicial)
+  const [solicitacoes, setSolicitacoes] = useState<SolicitacaoCadastro[]>(solicitacoesIniciais)
+  const [processandoSolicitacaoId, setProcessandoSolicitacaoId] = useState<string | null>(null)
+  const [solicitacaoEmAprovacaoId, setSolicitacaoEmAprovacaoId] = useState<string | null>(null)
   const [gerenciandoId, setGerenciandoId] = useState<string | null>(null)
   const [criada, setCriada] = useState<Barbearia | null>(null)
 
@@ -106,9 +117,10 @@ export function PainelPlataforma({
   const [adminSenha, setAdminSenha] = useState('')
 
   async function carregarLista(): Promise<boolean> {
-    const [resBarbearias, resAuditoria] = await Promise.all([
+    const [resBarbearias, resAuditoria, resSolicitacoes] = await Promise.all([
       carregarBarbeariasPlataforma(),
       carregarAuditoriaPlataforma(),
+      carregarSolicitacoesCadastroPlataforma(),
     ])
     if (!resBarbearias.ok) {
       setEntrou(false)
@@ -120,7 +132,65 @@ export function PainelPlataforma({
     if (resAuditoria.ok) {
       setAuditoria(resAuditoria.valor)
     }
+    if (resSolicitacoes.ok) {
+      setSolicitacoes(resSolicitacoes.valor)
+    }
     return true
+  }
+
+  async function confirmarPagamentoSolicitacao(id: string) {
+    setErro('')
+    setAviso('')
+    setProcessandoSolicitacaoId(id)
+    try {
+      const res = await confirmarPagamentoSolicitacaoPlataforma(id)
+      if (!res.ok) {
+        setErro(res.mensagem)
+        return
+      }
+      setAviso(
+        `Pagamento confirmado para "${res.valor.nomeNegocio}". Agora você pode aprovar e criar a barbearia.`,
+      )
+      await carregarLista()
+    } finally {
+      setProcessandoSolicitacaoId(null)
+    }
+  }
+
+  async function rejeitarSolicitacao(id: string) {
+    setErro('')
+    setAviso('')
+    setProcessandoSolicitacaoId(id)
+    try {
+      const res = await rejeitarSolicitacaoCadastroPlataforma(id)
+      if (!res.ok) {
+        setErro(res.mensagem)
+        return
+      }
+      if (solicitacaoEmAprovacaoId === id) {
+        setSolicitacaoEmAprovacaoId(null)
+      }
+      setAviso(`Solicitação de "${res.valor.nomeNegocio}" marcada como rejeitada.`)
+      await carregarLista()
+    } finally {
+      setProcessandoSolicitacaoId(null)
+    }
+  }
+
+  function prepararAprovacaoSolicitacao(solicitacao: SolicitacaoCadastro) {
+    setErro('')
+    setAviso(
+      `Dados de "${solicitacao.nomeNegocio}" carregados no formulário abaixo. Revise os campos e finalize a criação da barbearia.`,
+    )
+    setSolicitacaoEmAprovacaoId(solicitacao.id)
+    setNome(solicitacao.nomeNegocio)
+    setSlug(solicitacao.slugSugerido)
+    setSlugEditado(true)
+    setSubtitulo(solicitacao.nomeNegocio)
+    setTelefoneContato(formatarTelefone(solicitacao.telefone))
+    setAdminNome(solicitacao.nomeResponsavel)
+    setAdminEmail(solicitacao.email)
+    document.getElementById('form-onboarding')?.scrollIntoView({ behavior: 'smooth' })
   }
 
   async function entrar(event: React.FormEvent) {
@@ -191,6 +261,11 @@ export function PainelPlataforma({
       if (!resultado.ok) {
         setErro(resultado.mensagem)
         return
+      }
+
+      if (solicitacaoEmAprovacaoId) {
+        await aprovarSolicitacaoCadastroPlataforma(solicitacaoEmAprovacaoId)
+        setSolicitacaoEmAprovacaoId(null)
       }
 
       setCriada(resultado.valor)
@@ -339,16 +414,142 @@ export function PainelPlataforma({
         </div>
       </section>
 
+      {/* Fila de solicitações de cadastro (Passo 1 e Passo 2) */}
+      <section className="flex flex-col gap-3 rounded-xl border border-border p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-medium">
+              Solicitações de cadastro ({solicitacoes.filter((s) => s.status === 'pendente_aprovacao').length}{' '}
+              pendentes)
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Confirme o pagamento antes de liberar a aprovação e criação do espaço exclusivo da
+              barbearia (/b/slug).
+            </p>
+          </div>
+        </div>
+
+        {solicitacoes.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
+            Nenhuma solicitação de cadastro registrada até o momento.
+          </p>
+        ) : (
+          <div className="flex flex-col gap-2.5">
+            {solicitacoes.map((sol) => {
+              const pendente = sol.status === 'pendente_aprovacao'
+              const processando = processandoSolicitacaoId === sol.id
+              return (
+                <div
+                  key={sol.id}
+                  className="flex flex-col gap-2.5 rounded-lg border border-border bg-surface-subtle/40 p-3 text-sm sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="flex flex-col gap-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium text-foreground">{sol.nomeNegocio}</span>
+                      <span className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
+                        /b/{sol.slugSugerido}
+                      </span>
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                          sol.status === 'aprovada'
+                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                            : sol.status === 'rejeitada'
+                              ? 'border-destructive/30 bg-destructive/10 text-destructive'
+                              : 'border-brand-gold/30 bg-brand-gold/10 text-brand-gold'
+                        }`}
+                      >
+                        {sol.status === 'pendente_aprovacao'
+                          ? 'Pendente de aprovação'
+                          : sol.status === 'aprovada'
+                            ? 'Aprovada'
+                            : 'Rejeitada'}
+                      </span>
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                          sol.pagamentoConfirmado
+                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                            : 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+                        }`}
+                      >
+                        {sol.pagamentoConfirmado
+                          ? 'Pagamento confirmado'
+                          : 'Aguardando pagamento'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Responsável: {sol.nomeResponsavel} · {sol.email} ·{' '}
+                      {formatarTelefone(sol.telefone)}
+                      {sol.planoInteresse ? ` · Plano: ${sol.planoInteresse}` : ''}
+                      {sol.cupomInformado ? ` · Cupom: ${sol.cupomInformado}` : ''}
+                    </p>
+                  </div>
+
+                  {pendente ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {!sol.pagamentoConfirmado ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={processando}
+                          onClick={() => void confirmarPagamentoSolicitacao(sol.id)}
+                        >
+                          {processando ? 'Confirmando…' : 'Confirmar pagamento'}
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={processando}
+                          onClick={() => prepararAprovacaoSolicitacao(sol)}
+                        >
+                          Aprovar e criar barbearia
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={processando}
+                        onClick={() => void rejeitarSolicitacao(sol.id)}
+                      >
+                        Rejeitar
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </section>
+
       <form
+        id="form-onboarding"
         className="flex flex-col gap-5 rounded-xl border border-border p-4"
         onSubmit={enviarOnboarding}
       >
-        <div>
-          <h2 className="font-medium">Cadastrar nova barbearia piloto</h2>
-          <p className="text-xs text-muted-foreground">
-            Todos os dados abaixo pertencem exclusivamente à nova barbearia. Lembretes WhatsApp
-            permanecem desativados até liberação explícita.
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="font-medium">
+              {solicitacaoEmAprovacaoId
+                ? 'Aprovar solicitação e criar barbearia'
+                : 'Cadastrar nova barbearia piloto'}
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Todos os dados abaixo pertencem exclusivamente à nova barbearia. Lembretes WhatsApp
+              permanecem desativados até liberação explícita.
+            </p>
+          </div>
+          {solicitacaoEmAprovacaoId ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setSolicitacaoEmAprovacaoId(null)}
+            >
+              Cancelar vínculo com solicitação
+            </Button>
+          ) : null}
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">

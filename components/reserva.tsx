@@ -282,12 +282,12 @@ export function Reserva({
   }
 
   return (
-    <div className="relative flex min-h-screen items-start justify-center bg-[#25232B] px-4 py-6 text-white">
-      <div className="relative flex min-h-[calc(100vh-3rem)] w-full max-w-md flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-[#393640] shadow-2xl">
+    <div className="relative flex min-h-screen items-start justify-center bg-background px-4 py-6 text-foreground">
+      <div className="relative flex min-h-[calc(100vh-3rem)] w-full max-w-md flex-col overflow-hidden rounded-[2rem] border border-border bg-card shadow-lg shadow-black/20">
         {/* Reflexo sutil diagonal */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/[0.06] via-transparent to-black/25"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-brand-white/[0.03] via-transparent to-black/10"
         />
 
         {/* Barra superior: Menu hambúrguer + Barra de busca */}
@@ -297,7 +297,7 @@ export function Reserva({
             onClick={() => setMenuAberto((aberto) => !aberto)}
             aria-label={menuAberto ? 'Fechar menu' : 'Abrir menu'}
             aria-expanded={menuAberto}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#EBA33C] transition hover:bg-white/10"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-brand-gold transition hover:bg-surface-elevated/70"
           >
             {menuAberto ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
@@ -312,11 +312,11 @@ export function Reserva({
               }}
               placeholder="Buscar serviço..."
               aria-label="Buscar serviço"
-              className="w-full rounded-full bg-white py-2 pr-10 pl-4 text-sm text-[#393640] placeholder:text-[#393640]/45 focus:outline-none focus:ring-2 focus:ring-[#EBA33C]"
+              className="w-full rounded-full border border-input bg-surface-subtle py-2 pr-10 pl-4 text-sm text-foreground placeholder:text-text-subtle focus:border-brand-gold/60 focus:outline-none"
             />
             <Search
               aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-[#393640]/70"
+              className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-text-subtle"
             />
           </div>
         </header>
@@ -325,7 +325,7 @@ export function Reserva({
         {menuAberto && (
           <nav
             aria-label="Menu principal"
-            className="relative z-20 mx-5 mb-2 rounded-2xl border border-[#EBA33C]/30 bg-[#25232B]/95 p-2 shadow-lg backdrop-blur"
+            className="relative z-20 mx-5 mb-2 rounded-2xl border border-brand-gold/25 bg-surface-subtle/95 p-2 shadow-md shadow-black/15 backdrop-blur-sm"
           >
             {itensMenu.map((item) => {
               const Icone = item.icone
@@ -334,9 +334,9 @@ export function Reserva({
                   key={item.href}
                   href={item.href}
                   onClick={() => setMenuAberto(false)}
-                  className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white/90 transition hover:bg-[#EBA33C]/15 hover:text-[#EBA33C]"
+                  className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground/90 transition hover:bg-brand-gold/10 hover:text-brand-gold"
                 >
-                  <Icone className="h-4 w-4 text-[#EBA33C]" />
+                  <Icone className="h-4 w-4 text-brand-gold" />
                   <span>{item.rotulo}</span>
                 </Link>
               )
@@ -349,50 +349,50 @@ export function Reserva({
           <section className="flex items-center justify-between gap-4">
             <div className="min-w-0 flex-1">
               {barbearia.ficticia && (
-                <span className="font-heading mb-1.5 inline-flex items-center rounded-full border border-[#EBA33C]/60 bg-[#25232B] px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#EBA33C] uppercase">
+                <span className="font-heading mb-1.5 inline-flex items-center rounded-full border border-brand-gold/40 bg-surface-subtle px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-brand-gold uppercase">
                   Demo
                 </span>
               )}
-              <p className="font-heading truncate text-2xl font-semibold italic text-white/95">
+              <p className="font-heading truncate text-2xl font-semibold italic text-foreground">
                 Olá, {primeiroNome}
               </p>
-              <div className="mt-2 h-[2px] w-44 bg-gradient-to-r from-[#EBA33C] to-transparent" />
+              <div className="mt-2 h-[1.5px] w-44 bg-gradient-to-r from-brand-gold/70 to-transparent" />
             </div>
 
             <div
               aria-label="Perfil do usuário"
-              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-[#EBA33C] bg-[#25232B] shadow-md"
+              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-brand-gold/40 bg-surface-subtle shadow-sm"
             >
-              <User className="h-9 w-9 fill-[#EBA33C] text-[#EBA33C]" />
+              <User className="h-9 w-9 fill-brand-gold text-brand-gold" />
             </div>
           </section>
 
           {!pronto ? (
-            <p className="mt-8 text-sm text-white/60">Carregando a barbearia…</p>
+            <p className="mt-8 text-sm text-text-subtle">Carregando a barbearia…</p>
           ) : passo === 'pronto' && confirmado ? (
             <section className="mt-8 flex flex-col gap-4">
-              <div className="flex items-center gap-2 text-[#EBA33C]">
+              <div className="flex items-center gap-2 text-brand-gold">
                 <CalendarCheck className="h-5 w-5" />
                 <h1 className="text-lg font-semibold italic">Horário confirmado</h1>
               </div>
 
-              <div className="rounded-2xl border border-white/10 bg-[#393640] p-4 shadow-md">
-                <p className="text-base font-semibold text-white">{confirmado.servicoNome}</p>
-                <p className="mt-1 text-sm text-white/75">
+              <div className="rounded-2xl border border-border bg-surface-subtle p-4 shadow-sm">
+                <p className="text-base font-semibold text-foreground">{confirmado.servicoNome}</p>
+                <p className="mt-1 text-sm text-muted-foreground">
                   {confirmado.profissionalNome} · {formatarData(confirmado.data)} ·{' '}
                   {confirmado.horario}
                 </p>
-                <div className="my-3 h-px bg-white/10" />
-                <p className="text-sm text-white/90">
+                <div className="my-3 h-px bg-border" />
+                <p className="text-sm text-foreground/90">
                   {confirmado.clienteNome} · {formatarTelefone(confirmado.telefone)}
                 </p>
-                <p className="mt-1 text-xs text-[#EBA33C]">Status: {confirmado.status}</p>
+                <p className="mt-1 text-xs text-brand-gold">Status: {confirmado.status}</p>
               </div>
 
               <button
                 type="button"
                 onClick={novaReserva}
-                className="w-full rounded-full bg-gradient-to-r from-[#EBA33C] to-[#C58A2B] px-6 py-3 text-sm font-semibold text-[#25232B] shadow-lg shadow-[#EBA33C]/25 transition hover:brightness-105"
+                className="w-full rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-6 py-3 text-sm font-semibold text-primary-foreground shadow-sm transition hover:brightness-105"
               >
                 Fazer outra reserva
               </button>
@@ -400,7 +400,7 @@ export function Reserva({
               <button
                 type="button"
                 onClick={() => setModalFinalizar(true)}
-                className="w-full rounded-full border border-[#EBA33C]/50 bg-[#25232B] px-6 py-2.5 text-sm font-medium text-[#EBA33C] transition hover:bg-[#EBA33C]/10"
+                className="w-full rounded-full border border-border bg-surface-subtle px-6 py-2.5 text-sm font-medium text-foreground transition hover:border-brand-gold/35 hover:bg-surface-elevated"
               >
                 Finalizar reserva
               </button>
@@ -417,7 +417,7 @@ export function Reserva({
                     if (passo === 'horario') setPasso('profissional')
                     if (passo === 'dados') setPasso('horario')
                   }}
-                  className="mt-5 inline-flex items-center gap-1.5 self-start text-xs font-medium text-[#EBA33C] transition hover:underline"
+                  className="mt-5 inline-flex items-center gap-1.5 self-start text-xs font-medium text-brand-gold transition hover:underline"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Voltar
@@ -427,7 +427,7 @@ export function Reserva({
               {erro && (
                 <p
                   role="alert"
-                  className="mt-4 rounded-xl border border-amber-400/30 bg-amber-500/15 px-3 py-2 text-xs text-amber-200"
+                  className="mt-4 rounded-xl border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
                 >
                   {erro}
                 </p>
@@ -439,14 +439,14 @@ export function Reserva({
                   <div className="relative mb-4 flex items-end gap-2">
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
-                        <h2 className="text-lg font-medium italic text-[#EBA33C]">Serviços</h2>
+                        <h2 className="text-lg font-medium italic text-brand-gold">Serviços</h2>
                         {categoria !== 'Todos' && (
-                          <span className="rounded-full border border-[#EBA33C]/40 bg-[#25232B] px-2 py-0.5 text-[11px] font-medium text-[#EBA33C]">
+                          <span className="rounded-full border border-brand-gold/30 bg-surface-subtle px-2 py-0.5 text-[11px] font-medium text-brand-gold">
                             {categoria}
                           </span>
                         )}
                       </div>
-                      <div className="mt-1 border-b-2 border-dotted border-white/35" />
+                      <div className="mt-1 border-b border-dotted border-border" />
                     </div>
 
                     {/* Botão de filtro por categoria */}
@@ -457,21 +457,21 @@ export function Reserva({
                       aria-expanded={filtroAberto}
                       className={`mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
                         filtroAberto || categoria !== 'Todos'
-                          ? 'border-[#EBA33C] bg-[#EBA33C]/15 text-[#EBA33C]'
-                          : 'border-white/10 bg-[#25232B] text-[#EBA33C] hover:border-[#EBA33C]/50'
+                          ? 'border-brand-gold/50 bg-brand-gold/12 text-brand-gold'
+                          : 'border-border bg-surface-subtle text-brand-gold hover:border-brand-gold/35'
                       }`}
                     >
                       <SlidersHorizontal className="h-4 w-4" />
                     </button>
 
-                    <Scissors className="mb-0.5 h-6 w-6 -rotate-45 text-[#EBA33C]" />
+                    <Scissors className="mb-0.5 h-6 w-6 -rotate-45 text-brand-gold/85" />
 
                     {/* Menu compacto de categorias */}
                     {filtroAberto && (
                       <div
                         role="menu"
                         aria-label="Categorias de serviços"
-                        className="absolute top-full right-0 z-30 mt-2 w-44 rounded-2xl border border-[#EBA33C]/35 bg-[#25232B]/95 p-1.5 shadow-xl backdrop-blur"
+                        className="absolute top-full right-0 z-30 mt-2 w-44 rounded-2xl border border-brand-gold/25 bg-surface-subtle/95 p-1.5 shadow-md shadow-black/20 backdrop-blur-sm"
                       >
                         {CATEGORIAS.map((cat) => {
                           const ativa = categoria === cat
@@ -487,8 +487,8 @@ export function Reserva({
                               }}
                               className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition ${
                                 ativa
-                                  ? 'bg-[#EBA33C] text-[#25232B]'
-                                  : 'text-white/85 hover:bg-[#EBA33C]/15 hover:text-[#EBA33C]'
+                                  ? 'bg-brand-gold text-primary-foreground'
+                                  : 'text-foreground/90 hover:bg-brand-gold/10 hover:text-brand-gold'
                               }`}
                             >
                               <span>{cat}</span>
@@ -501,7 +501,7 @@ export function Reserva({
                   </div>
 
                   {servicosFiltrados.length === 0 ? (
-                    <p className="text-sm text-white/60">
+                    <p className="text-sm text-text-subtle">
                       {carregandoServicos ? 'Carregando serviços…' : 'Nenhum serviço encontrado.'}
                     </p>
                   ) : (
@@ -515,30 +515,30 @@ export function Reserva({
                             type="button"
                             aria-pressed={selecionado}
                             onClick={() => escolherServico(item.id)}
-                            className={`flex w-full items-center gap-4 rounded-xl border px-4 py-3.5 text-left shadow-md transition ${
+                            className={`flex w-full items-center gap-4 rounded-xl border px-4 py-3.5 text-left shadow-sm transition ${
                               selecionado
-                                ? 'border-[#EBA33C] bg-[#393640] ring-1 ring-[#EBA33C]/60'
-                                : 'border-white/5 bg-[#393640] hover:border-[#EBA33C]/50 hover:bg-[#393640]'
+                                ? 'border-brand-gold/55 bg-surface-elevated ring-1 ring-brand-gold/30'
+                                : 'border-border bg-surface-subtle hover:border-brand-gold/35 hover:bg-surface-elevated/70'
                             }`}
                           >
                             <div
                               className={`flex h-9 w-9 shrink-0 items-center justify-center ${
-                                selecionado ? 'text-[#EBA33C]' : 'text-white/80'
+                                selecionado ? 'text-brand-gold' : 'text-muted-foreground'
                               }`}
                             >
                               <Icone className="h-6 w-6 stroke-[1.5]" />
                             </div>
-                            <span aria-hidden="true" className="h-9 w-[1.5px] bg-[#EBA33C]/60" />
+                            <span aria-hidden="true" className="h-9 w-px bg-brand-gold/30" />
                             <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-medium italic text-white/95">
+                              <p className="truncate text-sm font-medium italic text-foreground">
                                 {item.nome}
                               </p>
-                              <p className="mt-0.5 text-xs text-white/60">
+                              <p className="mt-0.5 text-xs text-muted-foreground">
                                 {item.duracaoMinutos} min · {formatarPreco(item.preco)}
                               </p>
                             </div>
                             {selecionado && (
-                              <CheckCircle2 className="h-5 w-5 shrink-0 text-[#EBA33C]" />
+                              <CheckCircle2 className="h-5 w-5 shrink-0 text-brand-gold" />
                             )}
                           </button>
                         )
@@ -548,7 +548,7 @@ export function Reserva({
                         <button
                           type="button"
                           onClick={() => setPainelTodosServicos(true)}
-                          className="mt-1 flex w-full items-center justify-center gap-2 rounded-full border border-[#EBA33C]/60 bg-[#25232B] px-4 py-3 text-xs font-semibold text-[#EBA33C] shadow-md transition hover:border-[#EBA33C] hover:bg-[#EBA33C]/15"
+                          className="mt-1 flex w-full items-center justify-center gap-2 rounded-full border border-brand-gold/35 bg-surface-subtle px-4 py-3 text-xs font-semibold text-brand-gold shadow-sm transition hover:border-brand-gold/55 hover:bg-brand-gold/10"
                         >
                           <span>
                             Ver todos os serviços (+{servicosRestantes.length})
@@ -561,23 +561,23 @@ export function Reserva({
 
                   {/* Endereço da barbearia */}
                   {endereco.trim() ? (
-                    <div className="mt-5 rounded-2xl border border-[#EBA33C]/35 bg-[#25232B]/90 p-4 shadow-md">
+                    <div className="mt-5 rounded-2xl border border-border bg-surface-subtle p-4 shadow-sm">
                       <div className="flex items-start gap-3">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#EBA33C]/40 bg-[#393640] text-[#EBA33C]">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-brand-gold/25 bg-card text-brand-gold">
                           <MapPin className="h-4 w-4" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs font-semibold tracking-wide text-[#EBA33C] uppercase">
+                          <p className="text-xs font-semibold tracking-wide text-brand-gold uppercase">
                             Localização
                           </p>
-                          <p className="mt-1 text-xs leading-relaxed text-white/85">
+                          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                             {endereco}
                           </p>
                           <a
                             href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(endereco)}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[#EBA33C] transition hover:underline"
+                            className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-brand-gold transition hover:underline"
                           >
                             <span>Abrir no Google Maps</span>
                             <ExternalLink className="h-3.5 w-3.5" />
@@ -593,18 +593,18 @@ export function Reserva({
                       role="dialog"
                       aria-modal="true"
                       aria-labelledby="titulo-todos-servicos"
-                      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 px-4 pb-4 backdrop-blur-sm sm:items-center sm:pb-0"
+                      className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 px-4 pb-4 backdrop-blur-sm sm:items-center sm:pb-0"
                     >
-                      <div className="relative flex max-h-[80vh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-[#EBA33C]/40 bg-[#393640] p-5 text-white shadow-2xl">
+                      <div className="relative flex max-h-[80vh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-brand-gold/25 bg-card p-5 text-foreground shadow-xl shadow-black/25">
                         <div className="mb-3 flex items-center justify-between gap-2">
                           <div>
                             <h3
                               id="titulo-todos-servicos"
-                              className="text-base font-semibold italic text-[#EBA33C]"
+                              className="text-base font-semibold italic text-brand-gold"
                             >
                               Mais serviços
                             </h3>
-                            <p className="text-xs text-white/60">
+                            <p className="text-xs text-muted-foreground">
                               Escolha uma das opções abaixo para continuar.
                             </p>
                           </div>
@@ -612,7 +612,7 @@ export function Reserva({
                             type="button"
                             onClick={() => setPainelTodosServicos(false)}
                             aria-label="Fechar lista de serviços"
-                            className="flex h-8 w-8 items-center justify-center rounded-full text-white/65 transition hover:bg-white/10 hover:text-white"
+                            className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-surface-elevated hover:text-foreground"
                           >
                             <X className="h-4 w-4" />
                           </button>
@@ -628,33 +628,33 @@ export function Reserva({
                                 type="button"
                                 aria-pressed={selecionado}
                                 onClick={() => escolherServico(item.id)}
-                                className={`flex w-full items-center gap-4 rounded-xl border px-4 py-3 text-left shadow-md transition ${
+                                className={`flex w-full items-center gap-4 rounded-xl border px-4 py-3 text-left shadow-sm transition ${
                                   selecionado
-                                    ? 'border-[#EBA33C] bg-[#393640] ring-1 ring-[#EBA33C]/60'
-                                    : 'border-white/5 bg-[#393640] hover:border-[#EBA33C]/50 hover:bg-[#393640]'
+                                    ? 'border-brand-gold/55 bg-surface-elevated ring-1 ring-brand-gold/30'
+                                    : 'border-border bg-surface-subtle hover:border-brand-gold/35 hover:bg-surface-elevated/70'
                                 }`}
                               >
                                 <div
                                   className={`flex h-9 w-9 shrink-0 items-center justify-center ${
-                                    selecionado ? 'text-[#EBA33C]' : 'text-white/80'
+                                    selecionado ? 'text-brand-gold' : 'text-muted-foreground'
                                   }`}
                                 >
                                   <Icone className="h-5 w-5 stroke-[1.5]" />
                                 </div>
                                 <span
                                   aria-hidden="true"
-                                  className="h-8 w-[1.5px] bg-[#EBA33C]/60"
+                                  className="h-8 w-px bg-brand-gold/30"
                                 />
                                 <div className="min-w-0 flex-1">
-                                  <p className="truncate text-sm font-medium italic text-white/95">
+                                  <p className="truncate text-sm font-medium italic text-foreground">
                                     {item.nome}
                                   </p>
-                                  <p className="mt-0.5 text-xs text-white/60">
+                                  <p className="mt-0.5 text-xs text-muted-foreground">
                                     {item.duracaoMinutos} min · {formatarPreco(item.preco)}
                                   </p>
                                 </div>
                                 {selecionado && (
-                                  <CheckCircle2 className="h-5 w-5 shrink-0 text-[#EBA33C]" />
+                                  <CheckCircle2 className="h-5 w-5 shrink-0 text-brand-gold" />
                                 )}
                               </button>
                             )
@@ -670,23 +670,23 @@ export function Reserva({
               {passo === 'profissional' && (
                 <section className="mt-5 flex flex-col gap-3">
                   <div>
-                    <h2 className="text-lg font-medium italic text-[#EBA33C]">Profissional</h2>
-                    <p className="mt-0.5 text-xs text-white/65">{servico?.nome}</p>
+                    <h2 className="text-lg font-medium italic text-brand-gold">Profissional</h2>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{servico?.nome}</p>
                   </div>
                   {profissionais.map((item) => (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => escolherProfissional(item.id)}
-                      className="flex w-full items-center gap-4 rounded-xl border border-white/5 bg-[#393640] px-4 py-3.5 text-left shadow-md transition hover:border-[#EBA33C]/50 hover:bg-[#393640]"
+                      className="flex w-full items-center gap-4 rounded-xl border border-border bg-surface-subtle px-4 py-3.5 text-left shadow-sm transition hover:border-brand-gold/35 hover:bg-surface-elevated/70"
                     >
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#EBA33C]/70 bg-[#25232B] text-[#EBA33C]">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-brand-gold/35 bg-card text-brand-gold">
                         <User className="h-4 w-4" />
                       </div>
-                      <span aria-hidden="true" className="h-8 w-[1.5px] bg-[#EBA33C]/60" />
+                      <span aria-hidden="true" className="h-8 w-px bg-brand-gold/30" />
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium italic text-white/95">{item.nome}</p>
-                        <p className="mt-0.5 text-xs text-white/60">Disponível para reservas</p>
+                        <p className="text-sm font-medium italic text-foreground">{item.nome}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">Disponível para reservas</p>
                       </div>
                     </button>
                   ))}
@@ -697,16 +697,16 @@ export function Reserva({
               {passo === 'horario' && (
                 <section className="mt-5 flex flex-col gap-4">
                   <div>
-                    <h2 className="text-lg font-medium italic text-[#EBA33C]">Data e horário</h2>
-                    <p className="mt-0.5 text-xs text-white/65">
+                    <h2 className="text-lg font-medium italic text-brand-gold">Data e horário</h2>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       {servico?.nome} com {profissional?.nome} ({servico?.duracaoMinutos} min)
                     </p>
                   </div>
 
                   <div className="flex flex-col gap-2">
-                    <span className="text-xs text-white/75">Escolha a data</span>
+                    <span className="text-xs text-muted-foreground">Escolha a data</span>
                     {carregandoDatas ? (
-                      <p className="text-xs text-white/60">Buscando datas disponíveis…</p>
+                      <p className="text-xs text-text-subtle">Buscando datas disponíveis…</p>
                     ) : datasLivres.length > 0 ? (
                       <div className="grid grid-cols-2 gap-2.5">
                         {datasLivres.map((item) => {
@@ -719,14 +719,14 @@ export function Reserva({
                               onClick={() => atualizarData(item.data)}
                               className={`flex flex-col items-center justify-center rounded-xl border px-3 py-3 text-center transition ${
                                 selecionada
-                                  ? 'border-[#EBA33C] bg-[#EBA33C] text-[#25232B] shadow-md shadow-[#EBA33C]/20'
-                                  : 'border-white/10 bg-[#393640] text-white hover:border-[#EBA33C]/60'
+                                  ? 'border-brand-gold bg-brand-gold text-primary-foreground shadow-sm'
+                                  : 'border-border bg-surface-subtle text-foreground hover:border-brand-gold/40 hover:bg-surface-elevated/70'
                               }`}
                             >
                               <span className="text-sm font-semibold">{item.dataFormatada}</span>
                               <span
                                 className={`mt-0.5 text-xs ${
-                                  selecionada ? 'text-[#25232B]/85' : 'text-white/65'
+                                  selecionada ? 'text-primary-foreground/85' : 'text-muted-foreground'
                                 }`}
                               >
                                 {item.diaSemana}
@@ -736,7 +736,7 @@ export function Reserva({
                         })}
                       </div>
                     ) : (
-                      <p className="text-xs text-white/60">
+                      <p className="text-xs text-text-subtle">
                         Não há datas disponíveis para esse serviço e profissional no momento.
                       </p>
                     )}
@@ -744,9 +744,9 @@ export function Reserva({
 
                   {data ? (
                     <div ref={secaoHorariosRef} className="flex flex-col gap-2">
-                      <span className="text-xs text-white/75">Horários disponíveis</span>
+                      <span className="text-xs text-muted-foreground">Horários disponíveis</span>
                       {carregandoHorarios ? (
-                        <p className="text-xs text-white/60">Buscando horários…</p>
+                        <p className="text-xs text-text-subtle">Buscando horários…</p>
                       ) : horarios.length > 0 ? (
                         <div className="grid grid-cols-3 gap-2">
                           {horarios.map((item) => (
@@ -760,8 +760,8 @@ export function Reserva({
                               }}
                               className={`rounded-xl border px-3 py-2 text-sm font-medium transition ${
                                 item === horario
-                                  ? 'border-[#EBA33C] bg-[#EBA33C] text-[#25232B]'
-                                  : 'border-white/10 bg-[#393640] text-white hover:border-[#EBA33C]/60'
+                                  ? 'border-brand-gold bg-brand-gold text-primary-foreground'
+                                  : 'border-border bg-surface-subtle text-foreground hover:border-brand-gold/40 hover:bg-surface-elevated/70'
                               }`}
                             >
                               {item}
@@ -769,7 +769,7 @@ export function Reserva({
                           ))}
                         </div>
                       ) : (
-                        <p className="text-xs text-white/60">
+                        <p className="text-xs text-text-subtle">
                           Não há horário livre neste dia para esse serviço.
                         </p>
                       )}
@@ -782,25 +782,25 @@ export function Reserva({
               {passo === 'dados' && (
                 <form className="mt-5 flex flex-col gap-3" onSubmit={confirmar}>
                   <div>
-                    <h2 className="text-lg font-medium italic text-[#EBA33C]">Seus dados</h2>
-                    <p className="mt-0.5 text-xs text-white/65">
+                    <h2 className="text-lg font-medium italic text-brand-gold">Seus dados</h2>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       {servico?.nome} com {profissional?.nome}, {data ? formatarData(data) : data}{' '}
                       às {horario}.
                     </p>
                   </div>
 
-                  <label className="flex flex-col gap-1 text-xs text-white/75">
+                  <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                     Nome
                     <input
                       value={nome}
                       onChange={(event) => setNome(event.target.value)}
                       autoComplete="name"
                       required
-                      className="w-full rounded-xl border border-white/15 bg-[#25232B] px-3.5 py-2.5 text-sm text-white focus:border-[#EBA33C] focus:outline-none"
+                      className="w-full rounded-xl border border-input bg-surface-subtle px-3.5 py-2.5 text-sm text-foreground focus:border-brand-gold/60 focus:outline-none"
                     />
                   </label>
 
-                  <label className="flex flex-col gap-1 text-xs text-white/75">
+                  <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                     Telefone
                     <input
                       value={telefone}
@@ -809,22 +809,22 @@ export function Reserva({
                       autoComplete="tel"
                       placeholder="(24) 99817-9981"
                       required
-                      className="w-full rounded-xl border border-white/15 bg-[#25232B] px-3.5 py-2.5 text-sm text-white focus:border-[#EBA33C] focus:outline-none"
+                      className="w-full rounded-xl border border-input bg-surface-subtle px-3.5 py-2.5 text-sm text-foreground placeholder:text-text-subtle focus:border-brand-gold/60 focus:outline-none"
                     />
                   </label>
 
-                  <label className="flex flex-col gap-1 text-xs text-white/75">
+                  <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                     Observação
                     <textarea
                       value={observacoes}
                       onChange={(event) => setObservacoes(event.target.value)}
-                      className="min-h-20 w-full rounded-xl border border-white/15 bg-[#25232B] px-3.5 py-2.5 text-sm text-white focus:border-[#EBA33C] focus:outline-none"
+                      className="min-h-20 w-full rounded-xl border border-input bg-surface-subtle px-3.5 py-2.5 text-sm text-foreground focus:border-brand-gold/60 focus:outline-none"
                     />
                   </label>
 
                   <button
                     type="submit"
-                    className="mt-1 w-full rounded-full bg-gradient-to-r from-[#EBA33C] to-[#C58A2B] px-6 py-3 text-sm font-semibold text-[#25232B] shadow-lg shadow-[#EBA33C]/25 transition hover:brightness-105"
+                    className="mt-1 w-full rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-6 py-3 text-sm font-semibold text-primary-foreground shadow-sm transition hover:brightness-105"
                   >
                     Confirmar agendamento
                   </button>
@@ -840,52 +840,52 @@ export function Reserva({
             role="dialog"
             aria-modal="true"
             aria-labelledby="titulo-modal-finalizar"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-4 backdrop-blur-sm"
           >
-            <div className="relative w-full max-w-sm rounded-3xl border border-[#EBA33C]/35 bg-[#393640] p-6 text-white shadow-2xl">
+            <div className="relative w-full max-w-sm rounded-3xl border border-brand-gold/25 bg-card p-6 text-foreground shadow-xl shadow-black/25">
               <button
                 type="button"
                 onClick={() => setModalFinalizar(false)}
                 aria-label="Fechar janela"
-                className="absolute top-4 right-4 flex h-8 w-8 items-center justify-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white"
+                className="absolute top-4 right-4 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-surface-elevated hover:text-foreground"
               >
                 <X className="h-4 w-4" />
               </button>
 
               <div className="flex flex-col items-center text-center">
-                <div className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#EBA33C] bg-[#25232B] text-[#EBA33C] shadow-md">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full border border-brand-gold/45 bg-surface-subtle text-brand-gold shadow-sm">
                   <CheckCircle2 className="h-8 w-8" />
                 </div>
 
                 <h2
                   id="titulo-modal-finalizar"
-                  className="mt-4 text-xl font-semibold italic text-[#EBA33C]"
+                  className="mt-4 text-xl font-semibold italic text-brand-gold"
                 >
                   Agendamento Confirmado!
                 </h2>
-                <p className="mt-1 text-xs text-white/70">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Tudo certo, {primeiroNome}. Seu horário está garantido.
                 </p>
               </div>
 
-              <div className="mt-5 space-y-2 rounded-2xl border border-white/10 bg-[#393640] p-4 text-sm text-white/90">
+              <div className="mt-5 space-y-2 rounded-2xl border border-border bg-surface-subtle p-4 text-sm text-foreground/90">
                 <p>
-                  <span className="font-semibold text-white">Serviço:</span>{' '}
+                  <span className="font-semibold text-foreground">Serviço:</span>{' '}
                   {confirmado.servicoNome}
                 </p>
                 <p>
-                  <span className="font-semibold text-white">Data:</span>{' '}
+                  <span className="font-semibold text-foreground">Data:</span>{' '}
                   <span className="capitalize">{formatarData(confirmado.data)}</span>
                 </p>
                 <p>
-                  <span className="font-semibold text-white">Horário:</span> {confirmado.horario}
+                  <span className="font-semibold text-foreground">Horário:</span> {confirmado.horario}
                 </p>
                 <p>
-                  <span className="font-semibold text-white">Cliente:</span>{' '}
+                  <span className="font-semibold text-foreground">Cliente:</span>{' '}
                   {confirmado.clienteNome}
                 </p>
                 <p>
-                  <span className="font-semibold text-white">Profissional:</span>{' '}
+                  <span className="font-semibold text-foreground">Profissional:</span>{' '}
                   {confirmado.profissionalNome}
                 </p>
               </div>
@@ -897,7 +897,7 @@ export function Reserva({
                     setModalFinalizar(false)
                     router.push(rotas.inicio)
                   }}
-                  className="w-full rounded-full bg-gradient-to-r from-[#EBA33C] to-[#C58A2B] px-5 py-3 text-sm font-semibold text-[#25232B] shadow-lg shadow-[#EBA33C]/25 transition hover:brightness-105"
+                  className="w-full rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-5 py-3 text-sm font-semibold text-primary-foreground shadow-sm transition hover:brightness-105"
                 >
                   Finalizar reserva
                 </button>
@@ -908,7 +908,7 @@ export function Reserva({
                     setModalFinalizar(false)
                     router.push(rotas.consultar)
                   }}
-                  className="w-full rounded-full border border-[#EBA33C]/50 bg-[#25232B] px-5 py-2.5 text-sm font-medium text-[#EBA33C] transition hover:bg-[#EBA33C]/10"
+                  className="w-full rounded-full border border-border bg-surface-subtle px-5 py-2.5 text-sm font-medium text-foreground transition hover:border-brand-gold/35 hover:bg-surface-elevated"
                 >
                   Ver meus horários
                 </button>
@@ -916,7 +916,7 @@ export function Reserva({
                 <button
                   type="button"
                   onClick={novaReserva}
-                  className="mt-1 text-xs text-white/60 transition hover:text-white"
+                  className="mt-1 text-xs text-text-subtle transition hover:text-foreground"
                 >
                   Fazer outra reserva
                 </button>

@@ -7,7 +7,9 @@ import type {
   RegistroAuditoriaPlataforma,
   RegistroOnboardingBarbearia,
   Servico,
+  SolicitacaoCadastro,
   StatusAgendamento,
+  StatusSolicitacaoCadastro,
   UsuarioAdmin,
 } from '@/models/tipos'
 
@@ -34,6 +36,18 @@ export class ErroSlugDuplicado extends Error {
   constructor(mensagem = 'Já existe uma barbearia cadastrada com este slug.') {
     super(mensagem)
     this.name = 'ErroSlugDuplicado'
+  }
+}
+
+export type CampoDuplicidadeCadastro = 'email' | 'telefone' | 'nome_negocio' | 'slug'
+
+/** Lançado quando o banco recusa uma solicitação de cadastro duplicada. */
+export class ErroSolicitacaoDuplicada extends Error {
+  campo?: CampoDuplicidadeCadastro
+  constructor(mensagem = 'Já existe um cadastro ou solicitação com estes dados.', campo?: CampoDuplicidadeCadastro) {
+    super(mensagem)
+    this.name = 'ErroSolicitacaoDuplicada'
+    this.campo = campo
   }
 }
 
@@ -117,4 +131,22 @@ export interface Repositorio {
   ): Promise<Agendamento[]>
   confirmarLembreteEnviado(barbeariaId: string, agendamentoId: string): Promise<void>
   liberarLockLembrete(barbeariaId: string, agendamentoId: string): Promise<void>
+
+  // Solicitações de cadastro (pendentes de aprovação; não ativam barbearia)
+  verificarDuplicidadeCadastro(entrada: {
+    email: string
+    telefone: string
+    nomeNegocio: string
+    slugSugerido: string
+  }): Promise<CampoDuplicidadeCadastro | null>
+  criarSolicitacaoCadastro(
+    entrada: Omit<SolicitacaoCadastro, 'id' | 'criadoEm'>,
+  ): Promise<SolicitacaoCadastro>
+  listarSolicitacoesCadastro(limite?: number): Promise<SolicitacaoCadastro[]>
+  obterSolicitacaoCadastroPorId(id: string): Promise<SolicitacaoCadastro | null>
+  confirmarPagamentoSolicitacaoCadastro(id: string, ator: string): Promise<SolicitacaoCadastro>
+  atualizarStatusSolicitacaoCadastro(
+    id: string,
+    status: StatusSolicitacaoCadastro,
+  ): Promise<SolicitacaoCadastro>
 }

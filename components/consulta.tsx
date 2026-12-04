@@ -127,12 +127,12 @@ export function Consulta({
   const primeiroNome = nomeExibicao.split(/\s+/)[0]
 
   return (
-    <div className="relative flex min-h-screen items-start justify-center bg-[#25232B] px-4 py-6 text-white">
-      <div className="relative flex min-h-[calc(100vh-3rem)] w-full max-w-md flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-[#393640] shadow-2xl">
+    <div className="relative flex min-h-screen items-start justify-center bg-background px-4 py-6 text-foreground">
+      <div className="relative flex min-h-[calc(100vh-3rem)] w-full max-w-md flex-col overflow-hidden rounded-[2rem] border border-border bg-card shadow-lg shadow-black/20">
         {/* Reflexo sutil diagonal */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/[0.06] via-transparent to-black/25"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-brand-white/[0.03] via-transparent to-black/10"
         />
 
         {/* Barra superior: Menu hambúrguer. A busca por telefone fica na seção Meus horários. */}
@@ -142,7 +142,7 @@ export function Consulta({
             onClick={() => setMenuAberto((aberto) => !aberto)}
             aria-label={menuAberto ? 'Fechar menu' : 'Abrir menu'}
             aria-expanded={menuAberto}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#EBA33C] transition hover:bg-white/10"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-brand-gold transition hover:bg-surface-elevated/70"
           >
             {menuAberto ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
@@ -152,7 +152,7 @@ export function Consulta({
         {menuAberto && (
           <nav
             aria-label="Menu principal"
-            className="relative z-20 mx-5 mb-2 rounded-2xl border border-[#EBA33C]/30 bg-[#25232B]/95 p-2 shadow-lg backdrop-blur"
+            className="relative z-20 mx-5 mb-2 rounded-2xl border border-brand-gold/25 bg-surface-subtle/95 p-2 shadow-md shadow-black/15 backdrop-blur-sm"
           >
             {itensMenu.map((item) => {
               const Icone = item.icone
@@ -161,9 +161,9 @@ export function Consulta({
                   key={item.href}
                   href={item.href}
                   onClick={() => setMenuAberto(false)}
-                  className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white/90 transition hover:bg-[#EBA33C]/15 hover:text-[#EBA33C]"
+                  className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground/90 transition hover:bg-brand-gold/10 hover:text-brand-gold"
                 >
-                  <Icone className="h-4 w-4 text-[#EBA33C]" />
+                  <Icone className="h-4 w-4 text-brand-gold" />
                   <span>{item.rotulo}</span>
                 </Link>
               )
@@ -176,21 +176,21 @@ export function Consulta({
           <section className="flex items-center justify-between gap-4">
             <div className="min-w-0 flex-1">
               {barbearia.ficticia && (
-                <span className="font-heading mb-1.5 inline-flex items-center rounded-full border border-[#EBA33C]/60 bg-[#25232B] px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#EBA33C] uppercase">
+                <span className="font-heading mb-1.5 inline-flex items-center rounded-full border border-brand-gold/40 bg-surface-subtle px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-brand-gold uppercase">
                   Demo
                 </span>
               )}
-              <p className="font-heading truncate text-2xl font-semibold italic text-white/95">
+              <p className="font-heading truncate text-2xl font-semibold italic text-foreground">
                 Olá, {primeiroNome}
               </p>
-              <div className="mt-2 h-[2px] w-44 bg-gradient-to-r from-[#EBA33C] to-transparent" />
+              <div className="mt-2 h-[1.5px] w-44 bg-gradient-to-r from-brand-gold/70 to-transparent" />
             </div>
 
             <div
               aria-label="Perfil do usuário"
-              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-[#EBA33C] bg-[#25232B] shadow-md"
+              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-brand-gold/40 bg-surface-subtle shadow-sm"
             >
-              <User className="h-9 w-9 fill-[#EBA33C] text-[#EBA33C]" />
+              <User className="h-9 w-9 fill-brand-gold text-brand-gold" />
             </div>
           </section>
 
@@ -198,10 +198,10 @@ export function Consulta({
           <section className="mt-7 flex flex-col">
             <div className="mb-4 flex items-end gap-2">
               <div className="flex-1">
-                <h1 className="text-lg font-medium italic text-[#EBA33C]">Meus horários</h1>
-                <div className="mt-1 border-b-2 border-dotted border-white/35" />
+                <h1 className="text-lg font-medium italic text-brand-gold">Meus horários</h1>
+                <div className="mt-1 border-b border-dotted border-border" />
               </div>
-              <Clock className="mb-0.5 h-5 w-5 text-[#EBA33C]" />
+              <Clock className="mb-0.5 h-5 w-5 text-brand-gold/85" />
             </div>
 
             <form className="mb-5 flex gap-2" onSubmit={buscar}>
@@ -212,11 +212,11 @@ export function Consulta({
                 onChange={(event) => setTelefone(event.target.value)}
                 placeholder="Informe o telefone usado na reserva"
                 required
-                className="flex-1 rounded-xl border border-white/15 bg-[#25232B] px-3.5 py-2.5 text-sm text-white placeholder:text-white/45 focus:border-[#EBA33C] focus:outline-none"
+                className="flex-1 rounded-xl border border-input bg-surface-subtle px-3.5 py-2.5 text-sm text-foreground placeholder:text-text-subtle focus:border-brand-gold/60 focus:outline-none"
               />
               <button
                 type="submit"
-                className="rounded-xl bg-gradient-to-r from-[#EBA33C] to-[#C58A2B] px-4 py-2.5 text-sm font-semibold text-[#25232B] shadow-md shadow-[#EBA33C]/20 transition hover:brightness-105"
+                className="rounded-xl bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:brightness-105"
               >
                 Consultar
               </button>
@@ -225,14 +225,14 @@ export function Consulta({
             {erro && (
               <p
                 role="alert"
-                className="mb-4 rounded-xl border border-amber-400/30 bg-amber-500/15 px-3 py-2 text-xs text-amber-200"
+                className="mb-4 rounded-xl border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
               >
                 {erro}
               </p>
             )}
 
             {buscou && lista.length === 0 ? (
-              <p className="rounded-xl border border-white/10 bg-[#393640]/60 p-4 text-center text-sm text-white/70">
+              <p className="rounded-xl border border-border bg-surface-subtle p-4 text-center text-sm text-muted-foreground">
                 Nenhum agendamento encontrado com esse telefone.
               </p>
             ) : null}
@@ -244,39 +244,39 @@ export function Consulta({
                 return (
                   <article
                     key={item.id}
-                    className="rounded-xl border border-white/10 bg-[#393640] p-4 shadow-md"
+                    className="rounded-xl border border-border bg-surface-subtle p-4 shadow-sm"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <h2 className="text-sm font-semibold italic text-white/95">
+                      <h2 className="text-sm font-semibold italic text-foreground">
                         {item.servicoNome}
                       </h2>
-                      <span className="rounded-full border border-[#EBA33C]/40 bg-[#25232B] px-2.5 py-0.5 text-xs font-medium text-[#EBA33C]">
+                      <span className="rounded-full border border-brand-gold/30 bg-card px-2.5 py-0.5 text-xs font-medium text-brand-gold">
                         {item.status}
                       </span>
                     </div>
 
-                    <p className="mt-1.5 text-xs text-white/75">
+                    <p className="mt-1.5 text-xs text-muted-foreground">
                       {item.profissionalNome} · {formatarData(item.data)} · {item.horario}
                     </p>
 
-                    <div className="my-2.5 h-px bg-white/10" />
+                    <div className="my-2.5 h-px bg-border" />
 
-                    <p className="text-xs text-white/85">
+                    <p className="text-xs text-foreground/90">
                       {item.clienteNome} · {formatarTelefone(item.telefone)} ·{' '}
-                      <span className="font-medium text-[#EBA33C]">
+                      <span className="font-medium text-brand-gold">
                         {formatarPreco(item.preco)}
                       </span>
                     </p>
 
                     {item.observacoes ? (
-                      <p className="mt-2 text-xs text-white/65">{item.observacoes}</p>
+                      <p className="mt-2 text-xs text-muted-foreground">{item.observacoes}</p>
                     ) : null}
 
                     {podeCancelar ? (
                       <button
                         type="button"
                         onClick={() => setParaCancelar(item)}
-                        className="mt-3 rounded-lg border border-red-400/40 bg-red-500/15 px-3 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-500/25"
+                        className="mt-3 rounded-lg border border-red-400/35 bg-red-500/12 px-3 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-500/20"
                       >
                         Cancelar horário
                       </button>
@@ -289,12 +289,12 @@ export function Consulta({
         </main>
 
         {/* Rodapé com botão para voltar à tela de início */}
-        <footer className="relative z-10 border-t border-white/10 bg-[#25232B]/85 px-6 py-4 backdrop-blur">
+        <footer className="relative z-10 border-t border-border bg-surface-subtle/90 px-6 py-4 backdrop-blur-sm">
           <Link
             href={rotas.inicio}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#EBA33C]/60 bg-[#393640] px-4 py-3 text-sm font-medium text-[#EBA33C] shadow-md transition hover:border-[#EBA33C] hover:bg-[#EBA33C]/15"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-card px-4 py-3 text-sm font-medium text-foreground shadow-sm transition hover:border-brand-gold/35 hover:bg-surface-elevated"
           >
-            <Home className="h-4 w-4" />
+            <Home className="h-4 w-4 text-brand-gold" />
             <span>Voltar ao início</span>
           </Link>
         </footer>
@@ -305,27 +305,27 @@ export function Consulta({
             role="dialog"
             aria-modal="true"
             aria-labelledby="titulo-confirmar-cancelamento"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-4 backdrop-blur-sm"
           >
-            <div className="relative w-full max-w-sm rounded-3xl border border-[#EBA33C]/35 bg-[#393640] p-6 text-white shadow-2xl">
+            <div className="relative w-full max-w-sm rounded-3xl border border-brand-gold/25 bg-card p-6 text-foreground shadow-xl shadow-black/25">
               <h2
                 id="titulo-confirmar-cancelamento"
-                className="text-xl font-semibold italic text-[#EBA33C]"
+                className="text-xl font-semibold italic text-brand-gold"
               >
                 Confirmar cancelamento?
               </h2>
-              <p className="mt-2 text-sm text-white/80">
+              <p className="mt-2 text-sm text-foreground/90">
                 {paraCancelar.servicoNome} com {paraCancelar.profissionalNome} em{' '}
                 {formatarData(paraCancelar.data)} às {paraCancelar.horario}.
               </p>
-              <p className="mt-1 text-xs text-white/60">Esse horário ficará livre para outros clientes.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Esse horário ficará livre para outros clientes.</p>
 
               {politicaMulta.ativa &&
               dataParaDate(paraCancelar.data, paraCancelar.horario).getTime() - Date.now() <
                 politicaMulta.horasAntecedencia * HORA_MS ? (
                 <div
                   role="alert"
-                  className="mt-3 rounded-xl border border-amber-400/50 bg-amber-500/15 px-3.5 py-2.5 text-xs font-medium text-amber-200"
+                  className="mt-3 rounded-xl border border-amber-400/35 bg-amber-500/12 px-3.5 py-2.5 text-xs font-medium text-amber-200"
                 >
                   Atenção, sujeito a pagar {politicaMulta.percentual}% do valor do serviço no próximo
                   atendimento!
@@ -337,7 +337,7 @@ export function Consulta({
                   type="button"
                   onClick={confirmarCancelamento}
                   disabled={cancelando}
-                  className="w-full rounded-full bg-red-500/80 px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-red-500 disabled:opacity-60"
+                  className="w-full rounded-full bg-red-500/80 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-red-500 disabled:opacity-60"
                 >
                   {cancelando ? 'Cancelando…' : 'Sim, cancelar horário'}
                 </button>
@@ -345,7 +345,7 @@ export function Consulta({
                   type="button"
                   onClick={() => setParaCancelar(null)}
                   disabled={cancelando}
-                  className="w-full rounded-full border border-[#EBA33C]/50 bg-[#25232B] px-5 py-2.5 text-sm font-medium text-[#EBA33C] transition hover:bg-[#EBA33C]/10 disabled:opacity-60"
+                  className="w-full rounded-full border border-border bg-surface-subtle px-5 py-2.5 text-sm font-medium text-foreground transition hover:border-brand-gold/35 hover:bg-surface-elevated disabled:opacity-60"
                 >
                   Não, voltar
                 </button>
