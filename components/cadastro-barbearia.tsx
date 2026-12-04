@@ -1,35 +1,16 @@
 'use client'
 
-import {
-  Check,
-  CheckCircle2,
-  Clock,
-  Copy,
-  Mail,
-  MessageCircle,
-  Phone,
-  Scissors,
-  Store,
-  Tag,
-  User,
-} from 'lucide-react'
+import { Mail, Phone, Scissors, Store, Tag, User } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
 
-import { solicitarCadastroBarbearia } from '@/app/acoes'
-import { QrCodePix } from '@/components/qrcode-pix'
+import { solicitarCadastroBarbearia, verificarNomeNegocioDisponivel } from '@/app/acoes'
+import { CardCadastroNegocio } from '@/components/card-cadastro-negocio'
 import type { SolicitacaoCadastro } from '@/models/tipos'
-import { obterValorPlano } from '@/utils/pix'
-import { apenasDigitos, formatarTelefone, telefoneValido } from '@/utils/telefone'
+import { apenasDigitos, telefoneValido } from '@/utils/telefone'
 
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const ROTA_CLIENTE_DEMO = '/b/romulo-barber'
-
-const PIX_CHAVE = process.env.NEXT_PUBLIC_BARBERGOLD_PIX_CHAVE?.trim() ?? ''
-const PIX_TITULAR = process.env.NEXT_PUBLIC_BARBERGOLD_PIX_TITULAR?.trim() ?? 'BarberGold'
-const WHATSAPP_COMERCIAL = apenasDigitos(
-  process.env.NEXT_PUBLIC_BARBERGOLD_WHATSAPP_COMERCIAL ?? '',
-)
 
 function formatarCelularInput(valor: string): string {
   const digitos = apenasDigitos(valor).slice(0, 11)
@@ -49,7 +30,6 @@ export function FormularioCadastroBarbearia() {
   const [mostrarCupom, setMostrarCupom] = useState(false)
   const [cupomInformado, setCupomInformado] = useState('')
   const [cienciaTermos, setCienciaTermos] = useState(false)
-  const [pixCopiado, setPixCopiado] = useState(false)
 
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState('')
@@ -123,173 +103,18 @@ export function FormularioCadastroBarbearia() {
   }
 
   if (solicitacaoCriada) {
+    // Sistema de pagamento via Pix pausado por enquanto (será ativado após o período de 5 dias grátis).
     return (
-      <div className="flex w-full max-w-md flex-col gap-6 rounded-3xl border border-border bg-card p-6 shadow-md shadow-black/15 sm:p-8">
-        <div className="flex flex-col gap-3">
-          <Link href="/para-barbearias" className="w-fit lg:hidden">
-            <img
-              src="/brand/barbergold-logo-horizontal.png"
-              alt="BarberGold Gestão Inteligente"
-              className="h-9 w-auto object-contain"
-            />
-          </Link>
-
-          <span className="font-heading inline-flex w-fit items-center gap-1.5 rounded-full border border-brand-gold/35 bg-surface-subtle px-3 py-1 text-[11px] font-semibold tracking-wider text-brand-gold uppercase">
-            <Clock className="h-3.5 w-3.5" />
-            Pendente de aprovação
-          </span>
-
-          <div className="flex items-start gap-3">
-            <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-brand-gold" />
-            <div>
-              <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
-                Solicitação recebida
-              </h1>
-              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                Seu pedido de cadastro foi registrado e aguarda análise da equipe BarberGold.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-2 rounded-2xl border border-border bg-surface-subtle p-4 text-xs">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-muted-foreground">Negócio</span>
-            <span className="font-heading font-semibold text-foreground">
-              {solicitacaoCriada.nomeNegocio}
-            </span>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-muted-foreground">Responsável</span>
-            <span className="font-medium text-foreground">{solicitacaoCriada.nomeResponsavel}</span>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-muted-foreground">Celular</span>
-            <span className="font-medium text-foreground">
-              {formatarTelefone(solicitacaoCriada.telefone)}
-            </span>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-muted-foreground">E-mail</span>
-            <span className="font-medium text-foreground">{solicitacaoCriada.email}</span>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-muted-foreground">Status</span>
-            <span className="font-heading font-semibold text-brand-gold">
-              Pendente de aprovação
-            </span>
-          </div>
-          {solicitacaoCriada.planoInteresse ? (
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-muted-foreground">Plano de interesse</span>
-              <span className="font-medium text-foreground">{solicitacaoCriada.planoInteresse}</span>
-            </div>
-          ) : null}
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-muted-foreground">Protocolo</span>
-            <span className="font-mono text-[11px] text-foreground">
-              #{solicitacaoCriada.id.slice(0, 8).toUpperCase()}
-            </span>
-          </div>
-          {solicitacaoCriada.cupomInformado ? (
-            <div className="flex items-center justify-between gap-2 border-t border-border pt-2">
-              <span className="text-muted-foreground">Cupom informado</span>
-              <span className="font-medium text-foreground">
-                {solicitacaoCriada.cupomInformado} (sem desconto automático)
-              </span>
-            </div>
-          ) : null}
-        </div>
-
-        {/* Pagamento via Pix (confirmação manual na plataforma) */}
-        <div className="flex flex-col gap-2.5 rounded-2xl border border-brand-gold/30 bg-surface-subtle p-4 text-xs">
-          <p className="font-heading font-semibold text-foreground">
-            Pagamento via Pix (confirmação manual)
-          </p>
-          {PIX_CHAVE ? (
-            <>
-              <QrCodePix
-                chave={PIX_CHAVE}
-                titular={PIX_TITULAR}
-                valor={obterValorPlano(solicitacaoCriada.planoInteresse)}
-                txid={`BG${solicitacaoCriada.id.slice(0, 8).toUpperCase()}`}
-                compacto
-              />
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2">
-                <div className="min-w-0">
-                  <p className="text-[11px] text-muted-foreground">Chave Pix · {PIX_TITULAR}</p>
-                  <p className="truncate font-mono text-xs font-semibold text-foreground">
-                    {PIX_CHAVE}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void navigator.clipboard?.writeText(PIX_CHAVE)
-                    setPixCopiado(true)
-                    setTimeout(() => setPixCopiado(false), 2500)
-                  }}
-                  className="font-heading inline-flex shrink-0 items-center gap-1 rounded-lg border border-brand-gold/35 bg-brand-gold/10 px-2.5 py-1.5 text-[11px] font-semibold text-brand-gold transition hover:bg-brand-gold/20"
-                >
-                  {pixCopiado ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                  <span>{pixCopiado ? 'Copiado' : 'Copiar'}</span>
-                </button>
-              </div>
-              {WHATSAPP_COMERCIAL ? (
-                <a
-                  href={`https://wa.me/${WHATSAPP_COMERCIAL.startsWith('55') ? WHATSAPP_COMERCIAL : `55${WHATSAPP_COMERCIAL}`}?text=${encodeURIComponent(
-                    `Olá! Acabei de solicitar o cadastro da barbearia "${solicitacaoCriada.nomeNegocio}" (Protocolo #${solicitacaoCriada.id.slice(0, 8).toUpperCase()}, plano ${solicitacaoCriada.planoInteresse ?? 'a definir'}). Segue o comprovante do Pix para validação na plataforma BarberGold.`,
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-heading inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-brand-gold/40 bg-brand-gold/15 px-4 text-xs font-semibold text-brand-gold transition hover:bg-brand-gold/25"
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  <span>Enviar comprovante no WhatsApp</span>
-                </a>
-              ) : null}
-            </>
-          ) : (
-            <p className="leading-relaxed text-muted-foreground">
-              A chave Pix comercial ainda será configurada pela equipe BarberGold. Assim que o
-              pagamento for combinado e confirmado pelo administrador da plataforma, sua barbearia
-              será liberada.
-            </p>
-          )}
-        </div>
-
-        <div className="flex flex-col gap-2.5 rounded-2xl border border-brand-gold/25 bg-surface-subtle p-4 text-xs leading-relaxed text-muted-foreground">
-          <p className="font-heading font-semibold text-foreground">Próximos passos</p>
-          <p>
-            Nenhuma barbearia, acesso administrativo ou notificação WhatsApp foi ativado
-            automaticamente. O cadastro só será validado na plataforma após a confirmação do
-            pagamento pelo administrador da plataforma. Depois da validação e da verificação do
-            seu e-mail, enviaremos o fluxo seguro para definição de senha e liberação do painel.
-          </p>
-          {solicitacaoCriada.termosPendentesPublicacao ? (
-            <p className="border-t border-border pt-2 text-amber-400/90">
-              Aceite legal ainda não concluído: os documentos oficiais de Termos de Uso e Política
-              de Privacidade precisam ser definidos e publicados antes da ativação pública.
-            </p>
-          ) : null}
-        </div>
-
-        <div className="flex flex-col gap-2.5">
-          <Link
-            href="/entrar"
-            className="font-heading inline-flex h-11 w-full items-center justify-center rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-6 text-sm font-bold text-primary-foreground shadow-sm transition hover:brightness-105"
-          >
-            Ir para acessar conta
-          </Link>
-          <Link
-            href={ROTA_CLIENTE_DEMO}
-            className="font-heading inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-border bg-surface-subtle px-6 text-sm font-semibold text-foreground transition hover:border-brand-gold/35 hover:bg-surface-elevated"
-          >
-            <Scissors className="h-4 w-4 text-brand-gold" />
-            <span>Explorar barbearia demo (Rômulo Barber)</span>
-          </Link>
-        </div>
-      </div>
+      <CardCadastroNegocio
+        onVoltar={() => setSolicitacaoCriada(null)}
+        onEnviar={async ({ nomeNegocio: nomeInformado }) => {
+          const { disponivel } = await verificarNomeNegocioDisponivel(nomeInformado)
+          if (!disponivel) {
+            return { nomeEmUso: true }
+          }
+          return {}
+        }}
+      />
     )
   }
 
@@ -496,14 +321,15 @@ export function FormularioCadastroBarbearia() {
       </form>
 
       <div className="flex flex-col gap-2 border-t border-border pt-3 text-center text-xs text-muted-foreground">
-        <p>
-          Já tem conta?{' '}
+        <p className="text-brand-gold">
           <Link
             href="/entrar"
-            className="font-heading font-semibold text-brand-gold transition hover:underline"
+            className="font-heading font-semibold text-muted-foreground transition hover:underline"
           >
             Acesse sua conta
-          </Link>
+          </Link>{' '}
+          <span className="text-brand-white">e</span>{' '}
+          <span className="underline underline-offset-4">cadastre outro negócio</span>
         </p>
 
         <div className="rounded-xl border border-border bg-surface-subtle px-3 py-2">
@@ -513,7 +339,7 @@ export function FormularioCadastroBarbearia() {
             className="font-heading mt-0.5 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-foreground transition hover:text-brand-gold"
           >
             <Scissors className="h-3.5 w-3.5 text-brand-gold" />
-            <span>Agende serviços de beleza com facilidade</span>
+            <span className="underline underline-offset-4">Agende serviços de beleza com facilidade</span>
           </Link>
         </div>
       </div>

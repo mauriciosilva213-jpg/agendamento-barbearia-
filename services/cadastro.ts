@@ -238,3 +238,23 @@ export async function rejeitarSolicitacaoCadastroServico(
   const atualizada = await repositorio.atualizarStatusSolicitacaoCadastro(id, 'rejeitada')
   return { ok: true, valor: atualizada }
 }
+
+export async function verificarNomeNegocioDisponivelServico(
+  nomeNegocioBruto: string,
+): Promise<{ disponivel: boolean }> {
+  const nomeNegocio = nomeNegocioBruto.trim()
+  const slugSugerido = gerarSlugDoNegocio(nomeNegocio)
+  if (!nomeNegocio || !slugValido(slugSugerido) || SLUGS_RESERVADOS.has(slugSugerido)) {
+    return { disponivel: false }
+  }
+
+  const repositorio = obterRepositorio()
+  const campoDuplicado = await repositorio.verificarDuplicidadeCadastro({
+    email: '',
+    telefone: '',
+    nomeNegocio,
+    slugSugerido,
+  })
+
+  return { disponivel: campoDuplicado !== 'nomeNegocio' && campoDuplicado !== 'slug' }
+}

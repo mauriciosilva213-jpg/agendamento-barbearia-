@@ -39,6 +39,7 @@ import {
   listarSolicitacoesCadastroPlataforma,
   marcarSolicitacaoAprovadaServico,
   rejeitarSolicitacaoCadastroServico,
+  verificarNomeNegocioDisponivelServico,
 } from '@/services/cadastro'
 import {
   buscarPorTelefone,
@@ -533,6 +534,12 @@ export async function solicitarCadastroBarbearia(
   entrada: SolicitacaoCadastroInput,
 ): Promise<Resultado<SolicitacaoCadastro>> {
   return criarSolicitacaoCadastroServico(entrada)
+}
+
+export async function verificarNomeNegocioDisponivel(
+  nomeNegocio: string,
+): Promise<{ disponivel: boolean }> {
+  return verificarNomeNegocioDisponivelServico(nomeNegocio)
 }
 
 export async function carregarSolicitacoesCadastroPlataforma(): Promise<
