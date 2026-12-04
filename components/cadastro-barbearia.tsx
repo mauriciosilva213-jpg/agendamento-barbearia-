@@ -313,19 +313,18 @@ export function FormularioCadastroBarbearia() {
           />
         </Link>
 
-        <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-          Cadastre sua barbearia
+        <h1 className="font-heading text-center text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+          Cadastre seu negócio
         </h1>
 
-        <p className="text-xs leading-snug text-muted-foreground">
-          Envie seus dados para análise. O cadastro só é validado após confirmação do pagamento
-          pelo administrador da plataforma e verificação do e-mail.
+        <p className="text-center text-xs leading-snug text-muted-foreground">
+          ✨ Vamos elevar o nível! ✨
         </p>
       </div>
 
       <form className="flex flex-col gap-2.5" onSubmit={aoEnviar} noValidate>
         <label className="flex flex-col gap-1 text-[11px] font-medium text-muted-foreground">
-          <span>Nome completo do responsável</span>
+          <span>Nome completo</span>
           <div className="relative">
             <User
               aria-hidden="true"
@@ -479,8 +478,24 @@ export function FormularioCadastroBarbearia() {
             />
             <span>
               Declaro ciência dos{' '}
-              <strong className="font-semibold text-foreground">Termos de Uso</strong> e da{' '}
-              <strong className="font-semibold text-foreground">Política de Privacidade</strong>.
+              <Link
+                href="/termos"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-brand-gold underline underline-offset-2"
+              >
+                Termos de Uso
+              </Link>{' '}
+              e da{' '}
+              <Link
+                href="/privacidade"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-brand-gold underline underline-offset-2"
+              >
+                Política de Privacidade
+              </Link>
+              .
             </span>
           </label>
 
