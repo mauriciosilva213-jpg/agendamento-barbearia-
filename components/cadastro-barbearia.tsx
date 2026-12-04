@@ -19,7 +19,9 @@ import Link from 'next/link'
 import { useState } from 'react'
 
 import { solicitarCadastroBarbearia } from '@/app/acoes'
+import { QrCodePix } from '@/components/qrcode-pix'
 import type { SolicitacaoCadastro } from '@/models/tipos'
+import { obterValorPlano } from '@/utils/pix'
 import { apenasDigitos, formatarTelefone, telefoneValido } from '@/utils/telefone'
 
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -216,6 +218,13 @@ export function FormularioCadastroBarbearia() {
           </p>
           {PIX_CHAVE ? (
             <>
+              <QrCodePix
+                chave={PIX_CHAVE}
+                titular={PIX_TITULAR}
+                valor={obterValorPlano(solicitacaoCriada.planoInteresse)}
+                txid={`BG${solicitacaoCriada.id.slice(0, 8).toUpperCase()}`}
+                compacto
+              />
               <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2">
                 <div className="min-w-0">
                   <p className="text-[11px] text-muted-foreground">Chave Pix · {PIX_TITULAR}</p>

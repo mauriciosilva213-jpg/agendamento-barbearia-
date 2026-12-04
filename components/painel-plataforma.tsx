@@ -15,6 +15,7 @@ import {
   sairPlataforma,
 } from '@/app/acoes'
 import { GestaoBarbearia } from '@/components/gestao-barbearia-plataforma'
+import { QrCodePix } from '@/components/qrcode-pix'
 import { Button } from '@/components/ui/button'
 import { Aviso, Pagina, classeCampo } from '@/components/ui-app'
 import { INTERVALO_MINUTOS, ORDEM_DIAS, ROTULO_DIA } from '@/constants/barbearia'
@@ -26,6 +27,7 @@ import type {
   RegistroAuditoriaPlataforma,
   SolicitacaoCadastro,
 } from '@/models/tipos'
+import { obterValorPlano } from '@/utils/pix'
 import { formatarTelefone } from '@/utils/telefone'
 
 interface ServicoForm {
@@ -95,6 +97,15 @@ export function PainelPlataforma({
   const [solicitacoes, setSolicitacoes] = useState<SolicitacaoCadastro[]>(solicitacoesIniciais)
   const [processandoSolicitacaoId, setProcessandoSolicitacaoId] = useState<string | null>(null)
   const [solicitacaoEmAprovacaoId, setSolicitacaoEmAprovacaoId] = useState<string | null>(null)
+  const [qrSolicitacaoId, setQrSolicitacaoId] = useState<string | null>(null)
+  const [pixChave, setPixChave] = useState(
+    process.env.NEXT_PUBLIC_BARBERGOLD_PIX_CHAVE?.trim() ?? '',
+  )
+  const [pixTitular, setPixTitular] = useState(
+    process.env.NEXT_PUBLIC_BARBERGOLD_PIX_TITULAR?.trim() ?? 'BarberGold',
+  )
+  const [pixCidade, setPixCidade] = useState('BRASIL')
+  const [pixValor, setPixValor] = useState('')
   const [gerenciandoId, setGerenciandoId] = useState<string | null>(null)
   const [criada, setCriada] = useState<Barbearia | null>(null)
 
@@ -485,35 +496,129 @@ export function PainelPlataforma({
                   </div>
 
                   {pendente ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      {!sol.pagamentoConfirmado ? (
+                    <div className="flex flex-col gap-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {!sol.pagamentoConfirmado ? (
+                          <>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                if (qrSolicitacaoId === sol.id) {
+                                  setQrSolicitacaoId(null)
+                                  return
+                                }
+                                const valorSugerido = obterValorPlano(sol.planoInteresse)
+                                setPixValor(valorSugerido ? valorSugerido.toFixed(2) : '')
+                                setQrSolicitacaoId(sol.id)
+                              }}
+                            >
+                              {qrSolicitacaoId === sol.id ? 'Fechar QR Code Pix' : 'Gerar QR Code Pix'}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={processando}
+                              onClick={() => void confirmarPagamentoSolicitacao(sol.id)}
+                            >
+                              {processando ? 'Confirmando…' : 'Confirmar pagamento'}
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={processando}
+                            onClick={() => prepararAprovacaoSolicitacao(sol)}
+                          >
+                            Aprovar e criar barbearia
+                          </Button>
+                        )}
                         <Button
                           type="button"
                           size="sm"
+                          variant="outline"
                           disabled={processando}
-                          onClick={() => void confirmarPagamentoSolicitacao(sol.id)}
+                          onClick={() => void rejeitarSolicitacao(sol.id)}
                         >
-                          {processando ? 'Confirmando…' : 'Confirmar pagamento'}
+                          Rejeitar
                         </Button>
-                      ) : (
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={processando}
-                          onClick={() => prepararAprovacaoSolicitacao(sol)}
-                        >
-                          Aprovar e criar barbearia
-                        </Button>
-                      )}
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={processando}
-                        onClick={() => void rejeitarSolicitacao(sol.id)}
-                      >
-                        Rejeitar
-                      </Button>
+                      </div>
+
+                      {qrSolicitacaoId === sol.id && !sol.pagamentoConfirmado ? (
+                        <div className="grid gap-4 rounded-xl border border-brand-gold/35 bg-card/80 p-4 md:grid-cols-2">
+                          <div className="flex flex-col gap-2.5">
+                            <p className="font-heading text-xs font-semibold text-brand-gold">
+                              Dados da cobrança Pix · Protocolo #{sol.id.slice(0, 8).toUpperCase()}
+                            </p>
+                            <label className="flex flex-col gap-1 text-xs">
+                              Chave Pix (CPF, CNPJ, e-mail, celular ou aleatória)
+                              <input
+                                className={classeCampo}
+                                placeholder="Informe a chave Pix da BarberGold"
+                                value={pixChave}
+                                onChange={(e) => setPixChave(e.target.value)}
+                              />
+                            </label>
+                            <div className="grid grid-cols-2 gap-2">
+                              <label className="flex flex-col gap-1 text-xs">
+                                Titular / Recebedor
+                                <input
+                                  className={classeCampo}
+                                  value={pixTitular}
+                                  onChange={(e) => setPixTitular(e.target.value)}
+                                />
+                              </label>
+                              <label className="flex flex-col gap-1 text-xs">
+                                Cidade
+                                <input
+                                  className={classeCampo}
+                                  value={pixCidade}
+                                  onChange={(e) => setPixCidade(e.target.value)}
+                                />
+                              </label>
+                            </div>
+                            <label className="flex flex-col gap-1 text-xs">
+                              Valor (R$)
+                              <input
+                                className={classeCampo}
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                placeholder="Ex.: 49.90"
+                                value={pixValor}
+                                onChange={(e) => setPixValor(e.target.value)}
+                              />
+                            </label>
+                            <p className="text-[11px] text-muted-foreground">
+                              Envie o QR Code ou o código Copia e Cola ao responsável. Após receber
+                              o comprovante, clique em <strong>Confirmar pagamento</strong>.
+                            </p>
+                          </div>
+
+                          <div className="flex items-center justify-center">
+                            {pixChave.trim() ? (
+                              <QrCodePix
+                                chave={pixChave}
+                                titular={pixTitular}
+                                cidade={pixCidade}
+                                valor={
+                                  pixValor.trim() ? Number(pixValor.replace(',', '.')) : undefined
+                                }
+                                txid={`BG${sol.id.slice(0, 8).toUpperCase()}`}
+                                compacto
+                              />
+                            ) : (
+                              <div className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+                                Preencha a <strong>Chave Pix</strong> ao lado (ou configure{' '}
+                                <code>NEXT_PUBLIC_BARBERGOLD_PIX_CHAVE</code> no ambiente) para
+                                gerar o QR Code.
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ) : null}
                     </div>
                   ) : null}
                 </div>
