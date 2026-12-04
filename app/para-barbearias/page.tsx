@@ -181,10 +181,10 @@ export default function PaginaComercialBarberGold() {
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             <Link
-              href="/b/romulo-barber"
+              href="/cadastro"
               className="font-heading inline-flex h-9 items-center justify-center rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-3 text-[11px] font-bold tracking-wide whitespace-nowrap text-primary-foreground uppercase shadow-sm transition duration-200 hover:brightness-105 sm:h-11 sm:px-6 sm:text-xs"
             >
-              Teste grátis
+              Solicitar cadastro
             </Link>
             <Link
               href="/entrar"

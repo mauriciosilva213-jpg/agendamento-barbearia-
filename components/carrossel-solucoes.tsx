@@ -37,7 +37,7 @@ const OFERTAS_SOLUCOES: OfertaSolucao[] = [
   {
     id: 'agendamento-online',
     etapa: 'Captação e agenda',
-    titulo: 'Agendamento online 24h',
+    titulo: 'Agendamento online',
     descricao:
       'Seu cliente escolhe serviço, profissional, data e horário pelo celular, com bloqueio automático de conflitos e consulta rápida.',
     status: 'Disponível',
