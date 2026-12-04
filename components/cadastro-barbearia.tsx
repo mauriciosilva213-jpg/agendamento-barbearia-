@@ -10,7 +10,6 @@ import {
   MessageCircle,
   Phone,
   Scissors,
-  ShieldCheck,
   Store,
   Tag,
   User,
@@ -306,18 +305,13 @@ export function FormularioCadastroBarbearia() {
   return (
     <div className="flex w-full max-w-[430px] flex-col gap-3.5 rounded-3xl border border-border bg-card p-5 shadow-md shadow-black/15 sm:p-6 lg:px-7 lg:py-5">
       <div className="flex flex-col gap-1.5">
-        <Link href="/para-barbearias" className="w-fit lg:hidden">
+        <Link href="/para-barbearias" className="mx-auto w-fit lg:hidden">
           <img
             src="/brand/barbergold-logo-horizontal.png"
             alt="BarberGold Gestão Inteligente"
             className="h-8 w-auto object-contain"
           />
         </Link>
-
-        <span className="font-heading inline-flex w-fit items-center gap-1.5 rounded-full border border-brand-gold/30 bg-surface-subtle px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-brand-gold uppercase">
-          <ShieldCheck className="h-3 w-3" />
-          Solicitação de cadastro
-        </span>
 
         <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
           Cadastre sua barbearia

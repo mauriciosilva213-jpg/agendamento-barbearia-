@@ -184,7 +184,7 @@ export default function PaginaComercialBarberGold() {
               href="/cadastro"
               className="font-heading inline-flex h-9 items-center justify-center rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-3 text-[11px] font-bold tracking-wide whitespace-nowrap text-primary-foreground uppercase shadow-sm transition duration-200 hover:brightness-105 sm:h-11 sm:px-6 sm:text-xs"
             >
-              Solicitar cadastro
+              Teste grátis
             </Link>
             <Link
               href="/entrar"
@@ -205,7 +205,8 @@ export default function PaginaComercialBarberGold() {
               Plataforma para barbearias
             </span>
             <h1 className="font-heading text-[clamp(1.875rem,3.4vw,2.75rem)] leading-[1.15] font-extrabold tracking-tight text-foreground">
-              Gestão inteligente para barbearias, com a cara da sua marca.
+              Gestão inteligente para salão de beleza, barbearias, clínica de estéticas com a cara da sua
+              marca e muito mais.
             </h1>
             <p className="text-[clamp(1rem,1.4vw,1.125rem)] leading-relaxed text-muted-foreground">
               A <strong className="font-semibold text-brand-gold">BarberGold</strong> organiza
