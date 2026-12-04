@@ -1,7 +1,6 @@
 'use client'
 
 import {
-  AlertTriangle,
   Check,
   CheckCircle2,
   Clock,
@@ -26,12 +25,6 @@ import { apenasDigitos, formatarTelefone, telefoneValido } from '@/utils/telefon
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const ROTA_CLIENTE_DEMO = '/b/romulo-barber'
 
-const PLANOS_DISPONIVEIS = [
-  { id: 'Gold Start', rotulo: 'Gold Start — R$ 49,90/mês' },
-  { id: 'Gold Pro', rotulo: 'Gold Pro — R$ 89,90/mês (Sugestão)' },
-  { id: 'Gold Premium', rotulo: 'Gold Premium — R$ 149,90/mês' },
-] as const
-
 const PIX_CHAVE = process.env.NEXT_PUBLIC_BARBERGOLD_PIX_CHAVE?.trim() ?? ''
 const PIX_TITULAR = process.env.NEXT_PUBLIC_BARBERGOLD_PIX_TITULAR?.trim() ?? 'BarberGold'
 const WHATSAPP_COMERCIAL = apenasDigitos(
@@ -53,7 +46,6 @@ export function FormularioCadastroBarbearia() {
   const [telefone, setTelefone] = useState('')
   const [email, setEmail] = useState('')
   const [nomeNegocio, setNomeNegocio] = useState('')
-  const [planoInteresse, setPlanoInteresse] = useState<string>('Gold Pro')
   const [mostrarCupom, setMostrarCupom] = useState(false)
   const [cupomInformado, setCupomInformado] = useState('')
   const [cienciaTermos, setCienciaTermos] = useState(false)
@@ -113,7 +105,6 @@ export function FormularioCadastroBarbearia() {
         telefone,
         email,
         nomeNegocio,
-        planoInteresse,
         cupomInformado: mostrarCupom ? cupomInformado : '',
         cienciaTermos,
       })
@@ -417,21 +408,6 @@ export function FormularioCadastroBarbearia() {
           </div>
         </label>
 
-        <label className="flex flex-col gap-1 text-[11px] font-medium text-muted-foreground">
-          <span>Plano de interesse</span>
-          <select
-            value={planoInteresse}
-            onChange={(event) => setPlanoInteresse(event.target.value)}
-            className="h-9.5 w-full rounded-xl border border-input bg-surface-subtle px-3 text-sm text-foreground outline-none transition focus:border-brand-gold/60 focus:ring-2 focus:ring-ring/30"
-          >
-            {PLANOS_DISPONIVEIS.map((plano) => (
-              <option key={plano.id} value={plano.id}>
-                {plano.rotulo}
-              </option>
-            ))}
-          </select>
-        </label>
-
         <div className="flex flex-col gap-1.5">
           <button
             type="button"
@@ -499,16 +475,6 @@ export function FormularioCadastroBarbearia() {
             </span>
           </label>
 
-          <div
-            role="note"
-            className="flex items-start gap-1.5 rounded-lg border border-amber-500/25 bg-amber-500/5 px-2.5 py-1.5 text-[10.5px] leading-snug text-amber-200/90"
-          >
-            <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-amber-400" />
-            <span>
-              Documentos legais pendentes de publicação oficial; o aceite definitivo só será
-              concluído antes da abertura ao público.
-            </span>
-          </div>
         </div>
 
         {erro ? (
