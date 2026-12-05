@@ -145,7 +145,7 @@ export async function salvarExpediente(
   for (const dia of ORDEM_DIAS) {
     const bloco = normalizado[dia]
     if (!bloco.aberto) {
-      normalizado[dia] = { aberto: false, inicio: null, fim: null }
+      normalizado[dia] = { aberto: false, inicio: null, fim: null, pausaInicio: null, pausaFim: null }
       continue
     }
 

@@ -14,6 +14,19 @@ import type {
   StatusSolicitacaoCadastro,
   UsuarioAdmin,
 } from '@/models/tipos'
+import type {
+  ConfiguracaoInicial,
+  DadosEtapaLocalEquipe,
+  DadosEtapaNegocio,
+  DadosEtapaServicosHorarios,
+  EtapaConfiguracaoInicial,
+  ExpedienteInicial,
+  ObjetivoInicial,
+  ProfissionalInicial,
+  ServicoInicial,
+  TamanhoEquipe,
+  TipoNegocio,
+} from '@/models/configuracao-inicial'
 import { DIAS_SEMANA } from '@/models/tipos'
 import {
   type CampoDuplicidadeCadastro,
@@ -57,6 +70,8 @@ interface LinhaExpediente {
   aberto: boolean
   inicio: string | null
   fim: string | null
+  pausa_inicio: string | null
+  pausa_fim: string | null
 }
 
 interface LinhaAgendamento {
@@ -164,6 +179,85 @@ function paraUsuarioAdmin(linha: LinhaUsuarioAdmin): UsuarioAdmin {
  * por isso TODA operação aplica filtro explícito por `barbearia_id`.
  * Só deve ser importada por código de servidor.
  */
+
+function normalizarServicosJson(valor: unknown): ServicoInicial[] {
+  if (!Array.isArray(valor)) return []
+  const lista: ServicoInicial[] = []
+  for (const item of valor) {
+    if (!item || typeof item !== 'object') continue
+    const bruto = item as Record<string, unknown>
+    const id = typeof bruto.id === 'string' ? bruto.id.trim() : ''
+    const nome = typeof bruto.nome === 'string' ? bruto.nome.trim() : ''
+    if (!id || !nome) continue
+    const duracaoRaw = bruto.duracaoMinutos
+    const precoRaw = bruto.preco
+    lista.push({
+      id,
+      nome,
+      duracaoMinutos:
+        typeof duracaoRaw === 'number' && Number.isFinite(duracaoRaw) ? duracaoRaw : null,
+      preco: typeof precoRaw === 'number' && Number.isFinite(precoRaw) ? precoRaw : null,
+    })
+  }
+  return lista
+}
+
+function normalizarExpedienteJson(valor: unknown): ExpedienteInicial | null {
+  if (!valor || typeof valor !== 'object') return null
+  return valor as ExpedienteInicial
+}
+
+function normalizarEquipeJson(valor: unknown): ProfissionalInicial[] {
+  if (!Array.isArray(valor)) return []
+  const lista: ProfissionalInicial[] = []
+  for (const item of valor) {
+    if (!item || typeof item !== 'object') continue
+    const bruto = item as Record<string, unknown>
+    const id = typeof bruto.id === 'string' ? bruto.id.trim() : ''
+    const nome = typeof bruto.nome === 'string' ? bruto.nome.trim() : ''
+    const whatsapp = typeof bruto.whatsapp === 'string' ? bruto.whatsapp.trim() : ''
+    if (!id || !nome) continue
+    lista.push({ id, nome, whatsapp })
+  }
+  return lista
+}
+
+function mapearConfiguracaoInicial(linha: {
+  barbearia_id: string
+  etapa_atual: number
+  concluida: boolean
+  tipo_negocio: string | null
+  nome_negocio: string | null
+  tamanho_equipe: string | null
+  objetivos: string[] | null
+  whatsapp_clientes?: string | null
+  endereco?: string | null
+  dono_atende?: boolean | null
+  equipe?: unknown
+  servicos?: unknown
+  expediente?: unknown
+  atualizado_em: string
+  criado_em: string
+}): ConfiguracaoInicial {
+  return {
+    barbeariaId: linha.barbearia_id,
+    etapaAtual: Math.min(4, Math.max(1, Number(linha.etapa_atual) || 1)) as EtapaConfiguracaoInicial,
+    concluida: Boolean(linha.concluida),
+    tipoNegocio: (linha.tipo_negocio as TipoNegocio | null) ?? null,
+    nomeNegocio: linha.nome_negocio,
+    tamanhoEquipe: (linha.tamanho_equipe as TamanhoEquipe | null) ?? null,
+    objetivos: (linha.objetivos ?? []) as ObjetivoInicial[],
+    whatsappClientes: linha.whatsapp_clientes ?? null,
+    endereco: linha.endereco ?? null,
+    donoAtende: linha.dono_atende ?? true,
+    profissionais: normalizarEquipeJson(linha.equipe),
+    servicos: normalizarServicosJson(linha.servicos),
+    expediente: normalizarExpedienteJson(linha.expediente),
+    atualizadoEm: linha.atualizado_em,
+    criadoEm: linha.criado_em,
+  }
+}
+
 export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
   return {
     async obterBarbeariaPorId(barbeariaId: string) {
@@ -363,7 +457,7 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
     async listarExpediente(barbeariaId: string) {
       const { data, error } = await cliente
         .from('expediente')
-        .select('dia, aberto, inicio, fim')
+        .select('dia, aberto, inicio, fim, pausa_inicio, pausa_fim')
         .eq('barbearia_id', barbeariaId)
       lancar(error)
       const expediente = {} as Expediente
@@ -372,6 +466,8 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
           aberto: linha.aberto,
           inicio: hora(linha.inicio),
           fim: hora(linha.fim),
+          pausaInicio: hora(linha.pausa_inicio),
+          pausaFim: hora(linha.pausa_fim),
         }
       }
       for (const dia of DIAS_SEMANA) {
@@ -389,6 +485,8 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
           aberto: bloco.aberto,
           inicio: bloco.aberto ? bloco.inicio : null,
           fim: bloco.aberto ? bloco.fim : null,
+          pausa_inicio: bloco.aberto ? (bloco.pausaInicio ?? null) : null,
+          pausa_fim: bloco.aberto ? (bloco.pausaFim ?? null) : null,
         }
       })
       const { error } = await cliente
@@ -751,7 +849,7 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
     },
 
     async criarSolicitacaoCadastro(
-      entrada: Omit<SolicitacaoCadastro, 'id' | 'criadoEm'>,
+      entrada: Omit<SolicitacaoCadastro, 'id' | 'criadoEm'> & { senhaHash: string },
     ): Promise<SolicitacaoCadastro> {
       const { data, error } = await cliente
         .from('solicitacoes_cadastro')
@@ -760,6 +858,7 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
           pagamento_confirmado: entrada.pagamentoConfirmado,
           nome_responsavel: entrada.nomeResponsavel,
           telefone: entrada.telefone,
+          cpf_cnpj: entrada.cpfCnpj,
           email: entrada.email,
           nome_negocio: entrada.nomeNegocio,
           slug_sugerido: entrada.slugSugerido,
@@ -767,9 +866,13 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
           cupom_informado: entrada.cupomInformado,
           termos_aceitos: entrada.termosAceitos,
           termos_pendentes_publicacao: entrada.termosPendentesPublicacao,
+          email_confirmado: entrada.emailConfirmado,
+          email_confirmado_em: entrada.emailConfirmadoEm,
+          senha_hash: entrada.senhaHash,
+          barbearia_id: entrada.barbeariaId,
         })
         .select(
-          'id, status, pagamento_confirmado, nome_responsavel, telefone, email, nome_negocio, slug_sugerido, plano_interesse, cupom_informado, termos_aceitos, termos_pendentes_publicacao, criado_em',
+          'id, status, pagamento_confirmado, nome_responsavel, telefone, cpf_cnpj, email, nome_negocio, slug_sugerido, plano_interesse, cupom_informado, termos_aceitos, termos_pendentes_publicacao, email_confirmado, email_confirmado_em, barbearia_id, criado_em',
         )
         .single()
 
@@ -797,6 +900,7 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         pagamento_confirmado: boolean
         nome_responsavel: string
         telefone: string
+        cpf_cnpj: string | null
         email: string
         nome_negocio: string
         slug_sugerido: string
@@ -804,6 +908,9 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         cupom_informado: string | null
         termos_aceitos: boolean
         termos_pendentes_publicacao: boolean
+        email_confirmado: boolean
+        email_confirmado_em: string | null
+        barbearia_id: string | null
         criado_em: string
       }
 
@@ -813,6 +920,7 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         pagamentoConfirmado: linha.pagamento_confirmado,
         nomeResponsavel: linha.nome_responsavel,
         telefone: linha.telefone,
+        cpfCnpj: linha.cpf_cnpj ?? '',
         email: linha.email,
         nomeNegocio: linha.nome_negocio,
         slugSugerido: linha.slug_sugerido,
@@ -820,6 +928,9 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         cupomInformado: linha.cupom_informado,
         termosAceitos: linha.termos_aceitos,
         termosPendentesPublicacao: linha.termos_pendentes_publicacao,
+        emailConfirmado: Boolean(linha.email_confirmado),
+        emailConfirmadoEm: linha.email_confirmado_em ?? null,
+        barbeariaId: linha.barbearia_id ?? null,
         criadoEm: linha.criado_em,
       }
     },
@@ -828,7 +939,7 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
       const { data, error } = await cliente
         .from('solicitacoes_cadastro')
         .select(
-          'id, status, pagamento_confirmado, nome_responsavel, telefone, email, nome_negocio, slug_sugerido, plano_interesse, cupom_informado, termos_aceitos, termos_pendentes_publicacao, criado_em',
+          'id, status, pagamento_confirmado, nome_responsavel, telefone, cpf_cnpj, email, nome_negocio, slug_sugerido, plano_interesse, cupom_informado, termos_aceitos, termos_pendentes_publicacao, email_confirmado, email_confirmado_em, barbearia_id, criado_em',
         )
         .order('criado_em', { ascending: false })
         .limit(Math.max(1, Math.min(200, limite)))
@@ -840,6 +951,7 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
           pagamento_confirmado: boolean
           nome_responsavel: string
           telefone: string
+          cpf_cnpj: string | null
           email: string
           nome_negocio: string
           slug_sugerido: string
@@ -847,6 +959,9 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
           cupom_informado: string | null
           termos_aceitos: boolean
           termos_pendentes_publicacao: boolean
+          email_confirmado: boolean
+          email_confirmado_em: string | null
+          barbearia_id: string | null
           criado_em: string
         }>
       ).map((linha) => ({
@@ -855,6 +970,7 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         pagamentoConfirmado: linha.pagamento_confirmado,
         nomeResponsavel: linha.nome_responsavel,
         telefone: linha.telefone,
+        cpfCnpj: linha.cpf_cnpj ?? '',
         email: linha.email,
         nomeNegocio: linha.nome_negocio,
         slugSugerido: linha.slug_sugerido,
@@ -862,6 +978,9 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         cupomInformado: linha.cupom_informado,
         termosAceitos: linha.termos_aceitos,
         termosPendentesPublicacao: linha.termos_pendentes_publicacao,
+        emailConfirmado: Boolean(linha.email_confirmado),
+        emailConfirmadoEm: linha.email_confirmado_em ?? null,
+        barbeariaId: linha.barbearia_id ?? null,
         criadoEm: linha.criado_em,
       }))
     },
@@ -870,7 +989,7 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
       const { data, error } = await cliente
         .from('solicitacoes_cadastro')
         .select(
-          'id, status, pagamento_confirmado, nome_responsavel, telefone, email, nome_negocio, slug_sugerido, plano_interesse, cupom_informado, termos_aceitos, termos_pendentes_publicacao, criado_em',
+          'id, status, pagamento_confirmado, nome_responsavel, telefone, cpf_cnpj, email, nome_negocio, slug_sugerido, plano_interesse, cupom_informado, termos_aceitos, termos_pendentes_publicacao, email_confirmado, email_confirmado_em, barbearia_id, criado_em',
         )
         .eq('id', id)
         .maybeSingle()
@@ -882,6 +1001,7 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         pagamento_confirmado: boolean
         nome_responsavel: string
         telefone: string
+        cpf_cnpj: string | null
         email: string
         nome_negocio: string
         slug_sugerido: string
@@ -889,6 +1009,9 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         cupom_informado: string | null
         termos_aceitos: boolean
         termos_pendentes_publicacao: boolean
+        email_confirmado: boolean
+        email_confirmado_em: string | null
+        barbearia_id: string | null
         criado_em: string
       }
       return {
@@ -897,6 +1020,7 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         pagamentoConfirmado: linha.pagamento_confirmado,
         nomeResponsavel: linha.nome_responsavel,
         telefone: linha.telefone,
+        cpfCnpj: linha.cpf_cnpj ?? '',
         email: linha.email,
         nomeNegocio: linha.nome_negocio,
         slugSugerido: linha.slug_sugerido,
@@ -904,6 +1028,9 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         cupomInformado: linha.cupom_informado,
         termosAceitos: linha.termos_aceitos,
         termosPendentesPublicacao: linha.termos_pendentes_publicacao,
+        emailConfirmado: Boolean(linha.email_confirmado),
+        emailConfirmadoEm: linha.email_confirmado_em ?? null,
+        barbeariaId: linha.barbearia_id ?? null,
         criadoEm: linha.criado_em,
       }
     },
@@ -923,7 +1050,7 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         })
         .eq('id', id)
         .select(
-          'id, status, pagamento_confirmado, nome_responsavel, telefone, email, nome_negocio, slug_sugerido, plano_interesse, cupom_informado, termos_aceitos, termos_pendentes_publicacao, criado_em',
+          'id, status, pagamento_confirmado, nome_responsavel, telefone, cpf_cnpj, email, nome_negocio, slug_sugerido, plano_interesse, cupom_informado, termos_aceitos, termos_pendentes_publicacao, email_confirmado, email_confirmado_em, barbearia_id, criado_em',
         )
         .single()
       lancar(error)
@@ -933,6 +1060,7 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         pagamento_confirmado: boolean
         nome_responsavel: string
         telefone: string
+        cpf_cnpj: string | null
         email: string
         nome_negocio: string
         slug_sugerido: string
@@ -940,6 +1068,9 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         cupom_informado: string | null
         termos_aceitos: boolean
         termos_pendentes_publicacao: boolean
+        email_confirmado: boolean
+        email_confirmado_em: string | null
+        barbearia_id: string | null
         criado_em: string
       }
       return {
@@ -948,6 +1079,7 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         pagamentoConfirmado: linha.pagamento_confirmado,
         nomeResponsavel: linha.nome_responsavel,
         telefone: linha.telefone,
+        cpfCnpj: linha.cpf_cnpj ?? '',
         email: linha.email,
         nomeNegocio: linha.nome_negocio,
         slugSugerido: linha.slug_sugerido,
@@ -955,6 +1087,9 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         cupomInformado: linha.cupom_informado,
         termosAceitos: linha.termos_aceitos,
         termosPendentesPublicacao: linha.termos_pendentes_publicacao,
+        emailConfirmado: Boolean(linha.email_confirmado),
+        emailConfirmadoEm: linha.email_confirmado_em ?? null,
+        barbeariaId: linha.barbearia_id ?? null,
         criadoEm: linha.criado_em,
       }
     },
@@ -971,7 +1106,7 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         })
         .eq('id', id)
         .select(
-          'id, status, pagamento_confirmado, nome_responsavel, telefone, email, nome_negocio, slug_sugerido, plano_interesse, cupom_informado, termos_aceitos, termos_pendentes_publicacao, criado_em',
+          'id, status, pagamento_confirmado, nome_responsavel, telefone, cpf_cnpj, email, nome_negocio, slug_sugerido, plano_interesse, cupom_informado, termos_aceitos, termos_pendentes_publicacao, email_confirmado, email_confirmado_em, barbearia_id, criado_em',
         )
         .single()
       lancar(error)
@@ -981,6 +1116,7 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         pagamento_confirmado: boolean
         nome_responsavel: string
         telefone: string
+        cpf_cnpj: string | null
         email: string
         nome_negocio: string
         slug_sugerido: string
@@ -988,6 +1124,9 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         cupom_informado: string | null
         termos_aceitos: boolean
         termos_pendentes_publicacao: boolean
+        email_confirmado: boolean
+        email_confirmado_em: string | null
+        barbearia_id: string | null
         criado_em: string
       }
       return {
@@ -996,6 +1135,7 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         pagamentoConfirmado: linha.pagamento_confirmado,
         nomeResponsavel: linha.nome_responsavel,
         telefone: linha.telefone,
+        cpfCnpj: linha.cpf_cnpj ?? '',
         email: linha.email,
         nomeNegocio: linha.nome_negocio,
         slugSugerido: linha.slug_sugerido,
@@ -1003,8 +1143,341 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         cupomInformado: linha.cupom_informado,
         termosAceitos: linha.termos_aceitos,
         termosPendentesPublicacao: linha.termos_pendentes_publicacao,
+        emailConfirmado: Boolean(linha.email_confirmado),
+        emailConfirmadoEm: linha.email_confirmado_em ?? null,
+        barbeariaId: linha.barbearia_id ?? null,
         criadoEm: linha.criado_em,
       }
     },
+
+    async atualizarEmailSolicitacaoCadastro(
+      id: string,
+      email: string,
+    ): Promise<SolicitacaoCadastro> {
+      const agora = new Date().toISOString()
+      const emailNorm = email.trim().toLowerCase()
+      const { data, error } = await cliente
+        .from('solicitacoes_cadastro')
+        .update({
+          email: emailNorm,
+          email_confirmado: false,
+          email_confirmado_em: null,
+          atualizado_em: agora,
+        })
+        .eq('id', id)
+        .select(
+          'id, status, pagamento_confirmado, nome_responsavel, telefone, cpf_cnpj, email, nome_negocio, slug_sugerido, plano_interesse, cupom_informado, termos_aceitos, termos_pendentes_publicacao, email_confirmado, email_confirmado_em, barbearia_id, criado_em',
+        )
+        .single()
+
+      if (error?.code === '23505') {
+        throw new ErroSolicitacaoDuplicada(
+          'Já existe um cadastro ou solicitação com este e-mail.',
+          'email',
+        )
+      }
+      lancar(error)
+      const linha = data as {
+        id: string
+        status: StatusSolicitacaoCadastro
+        pagamento_confirmado: boolean
+        nome_responsavel: string
+        telefone: string
+        cpf_cnpj: string | null
+        email: string
+        nome_negocio: string
+        slug_sugerido: string
+        plano_interesse: string | null
+        cupom_informado: string | null
+        termos_aceitos: boolean
+        termos_pendentes_publicacao: boolean
+        email_confirmado: boolean
+        email_confirmado_em: string | null
+        barbearia_id: string | null
+        criado_em: string
+      }
+      return {
+        id: linha.id,
+        status: linha.status,
+        pagamentoConfirmado: linha.pagamento_confirmado,
+        nomeResponsavel: linha.nome_responsavel,
+        telefone: linha.telefone,
+        cpfCnpj: linha.cpf_cnpj ?? '',
+        email: linha.email,
+        nomeNegocio: linha.nome_negocio,
+        slugSugerido: linha.slug_sugerido,
+        planoInteresse: linha.plano_interesse ?? null,
+        cupomInformado: linha.cupom_informado,
+        termosAceitos: linha.termos_aceitos,
+        termosPendentesPublicacao: linha.termos_pendentes_publicacao,
+        emailConfirmado: Boolean(linha.email_confirmado),
+        emailConfirmadoEm: linha.email_confirmado_em ?? null,
+        barbeariaId: linha.barbearia_id ?? null,
+        criadoEm: linha.criado_em,
+      }
+    },
+
+    async marcarEmailConfirmadoSolicitacaoCadastro(id: string): Promise<SolicitacaoCadastro> {
+      const agora = new Date().toISOString()
+      const { data, error } = await cliente
+        .from('solicitacoes_cadastro')
+        .update({
+          email_confirmado: true,
+          email_confirmado_em: agora,
+          atualizado_em: agora,
+        })
+        .eq('id', id)
+        .select(
+          'id, status, pagamento_confirmado, nome_responsavel, telefone, cpf_cnpj, email, nome_negocio, slug_sugerido, plano_interesse, cupom_informado, termos_aceitos, termos_pendentes_publicacao, email_confirmado, email_confirmado_em, barbearia_id, criado_em',
+        )
+        .single()
+      lancar(error)
+      const linha = data as {
+        id: string
+        status: StatusSolicitacaoCadastro
+        pagamento_confirmado: boolean
+        nome_responsavel: string
+        telefone: string
+        cpf_cnpj: string | null
+        email: string
+        nome_negocio: string
+        slug_sugerido: string
+        plano_interesse: string | null
+        cupom_informado: string | null
+        termos_aceitos: boolean
+        termos_pendentes_publicacao: boolean
+        email_confirmado: boolean
+        email_confirmado_em: string | null
+        barbearia_id: string | null
+        criado_em: string
+      }
+      return {
+        id: linha.id,
+        status: linha.status,
+        pagamentoConfirmado: linha.pagamento_confirmado,
+        nomeResponsavel: linha.nome_responsavel,
+        telefone: linha.telefone,
+        cpfCnpj: linha.cpf_cnpj ?? '',
+        email: linha.email,
+        nomeNegocio: linha.nome_negocio,
+        slugSugerido: linha.slug_sugerido,
+        planoInteresse: linha.plano_interesse ?? null,
+        cupomInformado: linha.cupom_informado,
+        termosAceitos: linha.termos_aceitos,
+        termosPendentesPublicacao: linha.termos_pendentes_publicacao,
+        emailConfirmado: Boolean(linha.email_confirmado),
+        emailConfirmadoEm: linha.email_confirmado_em ?? null,
+        barbeariaId: linha.barbearia_id ?? null,
+        criadoEm: linha.criado_em,
+      }
+    },
+
+
+    async obterSenhaHashSolicitacaoCadastro(id: string): Promise<string | null> {
+      const { data, error } = await cliente
+        .from('solicitacoes_cadastro')
+        .select('senha_hash')
+        .eq('id', id)
+        .maybeSingle()
+      lancar(error)
+      const hash = (data as { senha_hash?: string | null } | null)?.senha_hash
+      return hash?.trim() ? hash : null
+    },
+
+    async vincularBarbeariaSolicitacaoCadastro(
+      id: string,
+      barbeariaId: string,
+    ): Promise<SolicitacaoCadastro> {
+      const agora = new Date().toISOString()
+      const { data, error } = await cliente
+        .from('solicitacoes_cadastro')
+        .update({
+          barbearia_id: barbeariaId,
+          status: 'aprovada',
+          pagamento_confirmado: true,
+          pagamento_confirmado_em: agora,
+          atualizado_em: agora,
+        })
+        .eq('id', id)
+        .select(
+          'id, status, pagamento_confirmado, nome_responsavel, telefone, cpf_cnpj, email, nome_negocio, slug_sugerido, plano_interesse, cupom_informado, termos_aceitos, termos_pendentes_publicacao, email_confirmado, email_confirmado_em, barbearia_id, criado_em',
+        )
+        .single()
+      lancar(error)
+      const linha = data as {
+        id: string
+        status: StatusSolicitacaoCadastro
+        pagamento_confirmado: boolean
+        nome_responsavel: string
+        telefone: string
+        cpf_cnpj: string | null
+        email: string
+        nome_negocio: string
+        slug_sugerido: string
+        plano_interesse: string | null
+        cupom_informado: string | null
+        termos_aceitos: boolean
+        termos_pendentes_publicacao: boolean
+        email_confirmado: boolean
+        email_confirmado_em: string | null
+        barbearia_id: string | null
+        criado_em: string
+      }
+      return {
+        id: linha.id,
+        status: linha.status,
+        pagamentoConfirmado: linha.pagamento_confirmado,
+        nomeResponsavel: linha.nome_responsavel,
+        telefone: linha.telefone,
+        cpfCnpj: linha.cpf_cnpj ?? '',
+        email: linha.email,
+        nomeNegocio: linha.nome_negocio,
+        slugSugerido: linha.slug_sugerido,
+        planoInteresse: linha.plano_interesse ?? null,
+        cupomInformado: linha.cupom_informado,
+        termosAceitos: linha.termos_aceitos,
+        termosPendentesPublicacao: linha.termos_pendentes_publicacao,
+        emailConfirmado: Boolean(linha.email_confirmado),
+        emailConfirmadoEm: linha.email_confirmado_em ?? null,
+        barbeariaId: linha.barbearia_id ?? null,
+        criadoEm: linha.criado_em,
+      }
+    },
+
+
+    async obterConfiguracaoInicial(barbeariaId: string): Promise<ConfiguracaoInicial | null> {
+      const { data, error } = await cliente
+        .from('configuracao_inicial')
+        .select(
+          'barbearia_id, etapa_atual, concluida, tipo_negocio, nome_negocio, tamanho_equipe, objetivos, whatsapp_clientes, endereco, dono_atende, equipe, servicos, expediente, atualizado_em, criado_em',
+        )
+        .eq('barbearia_id', barbeariaId)
+        .maybeSingle()
+      if (error && (error.code === '42P01' || error.code === 'PGRST205')) {
+        console.warn('[configuracao_inicial] Tabela pendente de migration local.')
+        return null
+      }
+      lancar(error)
+      if (!data) return null
+      return mapearConfiguracaoInicial(data as Parameters<typeof mapearConfiguracaoInicial>[0])
+    },
+
+    async salvarEtapaNegocioConfiguracaoInicial(
+      barbeariaId: string,
+      dados: DadosEtapaNegocio,
+    ): Promise<ConfiguracaoInicial> {
+      const agora = new Date().toISOString()
+      const { data: existente, error: erroLeitura } = await cliente
+        .from('configuracao_inicial')
+        .select('etapa_atual, concluida')
+        .eq('barbearia_id', barbeariaId)
+        .maybeSingle()
+      if (erroLeitura && erroLeitura.code !== '42P01' && erroLeitura.code !== 'PGRST205') {
+        lancar(erroLeitura)
+      }
+      const etapaExistente = Number(
+        (existente as { etapa_atual?: number } | null)?.etapa_atual ?? 1,
+      )
+      const concluidaExistente = Boolean(
+        (existente as { concluida?: boolean } | null)?.concluida,
+      )
+      const { data, error } = await cliente
+        .from('configuracao_inicial')
+        .upsert(
+          {
+            barbearia_id: barbeariaId,
+            etapa_atual: etapaExistente > 2 ? etapaExistente : 2,
+            concluida: concluidaExistente,
+            tipo_negocio: dados.tipoNegocio,
+            nome_negocio: dados.nomeNegocio.trim(),
+            tamanho_equipe: dados.tamanhoEquipe,
+            objetivos: dados.objetivos,
+            atualizado_em: agora,
+          },
+          { onConflict: 'barbearia_id' },
+        )
+        .select(
+          'barbearia_id, etapa_atual, concluida, tipo_negocio, nome_negocio, tamanho_equipe, objetivos, whatsapp_clientes, endereco, dono_atende, equipe, servicos, expediente, atualizado_em, criado_em',
+        )
+        .single()
+      lancar(error)
+      return mapearConfiguracaoInicial(data as Parameters<typeof mapearConfiguracaoInicial>[0])
+    },
+
+
+    async salvarEtapaLocalEquipeConfiguracaoInicial(
+      barbeariaId: string,
+      dados: DadosEtapaLocalEquipe,
+    ): Promise<ConfiguracaoInicial> {
+      const agora = new Date().toISOString()
+      const { data: existente, error: erroLeitura } = await cliente
+        .from('configuracao_inicial')
+        .select('etapa_atual')
+        .eq('barbearia_id', barbeariaId)
+        .maybeSingle()
+      lancar(erroLeitura)
+      const etapaExistente = Number(
+        (existente as { etapa_atual?: number } | null)?.etapa_atual ?? 3,
+      )
+      const { data, error } = await cliente
+        .from('configuracao_inicial')
+        .update({
+          etapa_atual: etapaExistente > 3 ? etapaExistente : 3,
+          whatsapp_clientes: dados.whatsappClientes.trim() || null,
+          endereco: dados.endereco.trim() || null,
+          dono_atende: dados.donoAtende,
+          equipe: dados.profissionais,
+          atualizado_em: agora,
+        })
+        .eq('barbearia_id', barbeariaId)
+        .select(
+          'barbearia_id, etapa_atual, concluida, tipo_negocio, nome_negocio, tamanho_equipe, objetivos, whatsapp_clientes, endereco, dono_atende, equipe, servicos, expediente, atualizado_em, criado_em',
+        )
+        .single()
+      lancar(error)
+      return mapearConfiguracaoInicial(data as Parameters<typeof mapearConfiguracaoInicial>[0])
+    },
+
+
+    async salvarEtapaServicosHorariosConfiguracaoInicial(
+      barbeariaId: string,
+      dados: DadosEtapaServicosHorarios,
+    ): Promise<ConfiguracaoInicial> {
+      const agora = new Date().toISOString()
+      const { data, error } = await cliente
+        .from('configuracao_inicial')
+        .update({
+          etapa_atual: 4,
+          servicos: dados.servicos,
+          expediente: dados.expediente,
+          atualizado_em: agora,
+        })
+        .eq('barbearia_id', barbeariaId)
+        .select(
+          'barbearia_id, etapa_atual, concluida, tipo_negocio, nome_negocio, tamanho_equipe, objetivos, whatsapp_clientes, endereco, dono_atende, equipe, servicos, expediente, atualizado_em, criado_em',
+        )
+        .single()
+      lancar(error)
+      return mapearConfiguracaoInicial(data as Parameters<typeof mapearConfiguracaoInicial>[0])
+    },
+
+    async concluirConfiguracaoInicial(barbeariaId: string): Promise<ConfiguracaoInicial> {
+      const agora = new Date().toISOString()
+      const { data, error } = await cliente
+        .from('configuracao_inicial')
+        .update({
+          etapa_atual: 4,
+          concluida: true,
+          atualizado_em: agora,
+        })
+        .eq('barbearia_id', barbeariaId)
+        .select(
+          'barbearia_id, etapa_atual, concluida, tipo_negocio, nome_negocio, tamanho_equipe, objetivos, whatsapp_clientes, endereco, dono_atende, equipe, servicos, expediente, atualizado_em, criado_em',
+        )
+        .single()
+      lancar(error)
+      return mapearConfiguracaoInicial(data as Parameters<typeof mapearConfiguracaoInicial>[0])
+    },
+
   }
 }

@@ -88,6 +88,11 @@ export interface ExpedienteDia {
   aberto: boolean
   inicio: string | null
   fim: string | null
+  /** Intervalo em que a agenda não oferece horários. Ausente quando não há pausa. */
+  pausaInicio?: string | null
+  pausaFim?: string | null
+  /** false quando o usuário desligou a pausa. Ausente nos cadastros anteriores. */
+  pausaAtiva?: boolean
 }
 
 export interface Configuracao {
@@ -182,7 +187,9 @@ export type StatusSolicitacaoCadastro = 'pendente_aprovacao' | 'aprovada' | 'rej
 export interface SolicitacaoCadastroInput {
   nomeResponsavel: string
   telefone: string
+  cpfCnpj: string
   email: string
+  senha: string
   nomeNegocio: string
   planoInteresse?: string
   cupomInformado?: string
@@ -195,6 +202,7 @@ export interface SolicitacaoCadastro {
   pagamentoConfirmado: boolean
   nomeResponsavel: string
   telefone: string
+  cpfCnpj: string
   email: string
   nomeNegocio: string
   slugSugerido: string
@@ -202,6 +210,9 @@ export interface SolicitacaoCadastro {
   cupomInformado: string | null
   termosAceitos: boolean
   termosPendentesPublicacao: boolean
+  emailConfirmado: boolean
+  emailConfirmadoEm: string | null
+  barbeariaId: string | null
   criadoEm: string
 }
 

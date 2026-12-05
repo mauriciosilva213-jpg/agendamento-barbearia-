@@ -12,6 +12,12 @@ import type {
   StatusSolicitacaoCadastro,
   UsuarioAdmin,
 } from '@/models/tipos'
+import type {
+  ConfiguracaoInicial,
+  DadosEtapaLocalEquipe,
+  DadosEtapaNegocio,
+  DadosEtapaServicosHorarios,
+} from '@/models/configuracao-inicial'
 
 export type Expediente = Configuracao['expediente']
 
@@ -144,7 +150,7 @@ export interface Repositorio {
     slugSugerido: string
   }): Promise<Extract<CampoDuplicidadeCadastro, 'nome_negocio' | 'slug'> | null>
   criarSolicitacaoCadastro(
-    entrada: Omit<SolicitacaoCadastro, 'id' | 'criadoEm'>,
+    entrada: Omit<SolicitacaoCadastro, 'id' | 'criadoEm'> & { senhaHash: string },
   ): Promise<SolicitacaoCadastro>
   listarSolicitacoesCadastro(limite?: number): Promise<SolicitacaoCadastro[]>
   obterSolicitacaoCadastroPorId(id: string): Promise<SolicitacaoCadastro | null>
@@ -153,4 +159,24 @@ export interface Repositorio {
     id: string,
     status: StatusSolicitacaoCadastro,
   ): Promise<SolicitacaoCadastro>
+  atualizarEmailSolicitacaoCadastro(id: string, email: string): Promise<SolicitacaoCadastro>
+  marcarEmailConfirmadoSolicitacaoCadastro(id: string): Promise<SolicitacaoCadastro>
+  obterSenhaHashSolicitacaoCadastro(id: string): Promise<string | null>
+  vincularBarbeariaSolicitacaoCadastro(id: string, barbeariaId: string): Promise<SolicitacaoCadastro>
+
+  // Configuração inicial (wizard pós-confirmação de e-mail)
+  obterConfiguracaoInicial(barbeariaId: string): Promise<ConfiguracaoInicial | null>
+  salvarEtapaNegocioConfiguracaoInicial(
+    barbeariaId: string,
+    dados: DadosEtapaNegocio,
+  ): Promise<ConfiguracaoInicial>
+  salvarEtapaLocalEquipeConfiguracaoInicial(
+    barbeariaId: string,
+    dados: DadosEtapaLocalEquipe,
+  ): Promise<ConfiguracaoInicial>
+  salvarEtapaServicosHorariosConfiguracaoInicial(
+    barbeariaId: string,
+    dados: DadosEtapaServicosHorarios,
+  ): Promise<ConfiguracaoInicial>
+  concluirConfiguracaoInicial(barbeariaId: string): Promise<ConfiguracaoInicial>
 }

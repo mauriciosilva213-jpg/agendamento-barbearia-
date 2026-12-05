@@ -14,6 +14,12 @@ import type {
   SolicitacaoCadastro,
   UsuarioAdmin,
 } from '@/models/tipos'
+import type {
+  ConfiguracaoInicial,
+  DadosEtapaLocalEquipe,
+  DadosEtapaNegocio,
+  DadosEtapaServicosHorarios,
+} from '@/models/configuracao-inicial'
 import {
   type CampoDuplicidadeCadastro,
   ErroConflitoHorario,
@@ -84,6 +90,8 @@ export function criarRepositorioMemoria(): RepositorioMemoria {
   ])
   const auditoriaPlataforma: RegistroAuditoriaPlataforma[] = []
   const solicitacoesCadastro: SolicitacaoCadastro[] = []
+  const senhasSolicitacaoCadastro = new Map<string, string>()
+  const configuracoesIniciais = new Map<string, ConfiguracaoInicial>()
 
   function exigirTenant(barbeariaId: string): EstadoTenant {
     const estado = tenants.get(barbeariaId)
@@ -492,12 +500,15 @@ export function criarRepositorioMemoria(): RepositorioMemoria {
         throw new ErroSolicitacaoDuplicada(undefined, duplicidade)
       }
 
+      const { senhaHash, ...resto } = entrada
       const criada: SolicitacaoCadastro = {
-        ...entrada,
+        ...resto,
+        barbeariaId: resto.barbeariaId ?? null,
         id: `sol-${Date.now()}-${solicitacoesCadastro.length + 1}`,
         criadoEm: new Date().toISOString(),
       }
       solicitacoesCadastro.unshift(criada)
+      senhasSolicitacaoCadastro.set(criada.id, senhaHash)
       return copiar(criada)
     },
 
@@ -526,5 +537,123 @@ export function criarRepositorioMemoria(): RepositorioMemoria {
       encontrada.status = status
       return copiar(encontrada)
     },
+
+    async atualizarEmailSolicitacaoCadastro(id, email): Promise<SolicitacaoCadastro> {
+      const encontrada = solicitacoesCadastro.find((item) => item.id === id)
+      if (!encontrada) throw new Error('Solicitação de cadastro não encontrada.')
+      const emailNorm = email.trim().toLowerCase()
+      const conflito = solicitacoesCadastro.find(
+        (item) =>
+          item.id !== id &&
+          item.email.trim().toLowerCase() === emailNorm &&
+          item.status !== 'rejeitada',
+      )
+      if (conflito) {
+        throw new Error('Já existe um cadastro ou solicitação com este e-mail.')
+      }
+      encontrada.email = emailNorm
+      encontrada.emailConfirmado = false
+      encontrada.emailConfirmadoEm = null
+      return copiar(encontrada)
+    },
+
+    async marcarEmailConfirmadoSolicitacaoCadastro(id): Promise<SolicitacaoCadastro> {
+      const encontrada = solicitacoesCadastro.find((item) => item.id === id)
+      if (!encontrada) throw new Error('Solicitação de cadastro não encontrada.')
+      encontrada.emailConfirmado = true
+      encontrada.emailConfirmadoEm = new Date().toISOString()
+      return copiar(encontrada)
+    },
+
+    async obterSenhaHashSolicitacaoCadastro(id): Promise<string | null> {
+      return senhasSolicitacaoCadastro.get(id) ?? null
+    },
+
+    async vincularBarbeariaSolicitacaoCadastro(id, barbeariaId): Promise<SolicitacaoCadastro> {
+      const encontrada = solicitacoesCadastro.find((item) => item.id === id)
+      if (!encontrada) throw new Error('Solicitação de cadastro não encontrada.')
+      encontrada.barbeariaId = barbeariaId
+      encontrada.status = 'aprovada'
+      encontrada.pagamentoConfirmado = true
+      return copiar(encontrada)
+    },
+
+    async obterConfiguracaoInicial(barbeariaId): Promise<ConfiguracaoInicial | null> {
+      const atual = configuracoesIniciais.get(barbeariaId)
+      return atual ? copiar(atual) : null
+    },
+
+    async salvarEtapaServicosHorariosConfiguracaoInicial(barbeariaId, dados): Promise<ConfiguracaoInicial> {
+      const agora = new Date().toISOString()
+      const atual = configuracoesIniciais.get(barbeariaId)
+      if (!atual) throw new Error('Conclua as etapas anteriores antes de continuar.')
+      const salva: ConfiguracaoInicial = {
+        ...atual,
+        etapaAtual: 4,
+        servicos: dados.servicos.map((item) => ({ ...item })),
+        expediente: structuredClone(dados.expediente),
+        atualizadoEm: agora,
+      }
+      configuracoesIniciais.set(barbeariaId, salva)
+      return copiar(salva)
+    },
+
+    async salvarEtapaLocalEquipeConfiguracaoInicial(barbeariaId, dados): Promise<ConfiguracaoInicial> {
+      const agora = new Date().toISOString()
+      const atual = configuracoesIniciais.get(barbeariaId)
+      if (!atual) throw new Error('Conclua a etapa Negócio antes de continuar.')
+      const salva: ConfiguracaoInicial = {
+        ...atual,
+        etapaAtual: atual.etapaAtual > 3 ? atual.etapaAtual : 3,
+        whatsappClientes: dados.whatsappClientes.trim() || null,
+        endereco: dados.endereco.trim() || null,
+        donoAtende: dados.donoAtende,
+        profissionais: dados.profissionais.map((item) => ({ ...item })),
+        servicos: atual.servicos ? atual.servicos.map((item) => ({ ...item })) : [],
+        expediente: atual.expediente ? structuredClone(atual.expediente) : null,
+        atualizadoEm: agora,
+      }
+      configuracoesIniciais.set(barbeariaId, salva)
+      return copiar(salva)
+    },
+
+    async salvarEtapaNegocioConfiguracaoInicial(barbeariaId, dados): Promise<ConfiguracaoInicial> {
+      const agora = new Date().toISOString()
+      const atual = configuracoesIniciais.get(barbeariaId)
+      const salva: ConfiguracaoInicial = {
+        barbeariaId,
+        etapaAtual: atual && atual.etapaAtual > 2 ? atual.etapaAtual : 2,
+        concluida: atual?.concluida ?? false,
+        tipoNegocio: dados.tipoNegocio,
+        nomeNegocio: dados.nomeNegocio.trim(),
+        tamanhoEquipe: dados.tamanhoEquipe,
+        objetivos: [...dados.objetivos],
+        whatsappClientes: atual?.whatsappClientes ?? null,
+        endereco: atual?.endereco ?? null,
+        donoAtende: atual?.donoAtende ?? true,
+        profissionais: atual?.profissionais ? [...atual.profissionais] : [],
+        servicos: atual?.servicos ? atual.servicos.map((item) => ({ ...item })) : [],
+        expediente: atual?.expediente ? structuredClone(atual.expediente) : null,
+        atualizadoEm: agora,
+        criadoEm: atual?.criadoEm ?? agora,
+      }
+      configuracoesIniciais.set(barbeariaId, salva)
+      return copiar(salva)
+    },
+
+    async concluirConfiguracaoInicial(barbeariaId): Promise<ConfiguracaoInicial> {
+      const agora = new Date().toISOString()
+      const atual = configuracoesIniciais.get(barbeariaId)
+      if (!atual) throw new Error('Conclua as etapas anteriores antes de criar o painel.')
+      const salva: ConfiguracaoInicial = {
+        ...atual,
+        etapaAtual: 4,
+        concluida: true,
+        atualizadoEm: agora,
+      }
+      configuracoesIniciais.set(barbeariaId, salva)
+      return copiar(salva)
+    },
+
   }
 }

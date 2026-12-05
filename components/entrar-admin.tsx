@@ -15,12 +15,16 @@ interface OpcaoBarbearia {
 export function FormularioEntrarAdmin({
   barbeariaInicialSlug,
   rotaCliente,
+  emailInicial,
+  emailRecemConfirmado = false,
 }: {
   barbeariaInicialSlug?: string
   rotaCliente: string
+  emailInicial?: string
+  emailRecemConfirmado?: boolean
 }) {
   const router = useRouter()
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(emailInicial ?? '')
   const [senha, setSenha] = useState('')
   const [mostrarSenha, setMostrarSenha] = useState(false)
   const [enviando, setEnviando] = useState(false)
@@ -81,6 +85,14 @@ export function FormularioEntrarAdmin({
           Use o e-mail e a senha de administrador cadastrados para acessar o painel da sua
           barbearia.
         </p>
+        {emailRecemConfirmado ? (
+          <p
+            role="status"
+            className="rounded-xl border border-brand-gold/35 bg-surface-subtle px-3 py-2 text-xs leading-relaxed text-foreground"
+          >
+            E-mail confirmado com sucesso. Entre com suas credenciais para abrir o painel.
+          </p>
+        ) : null}
       </div>
 
       <form className="flex flex-col gap-4" onSubmit={aoEnviar}>

@@ -1,95 +1,215 @@
 'use client'
 
-import { CheckCircle2, Clock, Phone, Scissors, User } from 'lucide-react'
+import {
+  ArrowRight,
+  CheckCircleIcon,
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  Scissors,
+  Store,
+  Tag,
+  User,
+} from 'lucide-react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
-import { solicitarCadastroBarbearia, verificarNomeNegocioDisponivel } from '@/app/acoes'
-import { CardCadastroNegocio } from '@/components/card-cadastro-negocio'
+import {
+  solicitarCadastroBarbearia,
+  atualizarEmailSolicitacaoCadastro,
+} from '@/app/acoes'
+import { CardConfirmacaoEmail } from '@/components/card-confirmacao-email'
 import type { SolicitacaoCadastro } from '@/models/tipos'
-import { apenasDigitos, formatarTelefone, telefoneValido } from '@/utils/telefone'
+import { apenasDigitos, telefoneValido } from '@/utils/telefone'
 
+const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const ROTA_CLIENTE_DEMO = '/b/romulo-barber'
 
-const MENSAGENS_NOME_INVALIDO: Record<'invalido' | 'reservado', string> = {
-  invalido:
-    'O nome do negócio precisa gerar um identificador válido (mínimo 3 letras ou números).',
-  reservado: 'Este nome de negócio utiliza um identificador reservado pela plataforma.',
+const CLASSE_CAMPO =
+  'h-9.5 w-full rounded-xl border bg-surface-subtle pr-3 pl-9.5 text-sm text-foreground placeholder:text-text-subtle outline-none transition focus:ring-2'
+
+function classeCampo(temErro: boolean): string {
+  return `${CLASSE_CAMPO} ${
+    temErro
+      ? 'border-destructive focus:border-destructive focus:ring-destructive/30'
+      : 'border-input focus:border-brand-gold/60 focus:ring-ring/30'
+  }`
 }
 
 function formatarCelularInput(valor: string): string {
   const digitos = apenasDigitos(valor).slice(0, 11)
   if (digitos.length <= 2) return digitos
-  if (digitos.length <= 6) return `(${digitos.slice(0, 2)}) ${digitos.slice(2)}`
+  if (digitos.length <= 6) return `${digitos.slice(0, 2)} ${digitos.slice(2)}`
   if (digitos.length <= 10) {
-    return `(${digitos.slice(0, 2)}) ${digitos.slice(2, 6)}-${digitos.slice(6)}`
+    return `${digitos.slice(0, 2)} ${digitos.slice(2, 6)} ${digitos.slice(6)}`
   }
-  return `(${digitos.slice(0, 2)}) ${digitos.slice(2, 7)}-${digitos.slice(7)}`
+  return `${digitos.slice(0, 2)} ${digitos.slice(2, 7)} ${digitos.slice(7)}`
+}
+
+function formatarCpfCnpjInput(valor: string): string {
+  const digitos = apenasDigitos(valor).slice(0, 14)
+  if (digitos.length <= 11) {
+    if (digitos.length <= 3) return digitos
+    if (digitos.length <= 6) return `${digitos.slice(0, 3)}.${digitos.slice(3)}`
+    if (digitos.length <= 9) return `${digitos.slice(0, 3)}.${digitos.slice(3, 6)}.${digitos.slice(6)}`
+    return `${digitos.slice(0, 3)}.${digitos.slice(3, 6)}.${digitos.slice(6, 9)}-${digitos.slice(9)}`
+  }
+  if (digitos.length <= 12) return `${digitos.slice(0, 2)}.${digitos.slice(2, 5)}.${digitos.slice(5, 8)}/${digitos.slice(8)}`
+  return `${digitos.slice(0, 2)}.${digitos.slice(2, 5)}.${digitos.slice(5, 8)}/${digitos.slice(8, 12)}-${digitos.slice(12)}`
 }
 
 export function FormularioCadastroBarbearia() {
-  const [etapa, setEtapa] = useState<'contato' | 'negocio'>('contato')
   const [nomeResponsavel, setNomeResponsavel] = useState('')
   const [telefone, setTelefone] = useState('')
-  const [erro, setErro] = useState('')
-  const [solicitacaoCriada, setSolicitacaoCriada] = useState<SolicitacaoCadastro | null>(null)
+  const [cpfCnpj, setCpfCnpj] = useState('')
+  const [email, setEmail] = useState('')
+  // A senha é validada no formulário; ainda não existe coluna no banco para guardá-la.
+  const [senha, setSenha] = useState('')
+  const [mostrarSenha, setMostrarSenha] = useState(false)
+  const [mostrarCupom, setMostrarCupom] = useState(false)
+  const [cupom, setCupom] = useState('')
+  const [aceitouTermos, setAceitouTermos] = useState(false)
 
-  function avancarParaNegocio(event: React.FormEvent<HTMLFormElement>) {
+  const [erroResponsavel, setErroResponsavel] = useState('')
+  const [erroTelefone, setErroTelefone] = useState('')
+  const [erroCpfCnpj, setErroCpfCnpj] = useState('')
+  const [erroEmail, setErroEmail] = useState('')
+  const [erroSenha, setErroSenha] = useState('')
+  const [erroTermos, setErroTermos] = useState('')
+  const [erroGeral, setErroGeral] = useState('')
+  const [enviando, setEnviando] = useState(false)
+  const [solicitacaoCriada, setSolicitacaoCriada] = useState<SolicitacaoCadastro | null>(null)
+  const [solicitacaoIdEdicaoEmail, setSolicitacaoIdEdicaoEmail] = useState<string | null>(null)
+  const router = useRouter()
+
+  async function aoEnviar(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const resp = nomeResponsavel.trim()
-    if (resp.length < 3 || resp.length > 120) {
-      setErro('Informe o nome completo do responsável (entre 3 e 120 caracteres).')
+    if (enviando) return
+
+    const respLimpo = nomeResponsavel.trim()
+    const cpfCnpjDigitos = apenasDigitos(cpfCnpj)
+    const negocioInterno = `negocio-${cpfCnpjDigitos}`
+    const emailLimpo = email.trim().toLowerCase()
+
+    const editandoEmail = Boolean(solicitacaoIdEdicaoEmail)
+    const novoErroResp = editandoEmail
+      ? ''
+      : respLimpo.length < 3 || respLimpo.length > 120
+        ? 'Informe seu nome (entre 3 e 120 caracteres).'
+        : ''
+    const novoErroTel = editandoEmail
+      ? ''
+      : !telefoneValido(telefone)
+        ? 'Informe um celular válido com DDD (10 ou 11 dígitos).'
+        : ''
+    const novoErroCpfCnpj = editandoEmail
+      ? ''
+      : cpfCnpjDigitos.length === 11 || cpfCnpjDigitos.length === 14
+        ? ''
+        : 'Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.'
+    const novoErroEmail =
+      !REGEX_EMAIL.test(emailLimpo) || emailLimpo.length > 160 ? 'Informe um e-mail válido.' : ''
+    const temNumero = /\d/.test(senha)
+    const temSimbolo = /[^A-Za-z0-9]/.test(senha)
+    const novoErroSenha = editandoEmail
+      ? ''
+      : senha.length < 8 || !temNumero || !temSimbolo
+        ? 'A senha deve ter 8 ou mais caracteres, 1 número e 1 símbolo.'
+        : ''
+    const novoErroTermos = editandoEmail
+      ? ''
+      : aceitouTermos
+        ? ''
+        : 'Você precisa aceitar o termo de uso e a política de privacidade.'
+
+    setErroResponsavel(novoErroResp)
+    setErroTelefone(novoErroTel)
+    setErroCpfCnpj(novoErroCpfCnpj)
+    setErroEmail(novoErroEmail)
+    setErroSenha(novoErroSenha)
+    setErroTermos(novoErroTermos)
+    setErroGeral('')
+
+    if (
+      novoErroResp ||
+      novoErroTel ||
+      novoErroCpfCnpj ||
+      novoErroEmail ||
+      novoErroSenha ||
+      novoErroTermos
+    ) {
       return
     }
-    if (!telefoneValido(telefone)) {
-      setErro('Informe um celular válido com DDD (10 ou 11 dígitos).')
-      return
+
+    setEnviando(true)
+    try {
+      if (solicitacaoIdEdicaoEmail) {
+        const resultado = await atualizarEmailSolicitacaoCadastro(
+          solicitacaoIdEdicaoEmail,
+          emailLimpo,
+        )
+        if (!resultado.ok) {
+          setErroGeral(resultado.mensagem)
+          return
+        }
+        setSolicitacaoIdEdicaoEmail(null)
+        setSolicitacaoCriada(resultado.valor)
+        return
+      }
+
+      const resultado = await solicitarCadastroBarbearia({
+        nomeResponsavel: respLimpo,
+        telefone,
+        cpfCnpj: cpfCnpjDigitos,
+        email: emailLimpo,
+        senha,
+        nomeNegocio: negocioInterno,
+        cupomInformado: mostrarCupom ? cupom.trim() : '',
+        cienciaTermos: aceitouTermos,
+      })
+
+      if (!resultado.ok) {
+        setErroGeral(resultado.mensagem)
+        return
+      }
+
+      setSolicitacaoCriada(resultado.valor)
+    } catch {
+      setErroGeral('Não foi possível registrar sua solicitação agora. Tente novamente em instantes.')
+    } finally {
+      setEnviando(false)
     }
-    setErro('')
-    setEtapa('negocio')
   }
 
   if (solicitacaoCriada) {
-    return <ConfirmacaoSolicitacao solicitacao={solicitacaoCriada} />
-  }
-
-  if (etapa === 'negocio') {
     return (
-      <CardCadastroNegocio
-        onVoltar={() => setEtapa('contato')}
-        onEnviar={async ({ nomeNegocio, email, cupom, aceitouTermos }) => {
-          const verificacao = await verificarNomeNegocioDisponivel(nomeNegocio)
-          if (!verificacao.disponivel) {
-            if (verificacao.motivo === 'invalido' || verificacao.motivo === 'reservado') {
-              return { erroGeral: MENSAGENS_NOME_INVALIDO[verificacao.motivo] }
-            }
-            return { nomeEmUso: true }
-          }
-
-          const resultado = await solicitarCadastroBarbearia({
-            nomeResponsavel: nomeResponsavel.trim(),
-            telefone,
-            email,
-            nomeNegocio,
-            cupomInformado: cupom,
-            cienciaTermos: aceitouTermos,
-          })
-
-          if (!resultado.ok) {
-            return { erroGeral: resultado.mensagem }
-          }
-
-          setSolicitacaoCriada(resultado.valor)
-          return {}
+      <CardConfirmacaoEmail
+        solicitacao={solicitacaoCriada}
+        onTrocarEmail={() => {
+          setEmail(solicitacaoCriada.email)
+          setSolicitacaoIdEdicaoEmail(solicitacaoCriada.id)
+          setSolicitacaoCriada(null)
+          setErroGeral('')
+          setErroEmail('')
+        }}
+        onSair={() => {
+          setSolicitacaoCriada(null)
+          setSolicitacaoIdEdicaoEmail(null)
+          router.push('/para-barbearias')
         }}
       />
     )
   }
 
   return (
-    <div className="flex w-full max-w-[430px] flex-col gap-3.5 rounded-3xl border border-border bg-card p-5 shadow-md shadow-black/15 sm:p-6 lg:px-7 lg:py-5">
-      <div className="flex flex-col gap-1.5">
-        <Link href="/para-barbearias" className="mx-auto w-fit lg:hidden">
+    <section
+      aria-labelledby="titulo-venha-fazer-parte"
+      className="flex w-full max-w-[430px] flex-col gap-3.5 rounded-3xl border border-border bg-card p-5 shadow-md shadow-black/15 sm:p-6 lg:px-7 lg:py-5"
+    >
+      <header className="flex flex-col items-center gap-1 text-center">
+        <Link href="/para-barbearias" className="w-fit lg:hidden">
           <img
             src="/brand/barbergold-logo-horizontal.png"
             alt="BarberGold Gestão Inteligente"
@@ -97,74 +217,380 @@ export function FormularioCadastroBarbearia() {
           />
         </Link>
 
-        <h1 className="font-heading text-center text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-          Cadastre seu negócio
+        <h1
+          id="titulo-venha-fazer-parte"
+          className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl"
+        >
+          Venha fazer parte!
         </h1>
 
-        <p className="text-center text-xs leading-snug text-muted-foreground">
-          ✨ Vamos elevar o nível! ✨
+        <p className="text-xs leading-snug text-muted-foreground sm:text-sm">
+          {solicitacaoIdEdicaoEmail ? 'Corrija o e-mail do cadastro' : 'Cadastre seu negócio'}
         </p>
-      </div>
+        <p className="text-[11px] leading-snug text-muted-foreground">
+          {solicitacaoIdEdicaoEmail
+            ? 'Enviaremos um novo link de confirmação para o endereço atualizado.'
+            : '✨ Vamos elevar o nível! ✨'}
+        </p>
+      </header>
 
-      <form className="flex flex-col gap-2.5" onSubmit={avancarParaNegocio} noValidate>
-        <label className="flex flex-col gap-1 text-[11px] font-medium text-muted-foreground">
-          <span>Nome completo do responsável</span>
+      <form className="flex flex-col gap-2.5" onSubmit={aoEnviar} noValidate>
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="cadastro-seu-nome"
+            className="text-[11px] font-medium text-muted-foreground"
+          >
+            Seu nome
+          </label>
           <div className="relative">
             <User
               aria-hidden="true"
               className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-subtle"
             />
             <input
+              id="cadastro-seu-nome"
+              name="nomeResponsavel"
               type="text"
               value={nomeResponsavel}
               onChange={(event) => {
                 setNomeResponsavel(event.target.value)
-                if (erro) setErro('')
+                if (erroResponsavel) setErroResponsavel('')
               }}
               placeholder="Ex.: Carlos Eduardo Silva"
               autoComplete="name"
               maxLength={120}
-              className="h-9.5 w-full rounded-xl border border-input bg-surface-subtle pr-3 pl-9.5 text-sm text-foreground placeholder:text-text-subtle outline-none transition focus:border-brand-gold/60 focus:ring-2 focus:ring-ring/30"
+              aria-invalid={Boolean(erroResponsavel)}
+              aria-describedby={erroResponsavel ? 'erro-cadastro-seu-nome' : undefined}
+              className={classeCampo(Boolean(erroResponsavel))}
             />
           </div>
-        </label>
+          {erroResponsavel ? (
+            <p id="erro-cadastro-seu-nome" role="alert" className="text-xs leading-snug text-destructive">
+              {erroResponsavel}
+            </p>
+          ) : null}
+        </div>
 
-        <label className="flex flex-col gap-1 text-[11px] font-medium text-muted-foreground">
-          <span>Celular</span>
-          <div className="relative">
-            <Phone
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="cadastro-celular"
+            className="text-[11px] font-medium text-muted-foreground"
+          >
+            WhatsApp
+          </label>
+          <div
+            className={`flex h-9.5 w-full items-center overflow-hidden rounded-xl border bg-surface-subtle transition focus-within:ring-2 ${
+              erroTelefone
+                ? 'border-destructive focus-within:border-destructive focus-within:ring-destructive/30'
+                : 'border-input focus-within:border-brand-gold/60 focus-within:ring-ring/30'
+            }`}
+          >
+            <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-subtle"
-            />
+              title="Brasil (+55)"
+              className="flex h-full shrink-0 items-center gap-1.5 border-r border-input px-2.5"
+            >
+              <svg
+                viewBox="0 0 24 16"
+                className="h-3.5 w-5 rounded-[2px]"
+                role="img"
+                aria-label="Bandeira do Brasil"
+              >
+                <rect width="24" height="16" fill="#009B3A" />
+                <polygon points="12,2 21,8 12,14 3,8" fill="#FFDF00" />
+                <circle cx="12" cy="8" r="3.4" fill="#002776" />
+                <path
+                  d="M9 7.6c2-.7 4.2-.5 6 .5"
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth="0.8"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </div>
+            <span className="select-none pl-2.5 text-sm font-medium text-muted-foreground">+55</span>
             <input
+              id="cadastro-celular"
+              name="telefone"
               type="tel"
               inputMode="tel"
               value={telefone}
               onChange={(event) => {
                 setTelefone(formatarCelularInput(event.target.value))
-                if (erro) setErro('')
+                if (erroTelefone) setErroTelefone('')
               }}
-              placeholder="(11) 99999-9999"
-              autoComplete="tel"
-              className="h-9.5 w-full rounded-xl border border-input bg-surface-subtle pr-3 pl-9.5 text-sm text-foreground placeholder:text-text-subtle outline-none transition focus:border-brand-gold/60 focus:ring-2 focus:ring-ring/30"
+              placeholder="24 99999 9999"
+              autoComplete="tel-national"
+              aria-invalid={Boolean(erroTelefone)}
+              aria-describedby={erroTelefone ? 'erro-cadastro-celular' : undefined}
+              className="h-full w-full bg-transparent pr-3 pl-1.5 text-sm text-foreground placeholder:text-text-subtle outline-none"
             />
           </div>
-        </label>
+          <p className="text-[11px] leading-snug text-text-subtle">
+            Você vai usar este número para entrar no painel.
+          </p>
+          {erroTelefone ? (
+            <p id="erro-cadastro-celular" role="alert" className="text-xs leading-snug text-destructive">
+              {erroTelefone}
+            </p>
+          ) : null}
+        </div>
 
-        {erro ? (
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="cadastro-negocio-email"
+            className="text-[11px] font-medium text-muted-foreground"
+          >
+            E-mail
+          </label>
+          <div className="relative">
+            <Mail
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-subtle"
+            />
+            <input
+              id="cadastro-negocio-email"
+              name="email"
+              type="email"
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value)
+                if (erroEmail) setErroEmail('')
+              }}
+              autoComplete="email"
+              maxLength={160}
+              aria-invalid={Boolean(erroEmail)}
+              aria-describedby={erroEmail ? 'erro-cadastro-negocio-email' : undefined}
+              className={classeCampo(Boolean(erroEmail))}
+            />
+          </div>
+          {erroEmail ? (
+            <p
+              id="erro-cadastro-negocio-email"
+              role="alert"
+              className="text-xs leading-snug text-destructive"
+            >
+              {erroEmail}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="cadastro-cpf-cnpj"
+            className="text-[11px] font-medium text-muted-foreground"
+          >
+            CPF ou CNPJ
+          </label>
+          <div className="relative">
+            <Store
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-subtle"
+            />
+            <input
+              id="cadastro-cpf-cnpj"
+              name="cpfCnpj"
+              type="text"
+              inputMode="numeric"
+              value={cpfCnpj}
+              onChange={(event) => {
+                setCpfCnpj(formatarCpfCnpjInput(event.target.value))
+                if (erroCpfCnpj) setErroCpfCnpj('')
+              }}
+              placeholder="000.000.000-00 ou 00.000.000/0000-00"
+              autoComplete="off"
+              maxLength={18}
+              aria-invalid={Boolean(erroCpfCnpj)}
+              aria-describedby={erroCpfCnpj ? 'erro-cadastro-cpf-cnpj' : undefined}
+              className={classeCampo(Boolean(erroCpfCnpj))}
+            />
+          </div>
+          {erroCpfCnpj ? (
+            <p id="erro-cadastro-cpf-cnpj" role="alert" className="text-xs leading-snug text-destructive">
+              {erroCpfCnpj}
+            </p>
+          ) : (
+            <p className="text-[11px] leading-snug text-text-subtle">
+              Usado na cobrança e na nota fiscal quando você assinar.
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="cadastro-negocio-senha"
+            className="text-[11px] font-medium text-muted-foreground"
+          >
+            Digite a sua senha
+          </label>
+          <div className="relative">
+            <Lock
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-subtle"
+            />
+            <input
+              id="cadastro-negocio-senha"
+              name="senha"
+              type={mostrarSenha ? 'text' : 'password'}
+              value={senha}
+              onChange={(event) => {
+                setSenha(event.target.value)
+                if (erroSenha) setErroSenha('')
+              }}
+              autoComplete="new-password"
+              aria-invalid={Boolean(erroSenha)}
+              aria-describedby={erroSenha ? 'erro-cadastro-negocio-senha' : undefined}
+              className={`${classeCampo(Boolean(erroSenha))} pr-10`}
+            />
+            <button
+              type="button"
+              onClick={() => setMostrarSenha((atual) => !atual)}
+              aria-label={mostrarSenha ? 'Ocultar senha' : 'Mostrar senha'}
+              className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-text-subtle transition hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
+              {mostrarSenha ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
+          {erroSenha ? (
+            <p
+              id="erro-cadastro-negocio-senha"
+              role="alert"
+              className="text-xs leading-snug text-destructive"
+            >
+              {erroSenha}
+            </p>
+          ) : null}
+          <div className="mt-1 rounded-xl border border-brand-gold/20 bg-brand-gold/8 px-3 py-2 text-[11px] leading-snug text-foreground/90">
+            <p className="font-medium text-foreground">Sua senha precisa ter:</p>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-foreground/85">
+              <span className="inline-flex items-center gap-1">
+                <CheckCircleIcon className="h-3.5 w-3.5 text-brand-gold" />
+                8 ou mais caracteres
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <CheckCircleIcon className="h-3.5 w-3.5 text-brand-gold" />
+                1 numero
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <CheckCircleIcon className="h-3.5 w-3.5 text-brand-gold" />
+                1 simbolo (ex.: ! @ #)
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 pt-0.5 text-xs">
+          <button
+            type="button"
+            onClick={() => setMostrarCupom((atual) => !atual)}
+            aria-expanded={mostrarCupom}
+            className="font-heading inline-flex items-center gap-1.5 rounded-sm font-semibold text-brand-gold transition hover:underline focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            <Tag className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Tenho cupom</span>
+          </button>
+
+          <Link
+            href="/entrar"
+            className="font-heading rounded-sm font-semibold text-muted-foreground transition hover:text-brand-gold hover:underline focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            Esqueceu a senha?
+          </Link>
+        </div>
+
+        {mostrarCupom ? (
+          <div className="flex flex-col gap-1">
+            <label htmlFor="cadastro-negocio-cupom" className="sr-only">
+              Código de cupom
+            </label>
+            <input
+              id="cadastro-negocio-cupom"
+              name="cupom"
+              type="text"
+              value={cupom}
+              onChange={(event) => setCupom(event.target.value.toUpperCase())}
+              placeholder="Digite o código do cupom"
+              maxLength={40}
+              className="h-9.5 w-full rounded-xl border border-input bg-surface-subtle px-3 text-sm text-foreground uppercase placeholder:normal-case placeholder:text-text-subtle outline-none transition focus:border-brand-gold/60 focus:ring-2 focus:ring-ring/30"
+            />
+            <p className="text-[11px] leading-snug text-text-subtle">
+              Registrado apenas para análise; nenhum desconto é aplicado automaticamente.
+            </p>
+          </div>
+        ) : null}
+
+        <div className="flex flex-col gap-1 rounded-2xl border border-border bg-surface-subtle p-2.5">
+          <label
+            htmlFor="cadastro-negocio-termos"
+            className="flex cursor-pointer items-start gap-2 text-[11px] leading-snug text-muted-foreground"
+          >
+            <input
+              id="cadastro-negocio-termos"
+              name="aceitouTermos"
+              type="checkbox"
+              checked={aceitouTermos}
+              onChange={(event) => {
+                setAceitouTermos(event.target.checked)
+                if (erroTermos) setErroTermos('')
+              }}
+              aria-invalid={Boolean(erroTermos)}
+              aria-describedby={erroTermos ? 'erro-cadastro-negocio-termos' : undefined}
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded border-input accent-brand-gold focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+            />
+            <span>
+              Li e aceito o{' '}
+              <Link
+                href="/termos"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-brand-gold underline underline-offset-2 hover:brightness-110"
+              >
+                termo de uso
+              </Link>{' '}
+              e a{' '}
+              <Link
+                href="/privacidade"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-brand-gold underline underline-offset-2 hover:brightness-110"
+              >
+                política de privacidade
+              </Link>
+            </span>
+          </label>
+          {erroTermos ? (
+            <p
+              id="erro-cadastro-negocio-termos"
+              role="alert"
+              className="text-xs leading-snug text-destructive"
+            >
+              {erroTermos}
+            </p>
+          ) : null}
+        </div>
+
+        {erroGeral ? (
           <p
             role="alert"
             className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
           >
-            {erro}
+            {erroGeral}
           </p>
         ) : null}
 
         <button
           type="submit"
-          className="font-heading mt-0.5 inline-flex h-10 w-full items-center justify-center rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-6 text-sm font-bold text-primary-foreground shadow-sm transition duration-200 hover:brightness-105"
+          disabled={enviando}
+          className="font-heading mt-0.5 inline-flex h-10 w-full items-center justify-center rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-6 text-sm font-bold text-primary-foreground shadow-sm transition duration-200 hover:brightness-105 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:opacity-60"
         >
-          Cadastrar negócio
+          {enviando ? (
+            solicitacaoIdEdicaoEmail ? 'Atualizando e-mail…' : 'Enviando solicitação…'
+          ) : (
+            <>
+              <span>{solicitacaoIdEdicaoEmail ? 'Atualizar e-mail' : 'Criar conta grátis'}</span>
+              <ArrowRight className="h-4 w-4" />
+            </>
+          )}
         </button>
       </form>
 
@@ -191,99 +617,6 @@ export function FormularioCadastroBarbearia() {
           </Link>
         </div>
       </div>
-    </div>
-  )
-}
-
-function ConfirmacaoSolicitacao({ solicitacao }: { solicitacao: SolicitacaoCadastro }) {
-  return (
-    <div className="flex w-full max-w-md flex-col gap-6 rounded-3xl border border-border bg-card p-6 shadow-md shadow-black/15 sm:p-8">
-      <div className="flex flex-col gap-3">
-        <Link href="/para-barbearias" className="w-fit lg:hidden">
-          <img
-            src="/brand/barbergold-logo-horizontal.png"
-            alt="BarberGold Gestão Inteligente"
-            className="h-9 w-auto object-contain"
-          />
-        </Link>
-
-        <span className="font-heading inline-flex w-fit items-center gap-1.5 rounded-full border border-brand-gold/35 bg-surface-subtle px-3 py-1 text-[11px] font-semibold tracking-wider text-brand-gold uppercase">
-          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-          Pendente de aprovação
-        </span>
-
-        <div className="flex items-start gap-3">
-          <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-brand-gold" aria-hidden="true" />
-          <div>
-            <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
-              Solicitação recebida
-            </h1>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              Seu pedido de cadastro foi registrado e aguarda análise da equipe BarberGold.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-2 rounded-2xl border border-border bg-surface-subtle p-4 text-xs">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-muted-foreground">Negócio</span>
-          <span className="font-heading font-semibold text-foreground">{solicitacao.nomeNegocio}</span>
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-muted-foreground">Responsável</span>
-          <span className="font-medium text-foreground">{solicitacao.nomeResponsavel}</span>
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-muted-foreground">Celular</span>
-          <span className="font-medium text-foreground">{formatarTelefone(solicitacao.telefone)}</span>
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-muted-foreground">E-mail</span>
-          <span className="font-medium text-foreground">{solicitacao.email}</span>
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-muted-foreground">Status</span>
-          <span className="font-heading font-semibold text-brand-gold">Pendente de aprovação</span>
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-muted-foreground">Protocolo</span>
-          <span className="font-mono text-[11px] text-foreground">
-            #{solicitacao.id.slice(0, 8).toUpperCase()}
-          </span>
-        </div>
-        {solicitacao.cupomInformado ? (
-          <div className="flex items-center justify-between gap-2 border-t border-border pt-2">
-            <span className="text-muted-foreground">Cupom informado</span>
-            <span className="font-medium text-foreground">
-              {solicitacao.cupomInformado} (sem desconto automático)
-            </span>
-          </div>
-        ) : null}
-      </div>
-
-      <div className="flex flex-col gap-2.5 rounded-2xl border border-brand-gold/25 bg-surface-subtle p-4 text-xs leading-relaxed text-muted-foreground">
-        <p className="font-heading font-semibold text-foreground">Próximos passos</p>
-        <p>
-          Nenhuma barbearia, acesso administrativo ou notificação WhatsApp foi ativado
-          automaticamente. A equipe BarberGold vai analisar a solicitação antes de liberar o painel.
-        </p>
-        {solicitacao.termosPendentesPublicacao ? (
-          <p className="border-t border-border pt-2 text-amber-400/90">
-            Aceite legal ainda não concluído: os documentos oficiais de Termos de Uso e Política de
-            Privacidade precisam ser definidos e publicados antes da ativação pública.
-          </p>
-        ) : null}
-      </div>
-
-      <div className="flex flex-col gap-2.5">
-        <Link
-          href="/para-barbearias"
-          className="font-heading inline-flex h-11 w-full items-center justify-center rounded-full border border-border bg-surface-subtle px-6 text-sm font-semibold text-foreground transition hover:border-brand-gold/35 hover:bg-surface-elevated"
-        >
-          Voltar ao site BarberGold
-        </Link>
-      </div>
-    </div>
+    </section>
   )
 }

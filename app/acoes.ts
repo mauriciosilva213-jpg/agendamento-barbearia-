@@ -43,6 +43,25 @@ import {
   type VerificacaoNomeNegocio,
 } from '@/services/cadastro'
 import {
+  atualizarEmailSolicitacaoCadastroServico,
+  confirmarEmailCadastroPorTokenServico,
+  enviarConfirmacaoEmailCadastroServico,
+} from '@/services/email-confirmacao'
+import { entrarPainelAposConfirmacaoEmailServico } from '@/services/ativacao-conta'
+import {
+  concluirConfiguracaoInicialServico,
+  obterConfiguracaoInicialServico,
+  salvarEtapaLocalEquipeConfiguracaoInicialServico,
+  salvarEtapaNegocioConfiguracaoInicialServico,
+  salvarEtapaServicosHorariosConfiguracaoInicialServico,
+} from '@/services/configuracao-inicial'
+import type {
+  ConfiguracaoInicial,
+  DadosEtapaLocalEquipe,
+  DadosEtapaNegocio,
+  DadosEtapaServicosHorarios,
+} from '@/models/configuracao-inicial'
+import {
   buscarPorTelefone,
   cancelarAgendamento,
   concluirAgendamento,
@@ -327,6 +346,55 @@ export async function carregarAdmin(barbeariaSlug?: string): Promise<Resultado<D
   }
 }
 
+
+export async function obterConfiguracaoInicial(
+  barbeariaSlug?: string,
+): Promise<Resultado<ConfiguracaoInicial | null>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  return { ok: true, valor: await obterConfiguracaoInicialServico(barbeariaId) }
+}
+
+export async function salvarEtapaNegocioConfiguracaoInicial(
+  dados: DadosEtapaNegocio,
+  barbeariaSlug?: string,
+): Promise<Resultado<ConfiguracaoInicial>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  return salvarEtapaNegocioConfiguracaoInicialServico(barbeariaId, dados)
+}
+
+export async function salvarEtapaLocalEquipeConfiguracaoInicial(
+  dados: DadosEtapaLocalEquipe,
+  barbeariaSlug?: string,
+): Promise<Resultado<ConfiguracaoInicial>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  return salvarEtapaLocalEquipeConfiguracaoInicialServico(barbeariaId, dados)
+}
+
+export async function salvarEtapaServicosHorariosConfiguracaoInicial(
+  dados: DadosEtapaServicosHorarios,
+  barbeariaSlug?: string,
+): Promise<Resultado<ConfiguracaoInicial>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  return salvarEtapaServicosHorariosConfiguracaoInicialServico(barbeariaId, dados)
+}
+
+export async function concluirConfiguracaoInicial(
+  barbeariaSlug?: string,
+): Promise<Resultado<ConfiguracaoInicial>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  return concluirConfiguracaoInicialServico(barbeariaId)
+}
+
 export async function salvarTelefoneContatoAdmin(
   telefone: string,
   barbeariaSlug?: string,
@@ -535,6 +603,31 @@ export async function solicitarCadastroBarbearia(
   entrada: SolicitacaoCadastroInput,
 ): Promise<Resultado<SolicitacaoCadastro>> {
   return criarSolicitacaoCadastroServico(entrada)
+}
+
+export async function reenviarEmailConfirmacaoCadastro(
+  solicitacaoId: string,
+): Promise<Resultado<{ email: string }>> {
+  return enviarConfirmacaoEmailCadastroServico(solicitacaoId)
+}
+
+export async function atualizarEmailSolicitacaoCadastro(
+  solicitacaoId: string,
+  novoEmail: string,
+): Promise<Resultado<SolicitacaoCadastro>> {
+  return atualizarEmailSolicitacaoCadastroServico(solicitacaoId, novoEmail)
+}
+
+export async function confirmarEmailCadastroPorToken(
+  token: string,
+): Promise<Resultado<SolicitacaoCadastro>> {
+  return confirmarEmailCadastroPorTokenServico(token)
+}
+
+export async function entrarPainelAposConfirmacaoEmail(
+  solicitacaoId: string,
+): Promise<Resultado<{ destino: string }>> {
+  return entrarPainelAposConfirmacaoEmailServico(solicitacaoId)
 }
 
 export async function verificarNomeNegocioDisponivel(

@@ -51,11 +51,22 @@ export function gerarHorarios(entrada: {
 
   const abertura = minutosDoHorario(expediente.inicio)
   const fechamento = minutosDoHorario(expediente.fim)
+  const pausaInicio =
+    expediente.pausaInicio && expediente.pausaFim ? minutosDoHorario(expediente.pausaInicio) : null
+  const pausaFim =
+    expediente.pausaInicio && expediente.pausaFim ? minutosDoHorario(expediente.pausaFim) : null
   const horarios: string[] = []
 
   for (let inicio = abertura; inicio + duracaoMinutos <= fechamento; inicio += intervaloMinutos) {
     const horario = horarioDeMinutos(inicio)
     if (horarioJaPassou(data, horario, agora)) continue
+
+    const cruzaPausa =
+      pausaInicio != null &&
+      pausaFim != null &&
+      pausaInicio < pausaFim &&
+      intervalosCruzam(inicio, inicio + duracaoMinutos, pausaInicio, pausaFim)
+    if (cruzaPausa) continue
 
     const cruzaOcupado = ocupados.some((ocupado) =>
       intervalosCruzam(inicio, inicio + duracaoMinutos, ocupado.inicioMinutos, ocupado.fimMinutos),

@@ -74,48 +74,73 @@ const SECOES: { titulo: string; paragrafos?: string[]; itens?: string[]; paragra
 
 export default function PaginaPoliticaDePrivacidade() {
   return (
-    <main className="min-h-dvh bg-background px-4 py-10 text-foreground sm:px-6 lg:px-8">
-      <article className="mx-auto flex w-full max-w-3xl flex-col gap-6 rounded-3xl border border-border bg-card p-6 shadow-md shadow-black/15 sm:p-8">
-        <header className="flex flex-col gap-2">
-          <Link href="/cadastro" className="w-fit text-xs text-brand-gold hover:underline">
-            ← Voltar para o cadastro
-          </Link>
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Política de Privacidade
-          </h1>
-          <p className="text-xs text-muted-foreground">Atualizada em 04/12/2026</p>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            A BARBERGOLD respeita a sua privacidade. Esta Política explica quais dados pessoais podem
-            ser tratados quando você usa a plataforma, para que são utilizados e como você pode exercer
-            seus direitos, conforme a Lei Geral de Proteção de Dados Pessoais (LGPD).
-          </p>
+    <main className="min-h-dvh bg-background text-foreground">
+      <article className="flex flex-col">
+        <header className="px-4 py-10 sm:px-6 lg:px-8">
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
+            <Link href="/cadastro" className="w-fit text-xs text-brand-gold hover:underline">
+              ← Voltar para o cadastro
+            </Link>
+            <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              Política de Privacidade
+            </h1>
+            <p className="text-xs text-muted-foreground">Atualizada em 04/12/2026</p>
+            <p className="pt-2 text-sm leading-relaxed text-muted-foreground">
+              A BARBERGOLD respeita a sua privacidade. Esta Política explica quais dados pessoais
+              podem ser tratados quando você usa a plataforma, para que são utilizados e como você
+              pode exercer seus direitos, conforme a Lei Geral de Proteção de Dados Pessoais (LGPD).
+            </p>
+          </div>
         </header>
 
-        {SECOES.map((secao) => (
-          <section key={secao.titulo} className="flex flex-col gap-2">
-            <h2 className="font-heading text-base font-semibold text-foreground">{secao.titulo}</h2>
-            {secao.paragrafos?.map((paragrafo) => (
-              <p key={paragrafo} className="text-sm leading-relaxed text-muted-foreground">
-                {paragrafo}
-              </p>
-            ))}
-            {secao.itens ? (
-              <ul className="ml-5 list-disc space-y-1 text-sm leading-relaxed text-muted-foreground">
-                {secao.itens.map((item) => (
-                  <li key={item}>{item}</li>
+        {SECOES.map((secao, indice) => {
+          const destacada = indice % 2 === 0
+          return (
+            <section
+              key={secao.titulo}
+              className={
+                destacada
+                  ? 'border-y border-border/50 bg-card/70 px-4 py-8 sm:px-6 lg:px-8'
+                  : 'bg-background px-4 py-8 sm:px-6 lg:px-8'
+              }
+            >
+              <div className="mx-auto flex w-full max-w-3xl flex-col gap-2.5">
+                <h2 className="font-heading text-lg font-semibold text-foreground">
+                  {secao.titulo}
+                </h2>
+                {secao.paragrafos?.map((paragrafo) => (
+                  <p key={paragrafo} className="text-sm leading-relaxed text-muted-foreground">
+                    {paragrafo}
+                  </p>
                 ))}
-              </ul>
-            ) : null}
-            {secao.paragrafosFinais?.map((paragrafo) => (
-              <p key={paragrafo} className="text-sm leading-relaxed text-muted-foreground">
-                {paragrafo}
-              </p>
-            ))}
-          </section>
-        ))}
+                {secao.itens ? (
+                  <ul className="ml-5 list-disc space-y-1 text-sm leading-relaxed text-muted-foreground">
+                    {secao.itens.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                {secao.paragrafosFinais?.map((paragrafo) => (
+                  <p key={paragrafo} className="text-sm leading-relaxed text-muted-foreground">
+                    {paragrafo}
+                  </p>
+                ))}
+              </div>
+            </section>
+          )
+        })}
 
-        <footer className="border-t border-border pt-4 text-xs text-text-subtle">
-          BARBERGOLD — Mauricio de Assis Silva · Contato: mauriciosilva213@gmail.com
+        <footer className="border-t border-border px-4 py-6 sm:px-6 lg:px-8">
+          <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-3 text-center">
+            <img
+              src="/brand/the-barber-co-logo.jpg"
+              alt="Logo da plataforma"
+              className="h-16 w-16 rounded-full object-cover"
+            />
+            <p className="font-heading text-sm font-semibold tracking-tight text-foreground">
+              BarberGold Gestão Inteligente
+            </p>
+          </div>
         </footer>
       </article>
     </main>

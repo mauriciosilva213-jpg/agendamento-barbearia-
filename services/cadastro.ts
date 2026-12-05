@@ -1,9 +1,11 @@
 import { BARBEARIA_PADRAO_ID } from '@/constants/barbearia'
+import { gerarHashSenha } from '@/lib/senha'
 import { slugValido } from '@/lib/tenant'
 import type { Resultado, SolicitacaoCadastro, SolicitacaoCadastroInput } from '@/models/tipos'
 import { obterRepositorio } from '@/storage'
 import { type CampoDuplicidadeCadastro, ErroSolicitacaoDuplicada } from '@/storage/repositorio'
 import { apenasDigitos, telefoneValido } from '@/utils/telefone'
+import { dispararConfirmacaoAposCadastro } from '@/services/email-confirmacao'
 
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -55,6 +57,10 @@ function mensagemDuplicidade(campo?: CampoDuplicidadeCadastro): string {
   }
 }
 
+function normalizarCpfCnpj(valor: string): string {
+  return apenasDigitos(valor ?? '')
+}
+
 export async function criarSolicitacaoCadastroServico(
   entrada: SolicitacaoCadastroInput,
 ): Promise<Resultado<SolicitacaoCadastro>> {
@@ -74,9 +80,24 @@ export async function criarSolicitacaoCadastroServico(
     }
   }
 
+  const cpfCnpj = normalizarCpfCnpj(entrada.cpfCnpj ?? '')
+  if (cpfCnpj.length !== 11 && cpfCnpj.length !== 14) {
+    return { ok: false, mensagem: 'Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.' }
+  }
+
   const email = entrada.email?.trim().toLowerCase() ?? ''
   if (!REGEX_EMAIL.test(email) || email.length > 160) {
     return { ok: false, mensagem: 'Informe um e-mail válido.' }
+  }
+
+  const senha = entrada.senha ?? ''
+  const temNumero = /\d/.test(senha)
+  const temSimbolo = /[^A-Za-z0-9]/.test(senha)
+  if (senha.length < 8 || !temNumero || !temSimbolo) {
+    return {
+      ok: false,
+      mensagem: 'A senha deve ter 8 ou mais caracteres, 1 número e 1 símbolo.',
+    }
   }
 
   const nomeNegocio = entrada.nomeNegocio?.trim() ?? ''
@@ -140,6 +161,7 @@ export async function criarSolicitacaoCadastroServico(
       pagamentoConfirmado: false,
       nomeResponsavel,
       telefone: telefoneDigitos,
+      cpfCnpj,
       email,
       nomeNegocio,
       slugSugerido,
@@ -147,7 +169,13 @@ export async function criarSolicitacaoCadastroServico(
       cupomInformado,
       termosAceitos: DOCUMENTOS_LEGAIS_PUBLICADOS,
       termosPendentesPublicacao: !DOCUMENTOS_LEGAIS_PUBLICADOS,
+      emailConfirmado: false,
+      emailConfirmadoEm: null,
+      barbeariaId: null,
+      senhaHash: gerarHashSenha(senha),
     })
+
+    await dispararConfirmacaoAposCadastro(solicitacao)
 
     return { ok: true, valor: solicitacao }
   } catch (erro) {
