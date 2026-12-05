@@ -182,6 +182,18 @@ export interface RegistroAuditoriaPlataforma {
   criadoEm: string
 }
 
+export interface ConviteRetornoCliente {
+  barbeariaId: string
+  telefone: string
+  clienteNome: string
+  ultimoServico: string | null
+  ultimaVisitaData: string | null
+  ultimoEnvioEm: string | null
+  resposta: '1' | '2' | null
+  respondidoEm: string | null
+  optOut: boolean
+}
+
 export type StatusSolicitacaoCadastro = 'pendente_aprovacao' | 'aprovada' | 'rejeitada'
 
 export interface SolicitacaoCadastroInput {

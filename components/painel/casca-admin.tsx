@@ -1,26 +1,112 @@
 'use client'
 
 import {
+  ArrowLeft,
+  BadgePercent,
   Bell,
+  Boxes,
   CalendarDays,
+  Check,
+  ChevronDown,
+  Clock,
+  Copy,
+  CreditCard,
   Crown,
+  ExternalLink,
+  Gift,
+  Globe,
+  Handshake,
+  History,
+  IdCard,
   LayoutDashboard,
   Lock,
+  LockOpen,
+  Megaphone,
   MessageCircle,
+  PackageOpen,
   PanelLeft,
   PanelLeftClose,
+  Percent,
+  Plug,
   Search,
+  Store,
+  Tags,
+  Ticket,
   Users,
   Wallet,
   X,
 } from 'lucide-react'
-import Link from 'next/link'
 import { useEffect, useId, useRef, useState, type ComponentType } from 'react'
 
-import type { UsuarioAdminPublico } from '@/models/tipos'
+import type { DiaSemana, ExpedienteDia, UsuarioAdminPublico } from '@/models/tipos'
+import { abaExigeGestaoEquipe } from '@/utils/planos-assinatura'
+import { barbeariaAbertaAgora } from '@/utils/tempo'
 import { cn } from '@/lib/utils'
 
-export type SecaoPainel = 'inicio' | 'agenda' | 'whatsapp' | 'instagram' | 'clientes' | 'financeiro' | 'lembretes'
+export type SecaoPainel =
+  | 'inicio'
+  | 'agenda'
+  | 'whatsapp'
+  | 'instagram'
+  | 'clientes'
+  | 'financeiro'
+  | 'agenda-online'
+  | 'lembretes'
+  | 'pacotes'
+  | 'vouchers'
+  | 'clube'
+  | 'fidelidade'
+  | 'cupons'
+  | 'promocoes'
+  | 'campanhas'
+  | 'servicos'
+  | 'equipe'
+  | 'expediente'
+  | 'salao-parceiro'
+  | 'estoque'
+  | 'auditoria-agenda'
+  | 'meu-negocio'
+  | 'assinatura'
+  | 'integracoes'
+
+export type AbaGestaoClientes = 'listagem' | 'aniversarios' | 'sumidos' | 'retornos' | 'avaliacoes'
+
+export const SUBMENU_CLIENTES: { id: AbaGestaoClientes; rotulo: string }[] = [
+  { id: 'listagem', rotulo: 'Listagem' },
+  { id: 'aniversarios', rotulo: 'Aniversários' },
+  { id: 'sumidos', rotulo: 'Sumidos' },
+  { id: 'retornos', rotulo: 'Retornos' },
+  { id: 'avaliacoes', rotulo: 'Avaliações' },
+]
+
+export type AbaGestaoFinanceiro =
+  | 'caixa-do-dia'
+  | 'semana'
+  | 'acerto-equipe'
+  | 'contas'
+  | 'fechamento-mes'
+  | 'comissionamento'
+  | 'metas'
+  | 'resultado-negocio'
+  | 'saldos'
+  | 'saldos-clientes'
+  | 'movimentacao'
+  | 'notas-fiscais'
+
+export const SUBMENU_FINANCEIRO: { id: AbaGestaoFinanceiro; rotulo: string }[] = [
+  { id: 'caixa-do-dia', rotulo: 'Caixa do dia' },
+  { id: 'semana', rotulo: 'Semana' },
+  { id: 'acerto-equipe', rotulo: 'Acerto da equipe' },
+  { id: 'contas', rotulo: 'Contas' },
+  { id: 'fechamento-mes', rotulo: 'Fechamento do mês' },
+  { id: 'comissionamento', rotulo: 'Comissionamento' },
+  { id: 'metas', rotulo: 'Metas' },
+  { id: 'resultado-negocio', rotulo: 'Resultado do negócio' },
+  { id: 'saldos', rotulo: 'Saldos' },
+  { id: 'saldos-clientes', rotulo: 'Saldos dos clientes' },
+  { id: 'movimentacao', rotulo: 'Movimentação' },
+  { id: 'notas-fiscais', rotulo: 'Notas fiscais' },
+]
 
 export type AvisoPainel = {
   id: string
@@ -45,7 +131,7 @@ export type ResultadoBusca = {
 const SECOES: {
   id: SecaoPainel
   rotulo: string
-  grupo: 'principal' | 'marketing'
+  grupo: 'principal' | 'marketing' | 'gestao' | 'configuracao'
   icone: ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' }>
 }[] = [
   { id: 'inicio', rotulo: 'Início', grupo: 'principal', icone: LayoutDashboard },
@@ -54,7 +140,24 @@ const SECOES: {
   { id: 'instagram', rotulo: 'Instagram', grupo: 'principal', icone: IconeInstagram },
   { id: 'clientes', rotulo: 'Clientes', grupo: 'principal', icone: Users },
   { id: 'financeiro', rotulo: 'Financeiro', grupo: 'principal', icone: Wallet },
+  { id: 'agenda-online', rotulo: 'Agenda online', grupo: 'marketing', icone: Globe },
   { id: 'lembretes', rotulo: 'Lembretes', grupo: 'marketing', icone: Bell },
+  { id: 'pacotes', rotulo: 'Pacotes', grupo: 'marketing', icone: Boxes },
+  { id: 'vouchers', rotulo: 'Vouchers', grupo: 'marketing', icone: Ticket },
+  { id: 'clube', rotulo: 'Clube', grupo: 'marketing', icone: Crown },
+  { id: 'fidelidade', rotulo: 'Fidelidade', grupo: 'marketing', icone: Gift },
+  { id: 'cupons', rotulo: 'Cupons', grupo: 'marketing', icone: BadgePercent },
+  { id: 'promocoes', rotulo: 'Promoções', grupo: 'marketing', icone: Percent },
+  { id: 'campanhas', rotulo: 'Campanhas', grupo: 'marketing', icone: Megaphone },
+  { id: 'servicos', rotulo: 'Serviços', grupo: 'gestao', icone: Tags },
+  { id: 'equipe', rotulo: 'Equipe', grupo: 'gestao', icone: IdCard },
+  { id: 'expediente', rotulo: 'Expediente', grupo: 'gestao', icone: Clock },
+  { id: 'salao-parceiro', rotulo: 'Salão-parceiro', grupo: 'gestao', icone: Handshake },
+  { id: 'estoque', rotulo: 'Estoque', grupo: 'gestao', icone: PackageOpen },
+  { id: 'auditoria-agenda', rotulo: 'Auditoria da agenda', grupo: 'gestao', icone: History },
+  { id: 'meu-negocio', rotulo: 'Meu negócio', grupo: 'configuracao', icone: Store },
+  { id: 'assinatura', rotulo: 'Assinatura', grupo: 'configuracao', icone: CreditCard },
+  { id: 'integracoes', rotulo: 'Integrações', grupo: 'configuracao', icone: Plug },
 ]
 
 const ROTULO_SECAO: Record<SecaoPainel, string> = {
@@ -64,7 +167,24 @@ const ROTULO_SECAO: Record<SecaoPainel, string> = {
   instagram: 'Instagram',
   clientes: 'Clientes',
   financeiro: 'Financeiro',
+  'agenda-online': 'Agenda online',
   lembretes: 'Lembretes',
+  pacotes: 'Pacotes',
+  vouchers: 'Vouchers',
+  clube: 'Clube',
+  fidelidade: 'Fidelidade',
+  cupons: 'Cupons',
+  promocoes: 'Promoções',
+  campanhas: 'Campanhas',
+  servicos: 'Serviços',
+  equipe: 'Equipe',
+  expediente: 'Expediente',
+  'salao-parceiro': 'Salão-parceiro',
+  estoque: 'Estoque',
+  'auditoria-agenda': 'Auditoria da agenda',
+  'meu-negocio': 'Meu negócio',
+  assinatura: 'Assinatura',
+  integracoes: 'Integrações',
 }
 
 function IconeInstagram({ className }: { className?: string }) {
@@ -114,6 +234,15 @@ export function CascaAdmin({
   resultados,
   onEscolherResultado,
   carregando = false,
+  expediente = null,
+  abaClientes = 'listagem',
+  onAbaClientes,
+  abaFinanceiro = 'caixa-do-dia',
+  onAbaFinanceiro,
+  linkAgendar = '',
+  bloqueadoPorAssinatura = false,
+  gestaoEquipeComissao = true,
+  onRecursoPlanoBloqueado,
   children,
 }: {
   nomeNegocio: string
@@ -132,6 +261,15 @@ export function CascaAdmin({
   resultados: ResultadoBusca[]
   onEscolherResultado: (item: ResultadoBusca) => void
   carregando?: boolean
+  expediente?: Record<DiaSemana, ExpedienteDia> | null
+  abaClientes?: AbaGestaoClientes
+  onAbaClientes?: (aba: AbaGestaoClientes) => void
+  abaFinanceiro?: AbaGestaoFinanceiro
+  onAbaFinanceiro?: (aba: AbaGestaoFinanceiro) => void
+  linkAgendar?: string
+  bloqueadoPorAssinatura?: boolean
+  gestaoEquipeComissao?: boolean
+  onRecursoPlanoBloqueado?: () => void
   children: React.ReactNode
 }) {
   const tituloVisivel = titulo ?? ROTULO_SECAO[secao]
@@ -139,7 +277,9 @@ export function CascaAdmin({
   const [perfilAberto, setPerfilAberto] = useState(false)
   const [buscaAberta, setBuscaAberta] = useState(false)
   const [caixaVisivel, setCaixaVisivel] = useState(true)
+  const [agora, setAgora] = useState(() => new Date())
   const [recolhida, setRecolhida] = useState(false)
+  const caixaAberto = barbeariaAbertaAgora(expediente, agora)
   const notificacoesRef = useRef<HTMLDivElement>(null)
   const perfilRef = useRef<HTMLDivElement>(null)
   const buscaRef = useRef<HTMLDivElement>(null)
@@ -151,6 +291,8 @@ export function CascaAdmin({
     } catch {
       setRecolhida(false)
     }
+    const relogio = window.setInterval(() => setAgora(new Date()), 30_000)
+    return () => window.clearInterval(relogio)
   }, [])
 
   function dispensarCaixa() {
@@ -216,52 +358,75 @@ export function CascaAdmin({
         Ir para o conteúdo
       </a>
 
-      <aside className="flex flex-col overflow-y-auto border-b border-sidebar-border bg-sidebar md:sticky md:top-0 md:h-dvh md:border-b-0 md:border-r">
+      <aside className="flex max-h-dvh flex-col overflow-hidden border-b border-sidebar-border bg-sidebar md:sticky md:top-0 md:h-dvh md:border-b-0 md:border-r">
         <div
           className={cn(
-            'flex h-24 items-center border-b border-sidebar-border px-4',
-            recolhida && 'md:flex-col md:justify-center md:px-2',
+            'sticky top-0 z-10 flex h-[68px] shrink-0 items-center gap-1.5 border-b border-sidebar-border bg-sidebar px-3',
+            recolhida ? 'md:justify-center md:px-2' : 'md:px-3',
           )}
         >
-          <div className={cn('flex min-w-0 flex-1 items-center justify-between gap-2', recolhida && 'md:flex-col md:flex-none')}>
-            <div className={cn('flex min-w-0 items-center gap-2.5', recolhida && 'md:justify-center')}>
-              <img
-                src="/brand/barbergold-icon.png"
-                alt=""
-                className="h-10 w-10 shrink-0 object-contain"
-              />
-              <div className={cn('min-w-0', recolhida && 'md:sr-only')}>
-                <p className="font-heading text-sm font-semibold leading-snug text-sidebar-foreground">
-                  {nomeNegocio}
-                </p>
-                <p className="text-xs leading-snug text-muted-foreground">no BarberGold</p>
-              </div>
+          <div
+            className={cn(
+              'flex min-w-0 flex-1 items-center gap-2',
+              recolhida && 'md:flex-none md:justify-center',
+            )}
+          >
+            <img
+              src="/brand/barbergold-icon.png"
+              alt=""
+              className="h-8 w-8 shrink-0 object-contain"
+            />
+            <div className={cn('min-w-0 flex-1', recolhida && 'md:sr-only')}>
+              <p
+                title={nomeNegocio}
+                className="truncate whitespace-nowrap font-heading text-[11px] font-semibold leading-tight text-sidebar-foreground"
+              >
+                {nomeNegocio}
+              </p>
+              <p className="truncate whitespace-nowrap text-[10px] leading-tight text-muted-foreground">
+                no BarberGold
+              </p>
             </div>
-            <button
-              type="button"
-              onClick={alternarBarra}
-              aria-expanded={!recolhida}
-              aria-controls="navegacao-painel"
-              aria-label={recolhida ? 'Expandir a barra lateral' : 'Recolher a barra lateral'}
-              title={recolhida ? 'Expandir a barra lateral' : 'Recolher a barra lateral'}
-              className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-sidebar-foreground hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {recolhida ? (
-                <PanelLeft className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
-              )}
-            </button>
           </div>
+          <button
+            type="button"
+            onClick={alternarBarra}
+            aria-expanded={!recolhida}
+            aria-controls="navegacao-painel"
+            aria-label={recolhida ? 'Expandir a barra lateral' : 'Recolher a barra lateral'}
+            title={recolhida ? 'Expandir a barra lateral' : 'Recolher a barra lateral'}
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-sidebar-foreground hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {recolhida ? (
+              <PanelLeft className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+            )}
+          </button>
         </div>
         <nav
           id="navegacao-painel"
           aria-label="Seções do painel"
-          className={cn('flex flex-1 flex-col gap-1 px-3 py-4', recolhida && 'md:px-2')}
+          className={cn(
+            'flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-4',
+            recolhida && 'md:px-2',
+          )}
         >
-          <ListaNavegacao secao={secao} onSecao={onSecao} recolhida={recolhida} />
+          <ListaNavegacao
+            secao={secao}
+            onSecao={onSecao}
+            recolhida={recolhida}
+            abaClientes={abaClientes}
+            onAbaClientes={onAbaClientes}
+            abaFinanceiro={abaFinanceiro}
+            onAbaFinanceiro={onAbaFinanceiro}
+            linkAgendar={linkAgendar}
+            bloqueadoPorAssinatura={bloqueadoPorAssinatura}
+            gestaoEquipeComissao={gestaoEquipeComissao}
+            onRecursoPlanoBloqueado={onRecursoPlanoBloqueado}
+          />
         </nav>
-        <div className={cn('mt-auto hidden px-3 pb-4', recolhida && 'md:flex md:justify-center')}>
+        <div className={cn('mt-auto hidden shrink-0 px-3 pb-4', recolhida && 'md:flex md:justify-center')}>
           <span
             className="inline-flex size-9 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground"
             title={usuario?.nome ?? nomeNegocio}
@@ -274,39 +439,56 @@ export function CascaAdmin({
 
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur-sm">
-          <div className="flex h-24 items-center gap-2 px-4 sm:gap-3">
-            <h1 className="min-w-0 flex-1 truncate font-heading text-lg font-bold tracking-tight sm:text-xl">
+          <div className="flex h-[68px] min-w-0 items-center gap-1.5 px-3 sm:gap-2 sm:px-4">
+            {secao !== 'inicio' && !bloqueadoPorAssinatura ? (
+              <button
+                type="button"
+                onClick={() => onSecao('inicio')}
+                aria-label="Voltar ao início"
+                title="Voltar ao início"
+                className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-[13px] font-semibold text-foreground hover:border-brand-gold/50 hover:text-brand-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span className="max-sm:sr-only">Início</span>
+              </button>
+            ) : null}
+            <h1 className="min-w-0 flex-1 truncate font-heading text-[22px] font-semibold leading-tight tracking-tight sm:text-[24px]">
               {tituloVisivel}
             </h1>
-            <div className="flex shrink-0 items-center gap-2">
-              {caixaVisivel ? (
+            <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+              {caixaVisivel && caixaAberto !== null ? (
                 <div
                   role="status"
-                  className="inline-flex h-9 items-center rounded-lg border border-border bg-card text-foreground"
+                  className="inline-flex h-10 max-w-[min(100%,11rem)] items-center rounded-lg border border-border bg-card text-foreground"
                 >
-                  <span className="inline-flex items-center gap-1.5 pl-2.5">
-                    <Lock className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <span className="font-heading text-sm font-semibold whitespace-nowrap max-sm:sr-only">
-                      Caixa fechado
+                  <span className="inline-flex min-w-0 items-center gap-1.5 pl-2.5">
+                    {caixaAberto ? (
+                      <LockOpen className="h-5 w-5 shrink-0 text-brand-gold" aria-hidden="true" />
+                    ) : (
+                      <Lock className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    )}
+                    <span className="truncate font-heading text-[13px] font-semibold whitespace-nowrap max-sm:sr-only">
+                      {caixaAberto ? 'Caixa aberto' : 'Caixa fechado'}
                     </span>
                   </span>
                   <button
                     type="button"
                     onClick={dispensarCaixa}
-                    aria-label="Dispensar indicador de caixa fechado"
-                    className="mx-0.5 inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label={caixaAberto ? 'Dispensar indicador de caixa aberto' : 'Dispensar indicador de caixa fechado'}
+                    className="inline-flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    <X className="h-5 w-5" aria-hidden="true" />
                   </button>
                 </div>
               ) : null}
-              <Link
-                href="/planos"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-brand-gold/40 px-2.5 font-heading text-sm font-semibold whitespace-nowrap text-brand-gold hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              <button
+                type="button"
+                onClick={() => onSecao('assinatura')}
+                className="inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-lg border border-brand-gold/40 px-2 font-heading text-[13px] font-semibold whitespace-nowrap text-brand-gold hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-2.5"
               >
-                <Crown className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <Crown className="h-5 w-5 shrink-0" aria-hidden="true" />
                 <span className="max-sm:sr-only">Ativar plano</span>
-              </Link>
+              </button>
               <div className="relative" ref={buscaRef}>
                 <button
                   type="button"
@@ -320,9 +502,9 @@ export function CascaAdmin({
                     setNotificacoesAbertas(false)
                     setPerfilAberto(false)
                   }}
-                  className="inline-flex size-9 items-center justify-center rounded-lg text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                  className="inline-flex size-10 items-center justify-center rounded-lg text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
                 >
-                  <Search className="h-4 w-4" aria-hidden="true" />
+                  <Search className="h-5 w-5" aria-hidden="true" />
                 </button>
                 {buscaAberta ? (
                   <div
@@ -343,101 +525,101 @@ export function CascaAdmin({
                   </div>
                 ) : null}
               </div>
-            <div className="relative" ref={notificacoesRef}>
-              <button
-                type="button"
-                className="relative inline-flex size-9 items-center justify-center rounded-lg text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                aria-expanded={notificacoesAbertas}
-                aria-haspopup="dialog"
-                aria-controls="painel-notificacoes"
-                onClick={() => {
-                  setNotificacoesAbertas((aberto) => !aberto)
-                  setPerfilAberto(false)
-                  setBuscaAberta(false)
-                }}
-              >
-                <Bell className="h-4 w-4" aria-hidden="true" />
-                <span className="sr-only">
-                  Notificações{avisos.length > 0 ? `, ${avisos.length} pendentes` : ''}
-                </span>
-                {avisos.length > 0 ? (
-                  <span className="absolute right-1 top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
-                    {avisos.length}
+              <div className="relative" ref={notificacoesRef}>
+                <button
+                  type="button"
+                  className="relative inline-flex size-10 items-center justify-center rounded-lg text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-expanded={notificacoesAbertas}
+                  aria-haspopup="dialog"
+                  aria-controls="painel-notificacoes"
+                  onClick={() => {
+                    setNotificacoesAbertas((aberto) => !aberto)
+                    setPerfilAberto(false)
+                    setBuscaAberta(false)
+                  }}
+                >
+                  <Bell className="h-5 w-5" aria-hidden="true" />
+                  <span className="sr-only">
+                    Notificações{avisos.length > 0 ? `, ${avisos.length} pendentes` : ''}
                   </span>
-                ) : null}
-              </button>
-              {notificacoesAbertas ? (
-                <div
-                  id="painel-notificacoes"
-                  role="dialog"
-                  aria-label="Notificações"
-                  className="absolute right-0 z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-card p-2 shadow-xl"
-                >
-                  {avisos.length === 0 ? (
-                    <p className="px-2 py-3 text-sm text-muted-foreground">Nenhum aviso pendente.</p>
-                  ) : (
-                    <ul className="flex max-h-80 flex-col gap-1 overflow-y-auto">
-                      {avisos.map((aviso) => (
-                        <li key={aviso.id} className="rounded-lg px-2 py-2">
-                          <p className="text-sm font-semibold text-foreground">{aviso.titulo}</p>
-                          <p className="mt-1 text-xs text-muted-foreground">{aviso.descricao}</p>
-                          <button
-                            type="button"
-                            className="mt-2 text-xs font-semibold text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            onClick={() => onDispensarAviso(aviso.id)}
-                          >
-                            Dispensar
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ) : null}
-            </div>
-            <div className="relative" ref={perfilRef}>
-              <button
-                type="button"
-                className="inline-flex size-9 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                aria-expanded={perfilAberto}
-                aria-haspopup="menu"
-                aria-controls="menu-perfil"
-                onClick={() => {
-                  setPerfilAberto((aberto) => !aberto)
-                  setNotificacoesAbertas(false)
-                  setBuscaAberta(false)
-                }}
-              >
-                <span aria-hidden="true">{iniciais(usuario?.nome ?? nomeNegocio)}</span>
-                <span className="sr-only">Abrir perfil de {usuario?.nome ?? 'administrador'}</span>
-              </button>
-              {perfilAberto ? (
-                <div
-                  id="menu-perfil"
-                  role="menu"
-                  aria-label="Perfil"
-                  className="absolute right-0 z-30 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-card p-3 shadow-xl"
-                >
-                  <p className="font-heading text-sm font-semibold text-foreground">
-                    {usuario?.nome ?? 'Administrador'}
-                  </p>
-                  <p className="mt-1 break-all text-xs text-muted-foreground">
-                    {usuario?.email ?? 'Sessão administrativa'}
-                  </p>
-                  {usuario ? (
-                    <p className="mt-1 text-xs text-muted-foreground">{rotuloPapel(usuario.papel)}</p>
+                  {avisos.length > 0 ? (
+                    <span className="absolute top-1.5 right-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+                      {avisos.length}
+                    </span>
                   ) : null}
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="mt-3 w-full rounded-lg border border-border px-3 py-2 text-left text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    onClick={onSair}
+                </button>
+                {notificacoesAbertas ? (
+                  <div
+                    id="painel-notificacoes"
+                    role="dialog"
+                    aria-label="Notificações"
+                    className="absolute right-0 z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-card p-2 shadow-xl"
                   >
-                    Sair
-                  </button>
-                </div>
-              ) : null}
-            </div>
+                    {avisos.length === 0 ? (
+                      <p className="px-2 py-3 text-[13px] text-muted-foreground">Nenhum aviso pendente.</p>
+                    ) : (
+                      <ul className="flex max-h-80 flex-col gap-1 overflow-y-auto">
+                        {avisos.map((aviso) => (
+                          <li key={aviso.id} className="rounded-lg px-2 py-2">
+                            <p className="text-[13px] font-semibold text-foreground">{aviso.titulo}</p>
+                            <p className="mt-1 text-[13px] text-muted-foreground">{aviso.descricao}</p>
+                            <button
+                              type="button"
+                              className="mt-2 text-[13px] font-semibold text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              onClick={() => onDispensarAviso(aviso.id)}
+                            >
+                              Dispensar
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+              <div className="relative" ref={perfilRef}>
+                <button
+                  type="button"
+                  className="inline-flex size-10 items-center justify-center rounded-full bg-primary text-[13px] font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-expanded={perfilAberto}
+                  aria-haspopup="menu"
+                  aria-controls="menu-perfil"
+                  onClick={() => {
+                    setPerfilAberto((aberto) => !aberto)
+                    setNotificacoesAbertas(false)
+                    setBuscaAberta(false)
+                  }}
+                >
+                  <span aria-hidden="true">{iniciais(usuario?.nome ?? nomeNegocio)}</span>
+                  <span className="sr-only">Abrir perfil de {usuario?.nome ?? 'administrador'}</span>
+                </button>
+                {perfilAberto ? (
+                  <div
+                    id="menu-perfil"
+                    role="menu"
+                    aria-label="Perfil"
+                    className="absolute right-0 z-30 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-card p-3 shadow-xl"
+                  >
+                    <p className="font-heading text-[13px] font-semibold text-foreground">
+                      {usuario?.nome ?? 'Administrador'}
+                    </p>
+                    <p className="mt-1 break-all text-[13px] text-muted-foreground">
+                      {usuario?.email ?? 'Sessão administrativa'}
+                    </p>
+                    {usuario ? (
+                      <p className="mt-1 text-[13px] text-muted-foreground">{rotuloPapel(usuario.papel)}</p>
+                    ) : null}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="mt-3 w-full rounded-lg border border-border px-3 py-2 text-left text-[13px] font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      onClick={onSair}
+                    >
+                      Sair
+                    </button>
+                  </div>
+                ) : null}
+              </div>
             </div>
           </div>
         </header>
@@ -497,46 +679,489 @@ export function CascaAdmin({
   )
 }
 
+function exibirLinkCurto(url: string): string {
+  const limpo = url.replace(/^https?:\/\//, '')
+  if (limpo.length <= 22) return limpo
+  return `${limpo.slice(0, 18)}...`
+}
+
+function CartaoAgendaOnlineSidebar({
+  link,
+  ativo,
+  onAbrir,
+  recolhida,
+  bloqueado = false,
+}: {
+  link: string
+  ativo: boolean
+  onAbrir: () => void
+  recolhida: boolean
+  bloqueado?: boolean
+}) {
+  const [copiado, setCopiado] = useState(false)
+
+  async function copiar(event: React.MouseEvent) {
+    event.stopPropagation()
+    if (!link || bloqueado) return
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopiado(true)
+      window.setTimeout(() => setCopiado(false), 1600)
+    } catch {
+      // ignora
+    }
+  }
+
+  if (recolhida) {
+    return (
+      <button
+        type="button"
+        title={bloqueado ? 'Agenda online (bloqueado até o pagamento)' : 'Agenda online'}
+        aria-label="Agenda online"
+        aria-current={ativo ? 'page' : undefined}
+        disabled={bloqueado}
+        onClick={onAbrir}
+        className={cn(
+          'mb-2 hidden size-10 items-center justify-center rounded-xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex',
+          bloqueado && 'cursor-not-allowed opacity-45',
+          ativo
+            ? 'border-brand-gold/50 bg-brand-gold/20 text-brand-gold'
+            : 'border-brand-gold/30 bg-brand-gold/10 text-brand-gold hover:bg-brand-gold/15',
+        )}
+      >
+        <Globe className="h-5 w-5" aria-hidden="true" />
+      </button>
+    )
+  }
+
+  return (
+    <div
+      className={cn(
+        'mb-3 rounded-2xl border border-brand-gold/30 bg-brand-gold/10 p-3',
+        ativo && 'border-brand-gold/50 bg-brand-gold/15',
+        bloqueado && 'opacity-60',
+      )}
+    >
+      <button
+        type="button"
+        onClick={onAbrir}
+        disabled={bloqueado}
+        aria-current={ativo ? 'page' : undefined}
+        className="flex w-full items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
+      >
+        <Globe className="h-5 w-5 shrink-0 text-brand-gold" aria-hidden="true" />
+        <span className="font-heading text-sm font-semibold text-sidebar-foreground">
+          Agenda online
+        </span>
+      </button>
+      <p className="mt-2 text-[12px] text-muted-foreground">Link principal</p>
+      <div className="mt-1.5 flex items-center gap-1 rounded-xl border border-border bg-card px-2 py-1.5">
+        <p
+          className="min-w-0 flex-1 truncate font-mono text-[11px] text-foreground/80"
+          title={link}
+        >
+          {link ? exibirLinkCurto(link) : '—'}
+        </p>
+        <button
+          type="button"
+          onClick={copiar}
+          disabled={!link}
+          aria-label={copiado ? 'Link copiado' : 'Copiar link principal'}
+          title={copiado ? 'Copiado' : 'Copiar'}
+          className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-brand-gold hover:bg-brand-gold/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+        >
+          {copiado ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+        </button>
+        <a
+          href={link || '#'}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Abrir página pública de agendamento"
+          title="Abrir página"
+          onClick={(event) => {
+            if (!link) event.preventDefault()
+            event.stopPropagation()
+          }}
+          className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-brand-gold hover:bg-brand-gold/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <ExternalLink className="h-4 w-4" aria-hidden="true" />
+        </a>
+      </div>
+    </div>
+  )
+}
+
 function ListaNavegacao({
   secao,
   onSecao,
   recolhida,
+  abaClientes = 'listagem',
+  onAbaClientes,
+  abaFinanceiro = 'caixa-do-dia',
+  onAbaFinanceiro,
+  linkAgendar = '',
+  bloqueadoPorAssinatura = false,
+  gestaoEquipeComissao = true,
+  onRecursoPlanoBloqueado,
 }: {
   secao: SecaoPainel
   onSecao: (secao: SecaoPainel) => void
   recolhida: boolean
+  abaClientes?: AbaGestaoClientes
+  onAbaClientes?: (aba: AbaGestaoClientes) => void
+  abaFinanceiro?: AbaGestaoFinanceiro
+  onAbaFinanceiro?: (aba: AbaGestaoFinanceiro) => void
+  linkAgendar?: string
+  bloqueadoPorAssinatura?: boolean
+  gestaoEquipeComissao?: boolean
+  onRecursoPlanoBloqueado?: () => void
 }) {
   const principais = SECOES.filter((item) => item.grupo === 'principal')
   const marketing = SECOES.filter((item) => item.grupo === 'marketing')
+  const gestao = SECOES.filter((item) => item.grupo === 'gestao')
+  const configuracao = SECOES.filter((item) => item.grupo === 'configuracao')
+
+  function navegar(proxima: SecaoPainel) {
+    if (bloqueadoPorAssinatura && proxima !== 'assinatura') {
+      onSecao('assinatura')
+      return
+    }
+    onSecao(proxima)
+  }
+
+  function renderGrupo(
+    titulo: string,
+    itens: typeof SECOES,
+  ) {
+    if (itens.length === 0) return null
+    return (
+      <div className="mt-4 flex flex-col gap-1">
+        <p className={cn('px-3 pb-1 text-xs font-semibold text-muted-foreground', recolhida && 'md:sr-only')}>
+          {titulo}
+        </p>
+        {itens.map((item) => (
+          <ItemNavegacao
+            key={item.id}
+            item={item}
+            ativo={secao === item.id}
+            onSecao={navegar}
+            recolhida={recolhida}
+            bloqueado={bloqueadoPorAssinatura && item.id !== 'assinatura'}
+          />
+        ))}
+      </div>
+    )
+  }
 
   return (
     <>
-      {principais.map((item) => (
-        <ItemNavegacao
-          key={item.id}
-          item={item}
-          ativo={secao === item.id}
-          onSecao={onSecao}
-          recolhida={recolhida}
+      <CartaoAgendaOnlineSidebar
+        link={linkAgendar}
+        ativo={secao === 'agenda-online'}
+        onAbrir={() => navegar('agenda-online')}
+        recolhida={recolhida}
+        bloqueado={bloqueadoPorAssinatura}
+      />
+      {principais.map((item) =>
+        item.id === 'clientes' ? (
+          <ItemClientes
+            key={item.id}
+            item={item}
+            ativo={secao === 'clientes'}
+            aba={abaClientes}
+            onSecao={navegar}
+            onAba={onAbaClientes}
+            recolhida={recolhida}
+            bloqueado={bloqueadoPorAssinatura}
+          />
+        ) : item.id === 'financeiro' ? (
+          <ItemFinanceiro
+            key={item.id}
+            item={item}
+            ativo={secao === 'financeiro'}
+            aba={abaFinanceiro}
+            onSecao={navegar}
+            onAba={onAbaFinanceiro}
+            recolhida={recolhida}
+            bloqueado={bloqueadoPorAssinatura}
+            gestaoEquipeComissao={gestaoEquipeComissao}
+            onRecursoPlanoBloqueado={onRecursoPlanoBloqueado}
+          />
+        ) : (
+          <ItemNavegacao
+            key={item.id}
+            item={item}
+            ativo={secao === item.id}
+            onSecao={navegar}
+            recolhida={recolhida}
+            bloqueado={bloqueadoPorAssinatura}
+          />
+        ),
+      )}
+      {renderGrupo('Marketing e vendas', marketing)}
+      {renderGrupo('Gestão', gestao)}
+      {renderGrupo('Configuração', configuracao)}
+    </>
+  )
+}
+
+function ItemClientes({
+  item,
+  ativo,
+  aba,
+  onSecao,
+  onAba,
+  recolhida,
+  bloqueado = false,
+}: {
+  item: (typeof SECOES)[number]
+  ativo: boolean
+  aba: AbaGestaoClientes
+  onSecao: (secao: SecaoPainel) => void
+  onAba?: (aba: AbaGestaoClientes) => void
+  recolhida: boolean
+  bloqueado?: boolean
+}) {
+  const Icone = item.icone
+  const [abertoManual, setAbertoManual] = useState(false)
+  const aberto = ativo || abertoManual
+
+  useEffect(() => {
+    if (ativo) setAbertoManual(true)
+  }, [ativo])
+
+  function abrirClientes(proxima: AbaGestaoClientes) {
+    if (bloqueado) {
+      onSecao('assinatura')
+      return
+    }
+    onSecao('clientes')
+    onAba?.(proxima)
+    setAbertoManual(true)
+  }
+
+  return (
+    <div className="flex flex-col">
+      <button
+        type="button"
+        aria-current={ativo ? 'page' : undefined}
+        aria-expanded={aberto}
+        aria-controls="submenu-clientes"
+        aria-label={item.rotulo}
+        title={bloqueado ? `${item.rotulo} (bloqueado até o pagamento)` : item.rotulo}
+        disabled={bloqueado}
+        onClick={() => {
+          if (bloqueado) {
+            onSecao('assinatura')
+            return
+          }
+          if (recolhida) {
+            abrirClientes(aba)
+            return
+          }
+          if (ativo) {
+            setAbertoManual((atual) => !atual)
+            return
+          }
+          abrirClientes('listagem')
+        }}
+        className={cn(
+          'flex w-full items-center gap-2 rounded-lg px-3 py-2 font-heading text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          recolhida && 'md:justify-center md:px-2',
+          bloqueado && 'cursor-not-allowed opacity-45',
+          ativo ? 'text-brand-gold' : 'text-sidebar-foreground hover:text-brand-gold',
+        )}
+      >
+        <Icone className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className={cn('min-w-0 flex-1 text-left', recolhida && 'md:sr-only')}>{item.rotulo}</span>
+        <ChevronDown
+          className={cn(
+            'h-4 w-4 shrink-0 transition-transform',
+            recolhida && 'md:hidden',
+            aberto ? 'rotate-0' : '-rotate-90',
+          )}
+          aria-hidden="true"
         />
-      ))}
-      {marketing.length > 0 ? (
-        <div className="mt-4 flex flex-col gap-1">
-          <p className={cn('px-3 pb-1 text-xs font-semibold text-muted-foreground', recolhida && 'md:sr-only')}>
-            Marketing
-          </p>
-          {marketing.map((item) => (
-            <ItemNavegacao
-              key={item.id}
-              item={item}
-              ativo={secao === item.id}
-              onSecao={onSecao}
-              recolhida={recolhida}
-            />
-          ))}
+      </button>
+      {aberto ? (
+        <div
+          id="submenu-clientes"
+          role="group"
+          aria-label="Opções de clientes"
+          className={cn(
+            'relative ml-5 mt-1 flex flex-col gap-0.5 border-l border-sidebar-border pl-3',
+            recolhida && 'md:hidden',
+          )}
+        >
+          {SUBMENU_CLIENTES.map((opcao) => {
+            const selecionada = ativo && aba === opcao.id
+            return (
+              <button
+                key={opcao.id}
+                type="button"
+                aria-current={selecionada ? 'page' : undefined}
+                onClick={() => abrirClientes(opcao.id)}
+                className={cn(
+                  'relative flex w-full items-center rounded-md py-1.5 pl-3 pr-2 text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  selecionada
+                    ? 'text-brand-gold'
+                    : 'text-sidebar-foreground/80 hover:text-brand-gold',
+                )}
+              >
+                <span
+                  className={cn(
+                    'absolute -left-[0.95rem] size-1.5 rounded-[2px]',
+                    selecionada ? 'bg-brand-gold' : 'bg-sidebar-foreground/35',
+                  )}
+                  aria-hidden="true"
+                />
+                {opcao.rotulo}
+              </button>
+            )
+          })}
         </div>
       ) : null}
-    </>
+    </div>
+  )
+}
+
+function ItemFinanceiro({
+  item,
+  ativo,
+  aba,
+  onSecao,
+  onAba,
+  recolhida,
+  bloqueado = false,
+  gestaoEquipeComissao = true,
+  onRecursoPlanoBloqueado,
+}: {
+  item: (typeof SECOES)[number]
+  ativo: boolean
+  aba: AbaGestaoFinanceiro
+  onSecao: (secao: SecaoPainel) => void
+  onAba?: (aba: AbaGestaoFinanceiro) => void
+  recolhida: boolean
+  bloqueado?: boolean
+  gestaoEquipeComissao?: boolean
+  onRecursoPlanoBloqueado?: () => void
+}) {
+  const Icone = item.icone
+  const [abertoManual, setAbertoManual] = useState(false)
+  const aberto = ativo || abertoManual
+
+  useEffect(() => {
+    if (ativo) setAbertoManual(true)
+  }, [ativo])
+
+  function abrirFinanceiro(proxima: AbaGestaoFinanceiro) {
+    if (bloqueado) {
+      onSecao('assinatura')
+      return
+    }
+    if (!gestaoEquipeComissao && abaExigeGestaoEquipe(proxima)) {
+      onRecursoPlanoBloqueado?.()
+      return
+    }
+    onSecao('financeiro')
+    onAba?.(proxima)
+    setAbertoManual(true)
+  }
+
+  return (
+    <div className="flex flex-col">
+      <button
+        type="button"
+        aria-current={ativo ? 'page' : undefined}
+        aria-expanded={aberto}
+        aria-controls="submenu-financeiro"
+        aria-label={item.rotulo}
+        title={bloqueado ? `${item.rotulo} (bloqueado até o pagamento)` : item.rotulo}
+        disabled={bloqueado}
+        onClick={() => {
+          if (bloqueado) {
+            onSecao('assinatura')
+            return
+          }
+          if (recolhida) {
+            abrirFinanceiro(aba)
+            return
+          }
+          if (ativo) {
+            setAbertoManual((atual) => !atual)
+            return
+          }
+          abrirFinanceiro('caixa-do-dia')
+        }}
+        className={cn(
+          'flex w-full items-center gap-2 rounded-lg px-3 py-2 font-heading text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          recolhida && 'md:justify-center md:px-2',
+          bloqueado && 'cursor-not-allowed opacity-45',
+          ativo ? 'text-brand-gold' : 'text-sidebar-foreground hover:text-brand-gold',
+        )}
+      >
+        <Icone className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className={cn('min-w-0 flex-1 text-left', recolhida && 'md:sr-only')}>{item.rotulo}</span>
+        <ChevronDown
+          className={cn(
+            'h-4 w-4 shrink-0 transition-transform',
+            recolhida && 'md:hidden',
+            aberto ? 'rotate-0' : '-rotate-90',
+          )}
+          aria-hidden="true"
+        />
+      </button>
+      {aberto ? (
+        <div
+          id="submenu-financeiro"
+          role="group"
+          aria-label="Opções financeiras"
+          className={cn(
+            'relative ml-5 mt-1 flex flex-col gap-0.5 border-l border-sidebar-border pl-3',
+            recolhida && 'md:hidden',
+          )}
+        >
+          {SUBMENU_FINANCEIRO.map((opcao) => {
+            const selecionada = ativo && aba === opcao.id
+            const restritaPlano =
+              !gestaoEquipeComissao && abaExigeGestaoEquipe(opcao.id)
+            return (
+              <button
+                key={opcao.id}
+                type="button"
+                aria-current={selecionada ? 'page' : undefined}
+                title={
+                  restritaPlano
+                    ? `${opcao.rotulo} (a partir do Essencial)`
+                    : opcao.rotulo
+                }
+                onClick={() => abrirFinanceiro(opcao.id)}
+                className={cn(
+                  'relative flex w-full items-center gap-1 rounded-md py-1.5 pl-3 pr-2 text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  selecionada
+                    ? 'text-brand-gold'
+                    : restritaPlano
+                      ? 'text-sidebar-foreground/45 hover:text-brand-gold'
+                      : 'text-sidebar-foreground/80 hover:text-brand-gold',
+                )}
+              >
+                <span
+                  className={cn(
+                    'absolute -left-[0.95rem] size-1.5 rounded-[2px]',
+                    selecionada ? 'bg-brand-gold' : 'bg-sidebar-foreground/35',
+                  )}
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 flex-1">{opcao.rotulo}</span>
+                {restritaPlano ? (
+                  <Lock className="h-3 w-3 shrink-0 opacity-70" aria-hidden="true" />
+                ) : null}
+              </button>
+            )
+          })}
+        </div>
+      ) : null}
+    </div>
   )
 }
 
@@ -545,11 +1170,13 @@ function ItemNavegacao({
   ativo,
   onSecao,
   recolhida,
+  bloqueado = false,
 }: {
   item: (typeof SECOES)[number]
   ativo: boolean
   onSecao: (secao: SecaoPainel) => void
   recolhida: boolean
+  bloqueado?: boolean
 }) {
   const Icone = item.icone
   return (
@@ -557,11 +1184,13 @@ function ItemNavegacao({
       type="button"
       aria-current={ativo ? 'page' : undefined}
       aria-label={item.rotulo}
-      title={item.rotulo}
+      title={bloqueado ? `${item.rotulo} (bloqueado até o pagamento)` : item.rotulo}
+      disabled={bloqueado}
       onClick={() => onSecao(item.id)}
       className={cn(
         'flex w-full items-center gap-2 rounded-lg px-3 py-2 font-heading text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         recolhida && 'md:justify-center md:px-2',
+        bloqueado && 'cursor-not-allowed opacity-45',
         ativo ? 'text-brand-gold' : 'text-sidebar-foreground hover:text-brand-gold',
       )}
     >

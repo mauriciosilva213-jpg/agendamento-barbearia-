@@ -1,4 +1,4 @@
-import { DIAS_SEMANA, type DiaSemana } from '@/models/tipos'
+import { DIAS_SEMANA, type DiaSemana, type ExpedienteDia } from '@/models/tipos'
 
 export function minutosDoHorario(horario: string): number {
   const [hora, minuto] = horario.split(':').map(Number)
@@ -42,6 +42,18 @@ export function agoraDeDataHora(dataAtual: string, horaAtual: string): Date {
   const [ano, mes, dia] = dataAtual.split('-').map(Number)
   const [hora, minuto] = horaAtual.split(':').map(Number)
   return new Date(ano, mes - 1, dia, hora, minuto, 0, 0)
+}
+
+/** Aberto quando o dia está marcado e o horário atual cai entre início e fim. */
+export function barbeariaAbertaAgora(
+  expediente: Record<DiaSemana, ExpedienteDia> | null | undefined,
+  agora = new Date(),
+): boolean | null {
+  if (!expediente) return null
+  const dia = expediente[diaDaSemana(dataLocal(agora))]
+  if (!dia?.aberto || !dia.inicio || !dia.fim) return false
+  const minutos = agora.getHours() * 60 + agora.getMinutes()
+  return minutos >= minutosDoHorario(dia.inicio) && minutos < minutosDoHorario(dia.fim)
 }
 
 export function diaDaSemana(data: string): DiaSemana {

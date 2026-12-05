@@ -1,45 +1,118 @@
 'use client'
 
-import { BadgeDollarSign, CalendarDays, Check, Clock, Copy, ExternalLink, Scissors, Users, Wallet } from 'lucide-react'
-import { useState } from 'react'
+import {
+  Check,
+  ChevronRight,
+  Copy,
+  ExternalLink,
+  HelpCircle,
+  Search,
+} from 'lucide-react'
+import { useMemo, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { classeCampo } from '@/components/ui-app'
 import { ETAPAS_CONFIGURACAO_INICIAL, type ConfiguracaoInicial } from '@/models/configuracao-inicial'
-import type { AgendamentoDetalhado, Configuracao, ExpedienteDia, Profissional, Servico } from '@/models/tipos'
+import type { AgendamentoDetalhado, Configuracao, Profissional, Servico } from '@/models/tipos'
 import type { RotasBarbearia } from '@/lib/tenant'
+import { cn } from '@/lib/utils'
 import {
   dataLocal,
   dataParaDate,
-  diaDaSemana,
   formatarData,
   formatarDataCurta,
   formatarPreco,
-  horarioDeMinutos,
-  horarioJaPassou,
-  minutosDoHorario,
 } from '@/utils/tempo'
-import { formatarTelefone } from '@/utils/telefone'
 
-import { avaliarAgendaOnline, useUrlPublica, type DisponibilidadeAgenda } from '@/components/painel/agenda-online'
+import { useUrlPublica } from '@/components/painel/agenda-online'
 
-export type AbaGestaoAgenda = 'desempenho' | 'personalizacao' | 'links' | 'regras'
+export type AbaGestaoAgenda = 'desempenho' | 'operacao' | 'financeiro'
+
+export type DestinoInicio =
+  | 'agenda'
+  | 'clientes'
+  | 'financeiro'
+  | 'servicos'
+  | 'metas'
+  | 'comissionamento'
+  | 'caixa-do-dia'
+
+type PeriodoPainel = 'hoje' | 'semana' | 'mes'
+type PeriodoPrevisao = 'hoje' | 'semana' | '7dias' | '15dias' | 'mes'
 
 const ABAS: { id: AbaGestaoAgenda; rotulo: string }[] = [
   { id: 'desempenho', rotulo: 'Desempenho' },
-  { id: 'personalizacao', rotulo: 'Personalização' },
-  { id: 'links', rotulo: 'Links' },
-  { id: 'regras', rotulo: 'Regras' },
+  { id: 'operacao', rotulo: 'Operação' },
+  { id: 'financeiro', rotulo: 'Financeiro' },
 ]
 
-function ordenarRecentes(agenda: AgendamentoDetalhado[]): AgendamentoDetalhado[] {
-  return [...agenda].sort((a, b) => {
-    if (a.criadoEm && b.criadoEm && a.criadoEm !== b.criadoEm) {
-      return b.criadoEm.localeCompare(a.criadoEm)
-    }
-    const porData = b.data.localeCompare(a.data)
-    if (porData !== 0) return porData
-    return b.horario.localeCompare(a.horario)
-  })
+const PERIODOS: { id: PeriodoPainel; rotulo: string }[] = [
+  { id: 'hoje', rotulo: 'Hoje' },
+  { id: 'semana', rotulo: 'Semana' },
+  { id: 'mes', rotulo: 'Mês' },
+]
+
+const PREVISAO_FILTROS: { id: PeriodoPrevisao; rotulo: string }[] = [
+  { id: 'hoje', rotulo: 'Hoje' },
+  { id: 'semana', rotulo: 'Esta semana' },
+  { id: '7dias', rotulo: '7 dias' },
+  { id: '15dias', rotulo: '15 dias' },
+  { id: 'mes', rotulo: 'Este mês' },
+]
+
+function primeiroNome(nome: string): string {
+  return nome.trim().split(/\s+/)[0] ?? ''
+}
+
+function saudacao(agora = new Date()): string {
+  const hora = agora.getHours()
+  if (hora < 12) return 'Bom dia'
+  if (hora < 18) return 'Boa tarde'
+  return 'Boa noite'
+}
+
+function limitesPeriodo(periodo: PeriodoPainel | PeriodoPrevisao, agora = new Date()) {
+  const hoje = dataLocal(agora)
+  if (periodo === 'hoje') return { inicio: hoje, fim: hoje }
+  if (periodo === '7dias') {
+    const inicio = new Date(agora)
+    inicio.setDate(inicio.getDate() - 6)
+    return { inicio: dataLocal(inicio), fim: hoje }
+  }
+  if (periodo === '15dias') {
+    const inicio = new Date(agora)
+    inicio.setDate(inicio.getDate() - 14)
+    return { inicio: dataLocal(inicio), fim: hoje }
+  }
+  if (periodo === 'semana') {
+    const dia = agora.getDay()
+    const ateSegunda = dia === 0 ? 6 : dia - 1
+    const inicio = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - ateSegunda)
+    const fim = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + 6)
+    return { inicio: dataLocal(inicio), fim: dataLocal(fim) }
+  }
+  const inicio = new Date(agora.getFullYear(), agora.getMonth(), 1)
+  const fim = new Date(agora.getFullYear(), agora.getMonth() + 1, 0)
+  return { inicio: dataLocal(inicio), fim: dataLocal(fim) }
+}
+
+function dentroDoPeriodo(data: string, inicio: string, fim: string) {
+  return data >= inicio && data <= fim
+}
+
+function nomeMes(dataIso: string) {
+  const texto = new Intl.DateTimeFormat('pt-BR', { month: 'long' }).format(dataParaDate(dataIso))
+  return texto.replace(/^./, (l) => l.toUpperCase())
+}
+
+function Info({ texto }: { texto: string }) {
+  return (
+    <HelpCircle
+      className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+      aria-label={texto}
+      title={texto}
+    />
+  )
 }
 
 export function EstadoCompartilharLink({
@@ -108,9 +181,7 @@ function BotaoCopiar({ link }: { link: string }) {
 
 function progressoConfiguracao(config: ConfiguracaoInicial | null) {
   const total = ETAPAS_CONFIGURACAO_INICIAL.length
-  if (!config) {
-    return { concluidas: 0, total, progresso: 0, etapaAtual: 1 as const }
-  }
+  if (!config) return { concluidas: 0, total, progresso: 0, etapaAtual: 1 as const }
   const concluidas = config.concluida ? total : Math.max(0, config.etapaAtual - 1)
   return {
     concluidas,
@@ -120,298 +191,62 @@ function progressoConfiguracao(config: ConfiguracaoInicial | null) {
   }
 }
 
-type SituacaoEquipe = 'Livre' | 'Ocupado' | 'Em pausa' | 'Fora do expediente' | 'Folga' | 'Inativo'
-
-function pausaDoDia(dia: ExpedienteDia | undefined): { inicio: string; fim: string } | null {
-  if (!dia?.pausaInicio || !dia.pausaFim || dia.pausaAtiva === false) return null
-  if (minutosDoHorario(dia.pausaInicio) >= minutosDoHorario(dia.pausaFim)) return null
-  return { inicio: dia.pausaInicio, fim: dia.pausaFim }
-}
-
-function situacaoProfissional(
-  profissional: Profissional,
-  dia: ExpedienteDia | undefined,
-  agoraMinutos: number,
-  agendaHoje: AgendamentoDetalhado[],
-): { rotulo: SituacaoEquipe; detalhe: string } {
-  if (!profissional.ativo) return { rotulo: 'Inativo', detalhe: 'Fora da agenda pública.' }
-  if (!dia?.aberto || !dia.inicio || !dia.fim) return { rotulo: 'Folga', detalhe: 'Sem expediente neste dia.' }
-
-  const abertura = minutosDoHorario(dia.inicio)
-  const fechamento = minutosDoHorario(dia.fim)
-  if (agoraMinutos < abertura || agoraMinutos >= fechamento) {
-    return { rotulo: 'Fora do expediente', detalhe: `${dia.inicio} às ${dia.fim}` }
-  }
-
-  const pausa = pausaDoDia(dia)
-  if (pausa && agoraMinutos >= minutosDoHorario(pausa.inicio) && agoraMinutos < minutosDoHorario(pausa.fim)) {
-    return { rotulo: 'Em pausa', detalhe: `${pausa.inicio} às ${pausa.fim}` }
-  }
-
-  const emAtendimento = agendaHoje.find((item) => {
-    if (item.profissionalId !== profissional.id || item.status !== 'Agendado') return false
-    const inicio = minutosDoHorario(item.horario)
-    const fim = inicio + item.duracaoMinutos
-    return agoraMinutos >= inicio && agoraMinutos < fim
-  })
-  if (emAtendimento) {
-    const termina = horarioDeMinutos(minutosDoHorario(emAtendimento.horario) + emAtendimento.duracaoMinutos)
-    return { rotulo: 'Ocupado', detalhe: `Até ${termina} · ${emAtendimento.clienteNome}` }
-  }
-
-  return { rotulo: 'Livre', detalhe: `Expediente até ${dia.fim}` }
-}
-
-function primeiroNome(nome: string): string {
-  return nome.trim().split(/\s+/)[0] ?? ''
-}
-
-type PeriodoPainel = 'hoje' | 'semana' | 'mes'
-
-const PERIODOS: { id: PeriodoPainel; rotulo: string; faturamento: string }[] = [
-  { id: 'hoje', rotulo: 'Hoje', faturamento: 'Faturamento do dia' },
-  { id: 'semana', rotulo: 'Semana', faturamento: 'Faturamento da semana' },
-  { id: 'mes', rotulo: 'Mês', faturamento: 'Faturamento do mês' },
-]
-
-function limitesPeriodo(periodo: PeriodoPainel, agora = new Date()): { inicio: string; fim: string } {
-  const hoje = dataLocal(agora)
-  if (periodo === 'hoje') return { inicio: hoje, fim: hoje }
-  if (periodo === 'semana') {
-    const dia = agora.getDay()
-    const ateSegunda = dia === 0 ? 6 : dia - 1
-    const inicio = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - ateSegunda)
-    const fim = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + 6)
-    return { inicio: dataLocal(inicio), fim: dataLocal(fim) }
-  }
-  const inicio = new Date(agora.getFullYear(), agora.getMonth(), 1)
-  const fim = new Date(agora.getFullYear(), agora.getMonth() + 1, 0)
-  return { inicio: dataLocal(inicio), fim: dataLocal(fim) }
-}
-
-function dentroDoPeriodo(data: string, inicio: string, fim: string): boolean {
-  return data >= inicio && data <= fim
-}
-
-function descreverPeriodo(periodo: PeriodoPainel, inicio: string, fim: string): string {
-  if (periodo === 'hoje') {
-    return formatarData(inicio).replace(/^./, (letra) => letra.toUpperCase())
-  }
-  if (periodo === 'mes') {
-    const texto = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(dataParaDate(inicio))
-    return texto.replace(/^./, (letra) => letra.toUpperCase())
-  }
-  const comeco = dataParaDate(inicio)
-  const termino = dataParaDate(fim)
-  const mes = new Intl.DateTimeFormat('pt-BR', { month: 'long' }).format(termino)
-  if (comeco.getMonth() === termino.getMonth()) {
-    return `${String(comeco.getDate()).padStart(2, '0')} a ${String(termino.getDate()).padStart(2, '0')} de ${mes}`
-  }
-  return `${formatarDataCurta(inicio)} a ${formatarDataCurta(fim)}`
-}
-
-function PainelDoDia({
-  agenda,
-  profissionais,
-  expediente,
-  nomeUsuario,
-  onIrPara,
-  onAbrirServicos,
+function CardKpi({
+  titulo,
+  valor,
+  detalhe,
+  ajuda,
+  acao,
 }: {
-  agenda: AgendamentoDetalhado[]
-  profissionais: Profissional[]
-  expediente: Configuracao['expediente']
-  nomeUsuario: string
-  onIrPara: (secao: 'agenda' | 'clientes' | 'financeiro') => void
-  onAbrirServicos: () => void
+  titulo: string
+  valor: string
+  detalhe: string
+  ajuda?: string
+  acao?: React.ReactNode
 }) {
-  const [periodo, setPeriodo] = useState<PeriodoPainel>('hoje')
-  const hoje = dataLocal()
-  const nome = primeiroNome(nomeUsuario)
-  const agora = new Date()
-  const agoraMinutos = agora.getHours() * 60 + agora.getMinutes()
-  const dia = expediente[diaDaSemana(hoje)]
-  const { inicio, fim } = limitesPeriodo(periodo, agora)
-  const doPeriodo = agenda.filter(
-    (item) => item.status !== 'Cancelado' && dentroDoPeriodo(item.data, inicio, fim),
-  )
-  const concluidos = doPeriodo.filter((item) => item.status === 'Concluído')
-  const agendados = doPeriodo.filter((item) => item.status === 'Agendado')
-  const faturamento = concluidos.reduce((soma, item) => soma + Number(item.preco || 0), 0)
-  const previsto = agendados.reduce((soma, item) => soma + Number(item.preco || 0), 0)
-  const ticket = concluidos.length > 0 ? faturamento / concluidos.length : 0
-  const doDia = agenda.filter((item) => item.data === hoje && item.status !== 'Cancelado')
-  const pendencias = agendados.filter((item) =>
-    horarioJaPassou(item.data, horarioDeMinutos(minutosDoHorario(item.horario) + item.duracaoMinutos), agora),
-  )
-  const equipe = profissionais.map((profissional) => ({
-    profissional,
-    situacao: situacaoProfissional(profissional, dia, agoraMinutos, doDia),
-  }))
-  const rotuloFaturamento = PERIODOS.find((item) => item.id === periodo)?.faturamento ?? 'Faturamento do dia'
-
-  const metricas = [
-    { rotulo: rotuloFaturamento, valor: formatarPreco(faturamento), icone: Wallet },
-    { rotulo: 'Previsto', valor: formatarPreco(previsto), icone: BadgeDollarSign },
-    { rotulo: 'Atendimentos', valor: String(doPeriodo.length), icone: CalendarDays },
-    { rotulo: 'Ticket médio', valor: formatarPreco(ticket), icone: Clock },
-  ]
-
-  function aoTeclarPeriodo(event: React.KeyboardEvent<HTMLDivElement>) {
-    const indice = PERIODOS.findIndex((item) => item.id === periodo)
-    if (indice < 0) return
-    let proximo = indice
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') proximo = (indice + 1) % PERIODOS.length
-    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') proximo = (indice - 1 + PERIODOS.length) % PERIODOS.length
-    else if (event.key === 'Home') proximo = 0
-    else if (event.key === 'End') proximo = PERIODOS.length - 1
-    else return
-    event.preventDefault()
-    const destino = PERIODOS[proximo]
-    setPeriodo(destino.id)
-    document.getElementById(`periodo-faturamento-${destino.id}`)?.focus()
-  }
-
-  const atalhos = [
-    { rotulo: 'Ver agenda', icone: CalendarDays, aoClicar: () => onIrPara('agenda') },
-    { rotulo: 'Clientes', icone: Users, aoClicar: () => onIrPara('clientes') },
-    { rotulo: 'Financeiro', icone: Wallet, aoClicar: () => onIrPara('financeiro') },
-    { rotulo: 'Novo serviço', icone: Scissors, aoClicar: onAbrirServicos },
-  ]
-
   return (
-    <section aria-labelledby="titulo-painel-dia" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="titulo-painel-dia" className="font-heading text-lg font-bold tracking-tight">
-            Hoje
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">{descreverPeriodo(periodo, inicio, fim)}</p>
-          <p className="mt-2 font-heading text-base font-semibold text-foreground">
-            Bom dia{nome ? `, ${nome}` : ''}
-          </p>
-        </div>
-        <div
-          role="radiogroup"
-          aria-label="Período do faturamento"
-          className="inline-flex rounded-full bg-surface-subtle p-1"
-          onKeyDown={aoTeclarPeriodo}
+    <article className="rounded-xl border border-border bg-card p-4">
+      <div className="flex items-center gap-1.5">
+        <h3 className="text-sm font-medium text-foreground">{titulo}</h3>
+        {ajuda ? <Info texto={ajuda} /> : null}
+      </div>
+      <p className="mt-3 font-heading text-2xl font-bold tracking-tight text-foreground">{valor}</p>
+      <p className="mt-1 text-[13px] text-muted-foreground">{detalhe}</p>
+      {acao ? <div className="mt-2">{acao}</div> : null}
+    </article>
+  )
+}
+
+function IndicadorMes({
+  titulo,
+  valor,
+  detalhe,
+  acao,
+}: {
+  titulo: string
+  valor: string
+  detalhe: string
+  acao?: { rotulo: string; onClick: () => void }
+}) {
+  return (
+    <article className="rounded-xl border border-border bg-card p-4">
+      <div className="flex items-center gap-1.5">
+        <h3 className="text-sm font-medium text-foreground">{titulo}</h3>
+        <Info texto={titulo} />
+      </div>
+      <p className="mt-3 font-heading text-2xl font-bold tracking-tight text-foreground">{valor}</p>
+      <p className="mt-1 text-[13px] text-muted-foreground">{detalhe}</p>
+      {acao ? (
+        <button
+          type="button"
+          onClick={acao.onClick}
+          className="mt-3 inline-flex items-center gap-1 text-[13px] font-medium text-muted-foreground hover:text-brand-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {PERIODOS.map((item) => {
-            const selecionado = periodo === item.id
-            return (
-              <button
-                key={item.id}
-                id={`periodo-faturamento-${item.id}`}
-                type="button"
-                role="radio"
-                aria-checked={selecionado}
-                tabIndex={selecionado ? 0 : -1}
-                onClick={() => setPeriodo(item.id)}
-                className={`rounded-full px-3.5 py-1.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  selecionado
-                    ? 'bg-card text-foreground shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {item.rotulo}
-              </button>
-            )
-          })}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {metricas.map((metrica) => {
-          const Icone = metrica.icone
-          return (
-            <article key={metrica.rotulo} className="rounded-xl border border-border bg-card p-4">
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <Icone className="h-4 w-4 shrink-0 text-brand-gold" aria-hidden="true" />
-                <h3 className="text-xs font-semibold">{metrica.rotulo}</h3>
-              </div>
-              <p className="mt-2 font-heading text-xl font-bold text-foreground sm:text-2xl">{metrica.valor}</p>
-            </article>
-          )
-        })}
-      </div>
-
-      <div className="grid gap-3 lg:grid-cols-2">
-        <article className="rounded-xl border border-border bg-card p-4">
-          <h3 className="font-heading text-sm font-semibold">Pendências</h3>
-          {pendencias.length === 0 ? (
-            <p className="mt-2 text-sm text-muted-foreground">Nada precisa da sua atenção agora.</p>
-          ) : (
-            <ul className="mt-3 flex flex-col gap-2">
-              {pendencias.map((item) => (
-                <li key={item.id} className="rounded-lg border border-border bg-surface-subtle px-3 py-2">
-                  <p className="text-sm font-medium text-foreground">{item.clienteNome}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {item.horario} · {item.servicoNome} ainda está agendado.
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </article>
-
-        <article className="rounded-xl border border-border bg-card p-4">
-          <h3 className="font-heading text-sm font-semibold">Equipe agora</h3>
-          {equipe.length === 0 ? (
-            <p className="mt-2 text-sm text-muted-foreground">Nenhum profissional nesta conta.</p>
-          ) : (
-            <ul className="mt-3 flex flex-col gap-2">
-              {equipe.map(({ profissional, situacao }) => (
-                <li key={profissional.id} className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">{profissional.nome}</p>
-                    <p className="text-xs text-muted-foreground">{situacao.detalhe}</p>
-                  </div>
-                  <span
-                    className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold ${
-                      situacao.rotulo === 'Livre'
-                        ? 'border-brand-gold/50 bg-brand-gold/15 text-foreground'
-                        : situacao.rotulo === 'Ocupado'
-                          ? 'border-primary bg-primary text-primary-foreground'
-                          : 'border-border bg-surface-subtle text-muted-foreground'
-                    }`}
-                  >
-                    {situacao.rotulo}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </article>
-
-        <article className="rounded-xl border border-border bg-card p-4">
-          <h3 className="font-heading text-sm font-semibold">Clientes para chamar</h3>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Nenhum aniversário, retorno ou cliente sumido nesta conta.
-          </p>
-        </article>
-
-        <article className="rounded-xl border border-border bg-card p-4">
-          <h3 className="font-heading text-sm font-semibold">Atalhos</h3>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            {atalhos.map((atalho) => {
-              const Icone = atalho.icone
-              return (
-                <button
-                  key={atalho.rotulo}
-                  type="button"
-                  onClick={atalho.aoClicar}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface-subtle px-2 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <Icone className="h-4 w-4 shrink-0 text-brand-gold" aria-hidden="true" />
-                  {atalho.rotulo}
-                </button>
-              )
-            })}
-          </div>
-        </article>
-      </div>
-    </section>
+          {acao.rotulo}
+          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      ) : null}
+    </article>
   )
 }
 
@@ -429,6 +264,7 @@ export function InicioPainel({
   onAbrirAgenda,
   onIrPara,
   nomeUsuario,
+  nomeNegocio,
   personalizacao,
   regras,
 }: {
@@ -443,23 +279,77 @@ export function InicioPainel({
   aba: AbaGestaoAgenda
   onAba: (aba: AbaGestaoAgenda) => void
   onAbrirAgenda: () => void
-  onIrPara: (secao: 'agenda' | 'clientes' | 'financeiro') => void
+  onIrPara: (destino: DestinoInicio) => void
   nomeUsuario: string
+  nomeNegocio: string
   personalizacao: React.ReactNode
   regras: React.ReactNode
 }) {
-  const disponibilidade = avaliarAgendaOnline({ servicos, profissionais, expediente })
+  const agora = new Date()
+  const hoje = dataLocal(agora)
+  const nome = primeiroNome(nomeUsuario)
   const linkAgendar = useUrlPublica(rotas.agendar)
-  const recentes = ordenarRecentes(agenda).slice(0, 4)
   const progresso = progressoConfiguracao(configInicial)
 
-  function focarCorrecao() {
-    if (disponibilidade.servicosAtivos === 0 || disponibilidade.profissionaisAtivos === 0) {
-      onAba('personalizacao')
-      return
-    }
-    onAba('regras')
-  }
+  const [periodo, setPeriodo] = useState<PeriodoPainel>('hoje')
+  const [previsao, setPrevisao] = useState<PeriodoPrevisao>('hoje')
+  const [profissionalId, setProfissionalId] = useState('todos')
+
+  const ativos = useMemo(
+    () => profissionais.filter((p) => p.ativo).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+    [profissionais],
+  )
+
+  const agendaFiltrada = useMemo(() => {
+    if (profissionalId === 'todos') return agenda
+    return agenda.filter((item) => item.profissionalId === profissionalId)
+  }, [agenda, profissionalId])
+
+  const { inicio, fim } = limitesPeriodo(periodo, agora)
+  const doPeriodo = agendaFiltrada.filter(
+    (item) => item.status !== 'Cancelado' && dentroDoPeriodo(item.data, inicio, fim),
+  )
+  const concluidos = doPeriodo.filter((item) => item.status === 'Concluído')
+  const agendados = doPeriodo.filter((item) => item.status === 'Agendado')
+  const fez = concluidos.reduce((s, i) => s + Number(i.preco || 0), 0)
+  const ainda = agendados.reduce((s, i) => s + Number(i.preco || 0), 0)
+  const ticket = concluidos.length > 0 ? fez / concluidos.length : 0
+
+  const mesAtual = limitesPeriodo('mes', agora)
+  const doMes = agendaFiltrada.filter(
+    (item) => item.status !== 'Cancelado' && dentroDoPeriodo(item.data, mesAtual.inicio, mesAtual.fim),
+  )
+  const concluidosMes = doMes.filter((item) => item.status === 'Concluído')
+  const clientesUnicos = new Set(concluidosMes.map((i) => i.telefone)).size
+  const gastoCliente =
+    clientesUnicos > 0
+      ? concluidosMes.reduce((s, i) => s + Number(i.preco || 0), 0) / clientesUnicos
+      : null
+
+  const prevLimites = limitesPeriodo(previsao, agora)
+  const prevAgenda = agendaFiltrada.filter(
+    (item) => item.status !== 'Cancelado' && dentroDoPeriodo(item.data, prevLimites.inicio, prevLimites.fim),
+  )
+  const prevFez = prevAgenda.filter((i) => i.status === 'Concluído')
+  const prevAgendados = prevAgenda.filter((i) => i.status === 'Agendado')
+  const valorFez = prevFez.reduce((s, i) => s + Number(i.preco || 0), 0)
+  const valorAgendados = prevAgendados.reduce((s, i) => s + Number(i.preco || 0), 0)
+  const diaFechaEm = valorFez + valorAgendados
+  const horaAtualizacao = agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+
+  const dataTitulo =
+    periodo === 'hoje'
+      ? formatarData(hoje).replace(/^./, (l) => l.toUpperCase())
+      : periodo === 'mes'
+        ? nomeMes(mesAtual.inicio)
+        : `${formatarDataCurta(inicio)} a ${formatarDataCurta(fim)}`
+
+  const acoesRapidas = [
+    { rotulo: 'Novo agendamento', onClick: onAbrirAgenda },
+    { rotulo: 'Novo cliente', onClick: () => onIrPara('clientes') },
+    { rotulo: 'Lançar no caixa', onClick: () => onIrPara('caixa-do-dia') },
+    { rotulo: 'Novo serviço', onClick: () => onIrPara('servicos') },
+  ]
 
   function aoTeclarAbas(event: React.KeyboardEvent<HTMLDivElement>) {
     const indice = ABAS.findIndex((item) => item.id === aba)
@@ -471,442 +361,458 @@ export function InicioPainel({
     else if (event.key === 'End') proximo = ABAS.length - 1
     else return
     event.preventDefault()
-    const destino = ABAS[proximo]
-    onAba(destino.id)
-    document.getElementById(`aba-gestao-${destino.id}`)?.focus()
+    onAba(ABAS[proximo].id)
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <PainelDoDia
-        agenda={agenda}
-        profissionais={profissionais}
-        expediente={expediente}
-        nomeUsuario={nomeUsuario}
-        onIrPara={onIrPara}
-        onAbrirServicos={() => {
-          onAba('personalizacao')
-          window.setTimeout(() => {
-            document.getElementById('painel-gestao-personalizacao')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-          }, 0)
-        }}
-      />
-      {mostrarProximosPassos ? (
-        <section
-          aria-labelledby="titulo-proximos-passos"
-          className="rounded-xl border border-border bg-card p-4 sm:p-5"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h2 id="titulo-proximos-passos" className="font-heading text-base font-semibold">
-                Próximos passos
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                A configuração inicial ainda tem etapas pendentes. O painel continua disponível com
-                os dados já salvos.
-              </p>
-            </div>
-            <Button type="button" onClick={onContinuarConfiguracao}>
-              Continuar
-            </Button>
+    <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-[12.5rem_minmax(0,1fr)] lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-6">
+      {/* Fig. 1 — coluna Negócio / Saudação / Ações rápidas */}
+      <aside className="w-full max-w-[13.5rem] shrink-0 md:sticky md:top-[84px]">
+        <section className="pb-3">
+          <p className="text-[12px] text-muted-foreground">Negócio</p>
+          <p
+            className="mt-1 truncate font-heading text-[15px] font-semibold leading-snug text-foreground"
+            title={nomeNegocio}
+          >
+            {nomeNegocio}
+          </p>
+        </section>
+
+        <div className="border-t border-border" />
+
+        <section className="py-3">
+          <p className="text-[12px] text-muted-foreground">Saudação</p>
+          <p className="mt-1 font-heading text-[15px] font-semibold leading-snug text-foreground">
+            {saudacao(agora)}
+            {nome ? `, ${nome}` : ''}
+          </p>
+        </section>
+
+        <div className="border-t border-border" />
+
+        <section className="pt-3">
+          <p className="text-[12px] text-muted-foreground">Ações rápidas</p>
+          <div className="mt-2 flex flex-col gap-2">
+            {acoesRapidas.map((acao) => (
+              <button
+                key={acao.rotulo}
+                type="button"
+                onClick={acao.onClick}
+                className="inline-flex h-9 w-full items-center justify-center rounded-md border border-border bg-card px-3 text-[13px] font-medium text-foreground hover:border-brand-gold/50 hover:text-brand-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {acao.rotulo}
+              </button>
+            ))}
           </div>
-          <div className="mt-4">
-            <div
-              className="h-2 overflow-hidden rounded-full bg-surface-subtle"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={progresso.progresso}
-              aria-label="Progresso da configuração inicial"
-            >
+        </section>
+      </aside>
+
+      <div className="min-w-0 flex-1 flex flex-col gap-4">
+        {mostrarProximosPassos ? (
+          <section className="rounded-xl border border-border bg-card p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-heading text-base font-semibold">Próximos passos</h2>
+                <p className="mt-1 text-[13px] text-muted-foreground">
+                  A configuração inicial ainda tem etapas pendentes.
+                </p>
+              </div>
+              <Button type="button" onClick={onContinuarConfiguracao}>
+                Continuar
+              </Button>
+            </div>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-subtle">
               <div className="h-full rounded-full bg-primary" style={{ width: `${progresso.progresso}%` }} />
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">
-              {progresso.concluidas} de {progresso.total} etapas concluídas
-            </p>
+          </section>
+        ) : null}
+
+        {/* Fig. 1 — data, período e KPIs */}
+        <section className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              {dataTitulo}
+            </h2>
+            <div
+              role="radiogroup"
+              aria-label="Período"
+              className="inline-flex rounded-lg border border-border bg-card p-0.5"
+            >
+              {PERIODOS.map((item) => {
+                const selecionado = periodo === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selecionado}
+                    onClick={() => setPeriodo(item.id)}
+                    className={cn(
+                      'rounded-md px-3 py-1.5 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      selecionado
+                        ? 'bg-foreground text-background'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {item.rotulo}
+                  </button>
+                )
+              })}
+            </div>
           </div>
-          <ol className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {ETAPAS_CONFIGURACAO_INICIAL.map((etapa) => {
-              const concluida = etapa.id < progresso.etapaAtual || Boolean(configInicial?.concluida)
-              const atual = etapa.id === progresso.etapaAtual && !configInicial?.concluida
-              return (
-                <li
-                  key={etapa.id}
-                  className={`rounded-lg border px-3 py-2 text-sm ${
-                    atual ? 'border-brand-gold/50 bg-brand-gold/10' : 'border-border bg-surface-subtle'
-                  }`}
-                  aria-current={atual ? 'step' : undefined}
+
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <CardKpi
+              titulo="Você fez hoje"
+              valor={formatarPreco(fez)}
+              detalhe={
+                concluidos.length === 0
+                  ? 'Nenhum cliente atendido ainda'
+                  : `${concluidos.length} ${concluidos.length === 1 ? 'cliente atendido' : 'clientes atendidos'}`
+              }
+              ajuda="Soma dos atendimentos concluídos no período."
+            />
+            <CardKpi
+              titulo="Ainda na agenda"
+              valor={formatarPreco(ainda)}
+              detalhe={agendados.length === 0 ? 'Ninguém mais hoje' : `${agendados.length} ainda agendados`}
+              ajuda="Valor dos horários ainda com status Agendado."
+            />
+            <CardKpi
+              titulo="Ticket médio"
+              valor={formatarPreco(ticket)}
+              detalhe={
+                concluidos.length === 0 ? 'Sem atendimentos concluídos' : 'Média dos concluídos'
+              }
+              ajuda="Faturamento concluído dividido pelo número de atendimentos."
+            />
+            <CardKpi
+              titulo="Entrou no caixa"
+              valor={formatarPreco(fez)}
+              detalhe="O mesmo que você fez hoje."
+              ajuda="Entradas registradas no caixa no período."
+              acao={
+                <button
+                  type="button"
+                  onClick={() => onIrPara('caixa-do-dia')}
+                  className="text-[13px] font-medium text-brand-gold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <span className="font-medium text-foreground">{etapa.rotulo}</span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground">
-                    {concluida ? 'Concluída' : atual ? 'Etapa atual' : 'Pendente'}
-                  </span>
-                </li>
+                  Ver a conta no Caixa
+                </button>
+              }
+            />
+          </div>
+        </section>
+
+        {/* Fig. 1 — abas Desempenho / Operação / Financeiro */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div
+            role="tablist"
+            aria-label="Visão do início"
+            className="flex gap-1 overflow-x-auto border-b border-border"
+            onKeyDown={aoTeclarAbas}
+          >
+            {ABAS.map((item) => {
+              const selecionada = aba === item.id
+              return (
+                <button
+                  key={item.id}
+                  id={`aba-inicio-${item.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={selecionada}
+                  aria-controls={`painel-inicio-${item.id}`}
+                  tabIndex={selecionada ? 0 : -1}
+                  className={cn(
+                    'shrink-0 border-b-2 px-3 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    selecionada
+                      ? 'border-brand-gold text-foreground'
+                      : 'border-transparent text-muted-foreground hover:text-foreground',
+                  )}
+                  onClick={() => onAba(item.id)}
+                >
+                  {item.rotulo}
+                </button>
               )
             })}
-          </ol>
-        </section>
-      ) : null}
-
-      <ResumoAgendaOnline
-        disponibilidade={disponibilidade}
-        recentes={recentes}
-        linkAgendar={linkAgendar}
-        onCorrigir={focarCorrecao}
-        onAbrirAgenda={onAbrirAgenda}
-        temAgenda={agenda.length > 0}
-      />
-
-      <div>
-        <div
-          role="tablist"
-          aria-label="Gestão da agenda online"
-          className="flex gap-1 overflow-x-auto border-b border-border"
-          onKeyDown={aoTeclarAbas}
-        >
-          {ABAS.map((item) => {
-            const selecionada = aba === item.id
-            return (
-              <button
-                key={item.id}
-                id={`aba-gestao-${item.id}`}
-                type="button"
-                role="tab"
-                aria-selected={selecionada}
-                aria-controls={`painel-gestao-${item.id}`}
-                tabIndex={selecionada ? 0 : -1}
-                className={`shrink-0 border-b-2 px-3 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  selecionada
-                    ? 'border-primary text-foreground'
-                    : 'border-transparent text-muted-foreground hover:text-foreground'
-                }`}
-                onClick={() => onAba(item.id)}
-              >
-                {item.rotulo}
-              </button>
-            )
-          })}
+          </div>
+          <label className="relative sm:w-56">
+            <span className="sr-only">Filtrar profissionais</span>
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <select
+              value={profissionalId}
+              onChange={(event) => setProfissionalId(event.target.value)}
+              className={cn(classeCampo, 'pl-9')}
+            >
+              <option value="todos">Todos os profissionais</option>
+              {ativos.map((pro) => (
+                <option key={pro.id} value={pro.id}>
+                  {pro.nome}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
 
+        {/* Fig. 2 + Fig. 3 — Desempenho */}
         <div
-          id="painel-gestao-desempenho"
+          id="painel-inicio-desempenho"
           role="tabpanel"
-          aria-labelledby="aba-gestao-desempenho"
+          aria-labelledby="aba-inicio-desempenho"
           hidden={aba !== 'desempenho'}
-          className="pt-4"
+          className="flex flex-col gap-4"
         >
-          {agenda.length === 0 ? (
-            <EstadoCompartilharLink
-              link={linkAgendar}
-              titulo="Ainda não há agendamentos"
-              descricao="Compartilhe o link de agendamento para começar a receber clientes. As métricas aparecem aqui quando houver horários reais."
-            />
-          ) : (
-            <DesempenhoReal agenda={agenda} onAbrirAgenda={onAbrirAgenda} />
-          )}
+          <section className="rounded-xl border border-border bg-card p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-heading text-base font-semibold text-foreground">
+                  Indicadores do mês
+                </h2>
+                <p className="mt-1 max-w-xl text-[13px] text-muted-foreground">
+                  Sem alvo seu, o número compara com a sugestão dos meses anteriores.
+                </p>
+              </div>
+              <Button type="button" variant="outline" size="sm" onClick={() => onIrPara('metas')}>
+                Editar alvos
+              </Button>
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+              <IndicadorMes
+                titulo="Clientes únicos"
+                valor={String(clientesUnicos)}
+                detalhe={clientesUnicos === 0 ? 'sem sugestão' : 'no mês'}
+                acao={{ rotulo: 'Ver clientes', onClick: () => onIrPara('clientes') }}
+              />
+              <IndicadorMes
+                titulo="Gasto por cliente"
+                valor={gastoCliente === null ? '—' : formatarPreco(gastoCliente)}
+                detalhe={gastoCliente === null ? 'Escolha o serviço de referência' : 'média no mês'}
+                acao={{ rotulo: 'Ver clientes', onClick: () => onIrPara('clientes') }}
+              />
+              <IndicadorMes
+                titulo="Frequência"
+                valor="—"
+                detalhe={clientesUnicos === 0 ? 'Sem clientes no período' : 'em cálculo'}
+                acao={{ rotulo: 'Ver clientes', onClick: () => onIrPara('clientes') }}
+              />
+              <IndicadorMes
+                titulo="Ocupação"
+                valor="0%"
+                detalhe="sem bloqueios 0%"
+                acao={{ rotulo: 'Ver agenda', onClick: onAbrirAgenda }}
+              />
+              <IndicadorMes
+                titulo="Retorno"
+                valor="—"
+                detalhe={clientesUnicos === 0 ? 'Sem clientes no período' : 'em cálculo'}
+                acao={{ rotulo: 'Ver clientes', onClick: () => onIrPara('clientes') }}
+              />
+            </div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <IndicadorMes
+                titulo="Recorrência + Avulso"
+                valor="—"
+                detalhe="Sem avulso no período"
+                acao={{ rotulo: 'Ver clientes', onClick: () => onIrPara('clientes') }}
+              />
+              <IndicadorMes
+                titulo="Recorrência + Extra"
+                valor="—"
+                detalhe="Sem extra no período"
+                acao={{ rotulo: 'Ver clientes', onClick: () => onIrPara('clientes') }}
+              />
+              <IndicadorMes
+                titulo="Extras por cliente"
+                valor="—"
+                detalhe="Sem clientes no período"
+                acao={{ rotulo: 'Ver clientes', onClick: () => onIrPara('clientes') }}
+              />
+              <IndicadorMes
+                titulo="Clientes com produto"
+                valor="—"
+                detalhe="Sem clientes no período"
+                acao={{ rotulo: 'Ver clientes', onClick: () => onIrPara('clientes') }}
+              />
+            </div>
+          </section>
+
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)]">
+            <section className="rounded-xl border border-border bg-card p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-center gap-1.5">
+                  <h2 className="font-heading text-base font-semibold">Previsão de faturamento</h2>
+                  <Info texto="Soma do que já entrou com o que ainda está agendado." />
+                </div>
+                <div className="text-right">
+                  <p className="inline-flex items-center gap-1 text-[12px] text-muted-foreground">
+                    O dia fecha em <Info texto="Concluído + ainda agendado no filtro." />
+                  </p>
+                  <p className="font-heading text-xl font-bold text-foreground">
+                    {formatarPreco(diaFechaEm)}
+                  </p>
+                </div>
+              </div>
+
+              <div
+                role="radiogroup"
+                aria-label="Filtro da previsão"
+                className="mt-4 flex flex-wrap gap-1.5"
+              >
+                {PREVISAO_FILTROS.map((item) => {
+                  const ativo = previsao === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={ativo}
+                      onClick={() => setPrevisao(item.id)}
+                      className={cn(
+                        'rounded-lg border px-3 py-1.5 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        ativo
+                          ? 'border-foreground bg-foreground text-background'
+                          : 'border-border bg-card text-foreground hover:border-brand-gold/40',
+                      )}
+                    >
+                      {item.rotulo}
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <div>
+                  <p className="inline-flex items-center gap-1 text-[13px] text-muted-foreground">
+                    Você fez <Info texto="Atendimentos concluídos." />
+                  </p>
+                  <p className="mt-1 font-heading text-lg font-bold">{formatarPreco(valorFez)}</p>
+                  <p className="text-[12px] text-muted-foreground">
+                    {prevFez.length} {prevFez.length === 1 ? 'atendimento' : 'atendimentos'}
+                  </p>
+                </div>
+                <div>
+                  <p className="inline-flex items-center gap-1 text-[13px] text-muted-foreground">
+                    Em atendimento <Info texto="Horários em andamento." />
+                  </p>
+                  <p className="mt-1 font-heading text-lg font-bold">{formatarPreco(0)}</p>
+                  <p className="text-[12px] text-muted-foreground">0 atendimentos</p>
+                </div>
+                <div>
+                  <p className="inline-flex items-center gap-1 text-[13px] text-muted-foreground">
+                    Agendados <Info texto="Ainda na agenda." />
+                  </p>
+                  <p className="mt-1 font-heading text-lg font-bold">{formatarPreco(valorAgendados)}</p>
+                  <p className="text-[12px] text-muted-foreground">
+                    {prevAgendados.length}{' '}
+                    {prevAgendados.length === 1 ? 'atendimento' : 'atendimentos'}
+                  </p>
+                </div>
+              </div>
+              <p className="mt-4 text-[12px] text-muted-foreground">Atualizado às {horaAtualizacao}</p>
+            </section>
+
+            <section className="rounded-xl border border-border bg-card p-4">
+              <h2 className="font-heading text-base font-semibold">Meta e projeção do mês</h2>
+              <p className="mt-3 text-[13px] text-muted-foreground">
+                Sem meta em {nomeMes(hoje).toLowerCase()}.
+              </p>
+              <div className="mt-4 h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true" />
+              <div className="mt-2 flex items-center justify-between text-[12px] text-muted-foreground">
+                <span>Projeção atual</span>
+                <span>{nomeMes(hoje)}</span>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-4"
+                onClick={() => onIrPara('metas')}
+              >
+                Cadastrar metas
+              </Button>
+            </section>
+          </div>
+
+          <section className="rounded-xl border border-border bg-foreground p-4 text-background">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-heading text-base font-semibold">Comissões do mês</h2>
+              <span className="text-[12px] text-background/60">{nomeMes(hoje)}</span>
+            </div>
+            <p className="mt-3 text-[13px] text-background/80">
+              Nenhuma comissão em {nomeMes(hoje).toLowerCase()} ainda.
+            </p>
+            <button
+              type="button"
+              onClick={() => onIrPara('comissionamento')}
+              className="mt-4 inline-flex h-8 items-center rounded-lg border border-background/30 px-3 text-[13px] font-semibold text-background hover:bg-background/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
+            >
+              Ver comissões
+            </button>
+          </section>
         </div>
 
         <div
-          id="painel-gestao-personalizacao"
+          id="painel-inicio-operacao"
           role="tabpanel"
-          aria-labelledby="aba-gestao-personalizacao"
-          hidden={aba !== 'personalizacao'}
-          className="flex flex-col gap-6 pt-4"
+          aria-labelledby="aba-inicio-operacao"
+          hidden={aba !== 'operacao'}
+          className="flex flex-col gap-4"
         >
-          <p className="text-sm text-muted-foreground">
+          <p className="text-[13px] text-muted-foreground">
             Serviços, profissionais, telefone e endereço que a página pública usa hoje.
           </p>
           {personalizacao}
+          <EstadoCompartilharLink
+            link={linkAgendar}
+            titulo="Link de agendamento"
+            descricao="Compartilhe o link público para receber novos horários."
+          />
         </div>
 
         <div
-          id="painel-gestao-links"
+          id="painel-inicio-financeiro"
           role="tabpanel"
-          aria-labelledby="aba-gestao-links"
-          hidden={aba !== 'links'}
-          className="pt-4"
+          aria-labelledby="aba-inicio-financeiro"
+          hidden={aba !== 'financeiro'}
+          className="flex flex-col gap-4"
         >
-          <ListaLinks rotas={rotas} disponibilidade={disponibilidade} />
-        </div>
-
-        <div
-          id="painel-gestao-regras"
-          role="tabpanel"
-          aria-labelledby="aba-gestao-regras"
-          hidden={aba !== 'regras'}
-          className="flex flex-col gap-6 pt-4"
-        >
-          <p className="text-sm text-muted-foreground">
-            O expediente e a multa de cancelamento são as regras que a agenda aplica.
-          </p>
-          {regras}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function ResumoAgendaOnline({
-  disponibilidade,
-  recentes,
-  linkAgendar,
-  onCorrigir,
-  onAbrirAgenda,
-  temAgenda,
-}: {
-  disponibilidade: DisponibilidadeAgenda
-  recentes: AgendamentoDetalhado[]
-  linkAgendar: string
-  onCorrigir: () => void
-  onAbrirAgenda: () => void
-  temAgenda: boolean
-}) {
-  return (
-    <section aria-labelledby="titulo-agenda-online" className="rounded-xl border border-border bg-card p-4 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="titulo-agenda-online" className="font-heading text-base font-semibold">
-            Agenda online
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {disponibilidade.servicosAtivos}{' '}
-            {disponibilidade.servicosAtivos === 1 ? 'serviço ativo' : 'serviços ativos'} ·{' '}
-            {disponibilidade.profissionaisAtivos}{' '}
-            {disponibilidade.profissionaisAtivos === 1 ? 'profissional ativo' : 'profissionais ativos'} ·{' '}
-            {disponibilidade.diasAbertos}{' '}
-            {disponibilidade.diasAbertos === 1 ? 'dia aberto' : 'dias abertos'}
-          </p>
-        </div>
-        <p
-          className={`rounded-full border px-3 py-1 text-xs font-semibold ${
-            disponibilidade.disponivel
-              ? 'border-brand-gold/50 bg-brand-gold/15 text-foreground'
-              : 'border-border bg-surface-subtle text-foreground'
-          }`}
-        >
-          {disponibilidade.disponivel ? 'Aceitando agendamentos' : 'Indisponível para agendamento'}
-        </p>
-      </div>
-
-      {disponibilidade.disponivel ? (
-        <p className="mt-3 text-sm text-muted-foreground">
-          A página pública pode oferecer horários com o cadastro atual. Não há um interruptor separado
-          para pausar a agenda.
-        </p>
-      ) : (
-        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-          {disponibilidade.motivos.map((motivo) => (
-            <li key={motivo}>{motivo}</li>
-          ))}
-        </ul>
-      )}
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(12rem,0.8fr)]">
-        <div>
-          <h3 className="text-sm font-semibold text-foreground">Agendamentos recentes</h3>
-          {recentes.length === 0 ? (
-            <p className="mt-2 text-sm text-muted-foreground">Nenhum agendamento nesta conta.</p>
-          ) : (
-            <ul className="mt-2 flex flex-col gap-2">
-              {recentes.map((item) => (
-                <li key={item.id} className="rounded-lg border border-border bg-surface-subtle px-3 py-2">
-                  <p className="text-sm font-medium text-foreground">{item.clienteNome}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {formatarDataCurta(item.data)} às {item.horario} · {item.servicoNome} · {item.status}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
-          {temAgenda ? (
-            <button
-              type="button"
-              onClick={onAbrirAgenda}
-              className="mt-2 text-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Ver agenda completa
-            </button>
-          ) : null}
-        </div>
-        <div className="rounded-lg border border-border bg-surface-subtle p-3">
-          <h3 className="text-sm font-semibold text-foreground">Links de agendamento ativos</h3>
-          <p className="mt-1 font-heading text-2xl font-bold text-foreground">
-            {disponibilidade.linksAgendamentoAtivos}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Cada negócio publica um link público de agendamento.
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-4 border-t border-border pt-4">
-        <h3 className="text-sm font-semibold text-foreground">Link público de agendamento</h3>
-        <p className="mt-1 break-all text-sm text-foreground">{linkAgendar}</p>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <BotaoCopiar link={linkAgendar} />
-          <a
-            href={linkAgendar}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface-subtle px-2.5 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <ExternalLink className="h-4 w-4" aria-hidden="true" />
-            Abrir página pública
-          </a>
-          {disponibilidade.disponivel ? null : (
-            <Button type="button" variant="outline" onClick={onCorrigir}>
-              Corrigir disponibilidade
+          <div className="grid gap-3 sm:grid-cols-3">
+            <CardKpi
+              titulo="Concluído no mês"
+              valor={formatarPreco(
+                concluidosMes.reduce((s, i) => s + Number(i.preco || 0), 0),
+              )}
+              detalhe={`${concluidosMes.length} atendimentos`}
+            />
+            <CardKpi
+              titulo="Serviços ativos"
+              valor={String(servicos.filter((s) => s.ativo).length)}
+              detalhe="No catálogo público"
+            />
+            <CardKpi
+              titulo="Dias abertos"
+              valor={String(
+                Object.values(expediente).filter((d) => d.aberto && d.inicio && d.fim).length,
+              )}
+              detalhe="No expediente"
+            />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" onClick={() => onIrPara('caixa-do-dia')}>
+              Abrir caixa do dia
             </Button>
-          )}
+            <Button type="button" variant="outline" onClick={() => onIrPara('financeiro')}>
+              Ir para Financeiro
+            </Button>
+          </div>
+          <div className="rounded-xl border border-border bg-card p-4">
+            <p className="text-[13px] text-muted-foreground">
+              O expediente e a multa de cancelamento são as regras que a agenda aplica.
+            </p>
+            <div className="mt-4">{regras}</div>
+          </div>
         </div>
       </div>
-    </section>
-  )
-}
-
-function DesempenhoReal({
-  agenda,
-  onAbrirAgenda,
-}: {
-  agenda: AgendamentoDetalhado[]
-  onAbrirAgenda: () => void
-}) {
-  const agendados = agenda.filter((item) => item.status === 'Agendado').length
-  const concluidos = agenda.filter((item) => item.status === 'Concluído')
-  const cancelados = agenda.filter((item) => item.status === 'Cancelado').length
-  const totalConcluido = concluidos.reduce((soma, item) => soma + Number(item.preco || 0), 0)
-  const recentes = ordenarRecentes(agenda).slice(0, 5)
-
-  const cartoes = [
-    { rotulo: 'Agendamentos', valor: String(agenda.length) },
-    { rotulo: 'Com status agendado', valor: String(agendados) },
-    { rotulo: 'Concluídos', valor: String(concluidos.length) },
-    { rotulo: 'Cancelados', valor: String(cancelados) },
-    { rotulo: 'Valor dos concluídos', valor: formatarPreco(totalConcluido) },
-  ]
-
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        {cartoes.map((cartao) => (
-          <article key={cartao.rotulo} className="rounded-xl border border-border bg-card p-3">
-            <h3 className="text-xs font-medium text-muted-foreground">{cartao.rotulo}</h3>
-            <p className="mt-1 font-heading text-xl font-bold text-foreground">{cartao.valor}</p>
-          </article>
-        ))}
-      </div>
-
-      <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="w-full min-w-[36rem] text-left text-sm">
-          <caption className="sr-only">Agendamentos mais recentes da conta</caption>
-          <thead className="bg-surface-subtle text-xs text-muted-foreground">
-            <tr>
-              <th scope="col" className="px-3 py-2 font-medium">Cliente</th>
-              <th scope="col" className="px-3 py-2 font-medium">Quando</th>
-              <th scope="col" className="px-3 py-2 font-medium">Serviço</th>
-              <th scope="col" className="px-3 py-2 font-medium">Status</th>
-              <th scope="col" className="px-3 py-2 font-medium">Valor</th>
-            </tr>
-          </thead>
-          <tbody>
-            {recentes.map((item) => (
-              <tr key={item.id} className="border-t border-border">
-                <th scope="row" className="px-3 py-2 font-medium text-foreground">
-                  {item.clienteNome}
-                  <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
-                    {formatarTelefone(item.telefone)}
-                  </span>
-                </th>
-                <td className="px-3 py-2 text-foreground">
-                  {formatarDataCurta(item.data)} · {item.horario}
-                </td>
-                <td className="px-3 py-2 text-foreground">{item.servicoNome}</td>
-                <td className="px-3 py-2 text-foreground">{item.status}</td>
-                <td className="px-3 py-2 text-foreground">{formatarPreco(item.preco)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <button
-        type="button"
-        onClick={onAbrirAgenda}
-        className="w-fit text-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        Abrir a agenda
-      </button>
-    </div>
-  )
-}
-
-function ListaLinks({
-  rotas,
-  disponibilidade,
-}: {
-  rotas: RotasBarbearia
-  disponibilidade: DisponibilidadeAgenda
-}) {
-  const agendar = useUrlPublica(rotas.agendar)
-  const inicio = useUrlPublica(rotas.inicio)
-  const consultar = useUrlPublica(rotas.consultar)
-
-  const itens = [
-    {
-      id: 'agendar',
-      rotulo: 'Agendamento',
-      url: agendar,
-      estado: disponibilidade.disponivel ? 'Ativo' : 'Indisponível',
-      detalhe: disponibilidade.disponivel
-        ? 'Este é o link público para o cliente marcar um horário.'
-        : disponibilidade.motivos.join(' '),
-    },
-    {
-      id: 'inicio',
-      rotulo: 'Página do negócio',
-      url: inicio,
-      estado: 'Publicado',
-      detalhe: 'Página pública deste negócio.',
-    },
-    {
-      id: 'consultar',
-      rotulo: 'Consulta de horário',
-      url: consultar,
-      estado: 'Publicado',
-      detalhe: 'O cliente consulta os horários pelo telefone.',
-    },
-  ]
-
-  return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted-foreground">
-        Há um link de agendamento por negócio. Os endereços abaixo são as páginas públicas desta conta.
-      </p>
-      <ul className="flex flex-col gap-3">
-        {itens.map((item) => (
-          <li key={item.id} className="rounded-xl border border-border bg-card p-4">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <h3 className="font-heading text-sm font-semibold">{item.rotulo}</h3>
-              <span className="rounded-full border border-border px-2 py-0.5 text-xs font-medium text-foreground">
-                {item.estado}
-              </span>
-            </div>
-            <p className="mt-1 text-sm text-muted-foreground">{item.detalhe}</p>
-            <p className="mt-2 break-all text-sm text-foreground">{item.url}</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <BotaoCopiar link={item.url} />
-              <a
-                href={item.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface-subtle px-2.5 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                Abrir
-              </a>
-            </div>
-          </li>
-        ))}
-      </ul>
     </div>
   )
 }

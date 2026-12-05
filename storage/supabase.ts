@@ -4,6 +4,7 @@ import { ENDERECO_INICIAL, TELEFONE_CONTATO_INICIAL } from '@/constants/barbeari
 import type {
   Agendamento,
   Barbearia,
+  ConviteRetornoCliente,
   DiaSemana,
   PapelAdmin,
   Profissional,
@@ -255,6 +256,32 @@ function mapearConfiguracaoInicial(linha: {
     expediente: normalizarExpedienteJson(linha.expediente),
     atualizadoEm: linha.atualizado_em,
     criadoEm: linha.criado_em,
+  }
+}
+
+function paraConviteRetorno(linha: {
+  barbearia_id: string
+  telefone: string
+  cliente_nome: string
+  ultimo_servico: string | null
+  ultima_visita_data: string | null
+  ultimo_envio_em: string | null
+  resposta: string | null
+  respondido_em: string | null
+  opt_out: boolean
+}): ConviteRetornoCliente {
+  const resposta =
+    linha.resposta === '1' || linha.resposta === '2' ? linha.resposta : null
+  return {
+    barbeariaId: linha.barbearia_id,
+    telefone: linha.telefone,
+    clienteNome: linha.cliente_nome,
+    ultimoServico: linha.ultimo_servico,
+    ultimaVisitaData: linha.ultima_visita_data,
+    ultimoEnvioEm: linha.ultimo_envio_em,
+    resposta,
+    respondidoEm: linha.respondido_em,
+    optOut: Boolean(linha.opt_out),
   }
 }
 
@@ -721,6 +748,84 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         .eq('id', agendamentoId)
         .is('lembrete_enviado_em', null)
       lancar(error)
+    },
+
+    async obterConviteRetorno(barbeariaId: string, telefone: string) {
+      const digitos = apenasDigitos(telefone)
+      const { data, error } = await cliente
+        .from('convites_retorno_cliente')
+        .select(
+          'barbearia_id, telefone, cliente_nome, ultimo_servico, ultima_visita_data, ultimo_envio_em, resposta, respondido_em, opt_out',
+        )
+        .eq('barbearia_id', barbeariaId)
+        .eq('telefone', digitos)
+        .maybeSingle()
+      lancar(error)
+      if (!data) return null
+      return paraConviteRetorno(data)
+    },
+
+    async registrarConviteRetornoEnviado(entrada: {
+      barbeariaId: string
+      telefone: string
+      clienteNome: string
+      ultimoServico?: string
+      ultimaVisitaData?: string
+    }) {
+      const digitos = apenasDigitos(entrada.telefone)
+      const agora = new Date().toISOString()
+      const { error } = await cliente.from('convites_retorno_cliente').upsert(
+        {
+          barbearia_id: entrada.barbeariaId,
+          telefone: digitos,
+          cliente_nome: entrada.clienteNome.trim() || 'Cliente',
+          ultimo_servico: entrada.ultimoServico ?? null,
+          ultima_visita_data: entrada.ultimaVisitaData ?? null,
+          ultimo_envio_em: agora,
+          resposta: null,
+          respondido_em: null,
+          opt_out: false,
+          atualizado_em: agora,
+        },
+        { onConflict: 'barbearia_id,telefone' },
+      )
+      lancar(error)
+    },
+
+    async registrarRespostaConviteRetorno(entrada: {
+      telefone: string
+      resposta: '1' | '2'
+    }) {
+      const digitos = apenasDigitos(entrada.telefone)
+      const { data: candidatos, error: erroBusca } = await cliente
+        .from('convites_retorno_cliente')
+        .select(
+          'barbearia_id, telefone, cliente_nome, ultimo_servico, ultima_visita_data, ultimo_envio_em, resposta, respondido_em, opt_out',
+        )
+        .eq('telefone', digitos)
+        .order('ultimo_envio_em', { ascending: false })
+        .limit(5)
+      lancar(erroBusca)
+      const alvo = (candidatos ?? []).find((item) => !item.resposta) ?? (candidatos ?? [])[0]
+      if (!alvo) return null
+
+      const agora = new Date().toISOString()
+      const { data, error } = await cliente
+        .from('convites_retorno_cliente')
+        .update({
+          resposta: entrada.resposta,
+          respondido_em: agora,
+          opt_out: entrada.resposta === '2',
+          atualizado_em: agora,
+        })
+        .eq('barbearia_id', alvo.barbearia_id)
+        .eq('telefone', digitos)
+        .select(
+          'barbearia_id, telefone, cliente_nome, ultimo_servico, ultima_visita_data, ultimo_envio_em, resposta, respondido_em, opt_out',
+        )
+        .maybeSingle()
+      lancar(error)
+      return data ? paraConviteRetorno(data) : null
     },
 
     async verificarNomeNegocioEmUso(entrada: {

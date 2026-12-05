@@ -425,6 +425,29 @@ export async function concluirReserva(
   return concluirAgendamento(barbeariaId, id)
 }
 
+export async function criarAgendamentoAdmin(
+  entrada: NovaReserva & { barbeariaSlug?: string; dataAtual: string; horaAtual: string },
+): Promise<Resultado<AgendamentoDetalhado>> {
+  const barbeariaId = await exigirBarbeariaId(entrada.barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+
+  return confirmarAgendamento(
+    barbeariaId,
+    {
+      servicoId: entrada.servicoId,
+      profissionalId: entrada.profissionalId,
+      data: entrada.data,
+      horario: entrada.horario,
+      clienteNome: entrada.clienteNome,
+      telefone: entrada.telefone,
+      observacoes: entrada.observacoes,
+    },
+    entrada.dataAtual,
+    entrada.horaAtual,
+  )
+}
+
 export async function salvarServicoAdmin(
   dados: DadosServico,
   barbeariaSlug?: string,

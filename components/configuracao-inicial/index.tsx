@@ -1,7 +1,6 @@
 'use client'
 
 import { LogOut } from 'lucide-react'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import {
@@ -41,7 +40,6 @@ export function ConfiguracaoInicialWizard({
   telefoneSugestao = '',
   onConcluida,
 }: Props) {
-  const router = useRouter()
   const [etapa, setEtapa] = useState<EtapaConfiguracaoInicial>(
     inicial?.concluida ? 4 : ((inicial?.etapaAtual ?? 1) as EtapaConfiguracaoInicial),
   )
@@ -75,8 +73,7 @@ export function ConfiguracaoInicialWizard({
 
   async function aoSair() {
     await sairAdmin(barbearia.slug)
-    router.push('/entrar')
-    router.refresh()
+    window.location.assign('/para-barbearias')
   }
 
   async function aoContinuarNegocio(dados: DadosEtapaNegocio) {

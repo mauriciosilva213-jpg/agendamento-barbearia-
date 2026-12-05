@@ -1,6 +1,6 @@
 'use client'
 
-import { Bot, Download, Lock, MessageCircle, Send, X } from 'lucide-react'
+import { Bot, Lock, MessageCircle, Send, TriangleAlert, X } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 
@@ -24,13 +24,53 @@ import { avaliarAgendaOnline, useUrlPublica } from '@/components/painel/agenda-o
 import {
   CascaAdmin,
   PainelErroCarga,
+  SUBMENU_FINANCEIRO,
+  type AbaGestaoClientes,
+  type AbaGestaoFinanceiro,
   type AlertaPainel,
   type AvisoPainel,
   type ResultadoBusca,
   type SecaoPainel,
 } from '@/components/painel/casca-admin'
-import { EstadoCompartilharLink, InicioPainel, type AbaGestaoAgenda } from '@/components/painel/inicio-painel'
+import { AgendaOnlinePainel } from '@/components/painel/agenda-online-painel'
+import {
+  EstadoCompartilharLink,
+  InicioPainel,
+  type AbaGestaoAgenda,
+} from '@/components/painel/inicio-painel'
 import { LembretesPainel } from '@/components/painel/lembretes-painel'
+import { PacotesPainel } from '@/components/painel/pacotes-painel'
+import { VouchersPainel } from '@/components/painel/vouchers-painel'
+import { ClubePainel } from '@/components/painel/clube-painel'
+import { FidelidadePainel } from '@/components/painel/fidelidade-painel'
+import { CuponsPainel } from '@/components/painel/cupons-painel'
+import { PromocoesPainel } from '@/components/painel/promocoes-painel'
+import { CampanhasPainel } from '@/components/painel/campanhas-painel'
+import { AgendaPainel } from '@/components/painel/agenda-painel'
+import { AssinaturaPainel } from '@/components/painel/assinatura-painel'
+import { FormularioAgendamento } from '@/components/painel/formulario-agendamento'
+import { acessoPainelBloqueadoPorTeste } from '@/utils/assinatura-teste'
+import {
+  abaExigeGestaoEquipe,
+  mensagemLimiteProfissionais,
+  obterEntitlementsPlano,
+} from '@/utils/planos-assinatura'
+import { AniversariosClientes } from '@/components/painel/aniversarios-clientes'
+import { AvaliacoesClientes } from '@/components/painel/avaliacoes-clientes'
+import { AcertoEquipe } from '@/components/painel/acerto-equipe'
+import { CaixaDoDia } from '@/components/painel/caixa-do-dia'
+import { Comissionamento } from '@/components/painel/comissionamento'
+import { ContasNegocio } from '@/components/painel/contas-negocio'
+import { FechamentoMes } from '@/components/painel/fechamento-mes'
+import { MetasEquipe } from '@/components/painel/metas-equipe'
+import { ResultadoNegocio } from '@/components/painel/resultado-negocio'
+import { MovimentacaoNegocio } from '@/components/painel/movimentacao-negocio'
+import { SaldosClientes } from '@/components/painel/saldos-clientes'
+import { SaldosNegocio } from '@/components/painel/saldos-negocio'
+import { SemanaNegocio } from '@/components/painel/semana-negocio'
+import { ListagemClientes } from '@/components/painel/listagem-clientes'
+import { RetornosClientes } from '@/components/painel/retornos-clientes'
+import { SumidosClientes } from '@/components/painel/sumidos-clientes'
 import { Button } from '@/components/ui/button'
 import { Aviso, classeCampo } from '@/components/ui-app'
 import { ORDEM_DIAS, ROTULO_DIA } from '@/constants/barbearia'
@@ -46,7 +86,6 @@ import type {
 } from '@/models/tipos'
 import { dataHoraLocalAtual, formatarDataCurta, formatarPreco } from '@/utils/tempo'
 import { formatarTelefone } from '@/utils/telefone'
-import { calcularResumoConcluidos, gerarPlanilhaCsv } from '@/utils/relatorio-financeiro'
 import {
   lerPoliticaMulta,
   POLITICA_MULTA_PADRAO,
@@ -55,15 +94,9 @@ import {
 } from '@/utils/politica-multa'
 import {
   construirHistoricoClientes,
-  gerarLinkWhatsapp,
-  gerarLinkWhatsappLembrete,
-  gerarPlanilhaClientesCsv,
   montarMensagemWhatsappRetorno,
   type ClienteHistorico,
 } from '@/utils/clientes'
-
-const CHAVE_ALIQUOTA_IMPOSTO = 'barbershop_aliquota_imposto'
-const CHAVE_DIAS_RETORNO = 'barbershop_dias_retorno_7'
 
 function montarResultadosBusca(agenda: AgendamentoDetalhado[], termoBruto: string): ResultadoBusca[] {
   const termo = termoBruto.trim().toLowerCase()
@@ -151,6 +184,8 @@ export function PainelAdmin({
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState('')
   const [secao, setSecao] = useState<SecaoPainel>('inicio')
+  const [abaClientes, setAbaClientes] = useState<AbaGestaoClientes>('listagem')
+  const [abaFinanceiro, setAbaFinanceiro] = useState<AbaGestaoFinanceiro>('caixa-do-dia')
   const [abaInicio, setAbaInicio] = useState<AbaGestaoAgenda>('desempenho')
   const [cargaOk, setCargaOk] = useState(false)
   const [configFalhou, setConfigFalhou] = useState(false)
@@ -167,8 +202,15 @@ export function PainelAdmin({
   const [endereco, setEndereco] = useState('')
   const [aviso, setAviso] = useState('')
   const [janelaMultaAberta, setJanelaMultaAberta] = useState(false)
+  const [formularioAgendamentoAberto, setFormularioAgendamentoAberto] = useState(false)
+  const [prefillAgendamento, setPrefillAgendamento] = useState<{
+    data?: string
+    horario?: string
+    profissionalId?: string
+  }>({})
   const [politicaMulta, setPoliticaMulta] =
     useState<PoliticaMultaCancelamento>(POLITICA_MULTA_PADRAO)
+  const [assinaturaTick, setAssinaturaTick] = useState(0)
   const rotas = rotasDaBarbearia(barbearia.slug)
   const linkAgendar = useUrlPublica(rotas.agendar)
   const chaveAvisos = `barbergold-avisos-painel:${barbearia.id}`
@@ -178,6 +220,22 @@ export function PainelAdmin({
     [expediente, servicos, profissionais],
   )
   const configPendente = configInicialCarregada && cargaOk && !configFalhou && !configInicial?.concluida
+  const bloqueadoPorAssinatura = useMemo(() => {
+    if (!entrou || !configInicialCarregada) return false
+    return acessoPainelBloqueadoPorTeste(barbearia.id, configInicial?.criadoEm ?? null)
+  }, [assinaturaTick, barbearia.id, configInicial?.criadoEm, configInicialCarregada, entrou])
+  const [entitlements, setEntitlements] = useState(() => ({
+    planoId: null as ReturnType<typeof obterEntitlementsPlano>['planoId'],
+    planoNome: null as string | null,
+    pago: false,
+    emTeste: true,
+    maxProfissionais: Number.POSITIVE_INFINITY,
+    gestaoEquipeComissao: true,
+  }))
+
+  useEffect(() => {
+    setEntitlements(obterEntitlementsPlano(barbearia.id, configInicial?.criadoEm ?? null))
+  }, [assinaturaTick, barbearia.id, configInicial?.criadoEm])
   const avisos = useMemo(() => {
     const lista = montarAvisosConta({
       disponibilidade: cargaOk ? disponibilidade : null,
@@ -211,6 +269,18 @@ export function PainelAdmin({
       setAvisosDispensados([])
     }
   }, [barbearia.id, chaveAvisos])
+
+  useEffect(() => {
+    if (!bloqueadoPorAssinatura) return
+    if (secao !== 'assinatura') setSecao('assinatura')
+  }, [bloqueadoPorAssinatura, secao])
+
+  useEffect(() => {
+    if (entitlements.gestaoEquipeComissao) return
+    if (secao === 'financeiro' && abaExigeGestaoEquipe(abaFinanceiro)) {
+      setAbaFinanceiro('caixa-do-dia')
+    }
+  }, [abaFinanceiro, entitlements.gestaoEquipeComissao, secao])
 
   function dispensarAviso(id: string) {
     setAvisosDispensados((atual) => {
@@ -320,14 +390,7 @@ export function PainelAdmin({
 
   async function sair() {
     await sairAdmin(barbearia.slug)
-    setEntrou(false)
-    setUsuario(null)
-    setSenha('')
-    setErro('')
-    setAviso('')
-    setErroConfig('')
-    setCargaOk(false)
-    setBusca('')
+    window.location.assign('/para-barbearias')
   }
 
   async function tentarDeNovo() {
@@ -346,6 +409,7 @@ export function PainelAdmin({
       return
     }
     setFiltroClientes(item.termo)
+    setAbaClientes('listagem')
     setSecao('clientes')
   }
 
@@ -463,7 +527,25 @@ export function PainelAdmin({
       />
       <FormProfissional
         profissionais={profissionais}
+        maxProfissionais={entitlements.maxProfissionais}
+        planoNome={entitlements.planoNome}
+        onUpgrade={() => setSecao('assinatura')}
         onSalvar={async (dados) => {
+          const ehNovo = !dados.id
+          if (
+            ehNovo &&
+            Number.isFinite(entitlements.maxProfissionais) &&
+            profissionais.length >= entitlements.maxProfissionais
+          ) {
+            setErro(
+              mensagemLimiteProfissionais(
+                entitlements.maxProfissionais,
+                entitlements.planoNome,
+              ),
+            )
+            setAviso('')
+            return false
+          }
           const resultado = await salvarProfissionalAdmin(dados, barbearia.slug)
           if (!resultado.ok) {
             setErro(resultado.mensagem)
@@ -611,9 +693,16 @@ export function PainelAdmin({
     <CascaAdmin
       nomeNegocio={barbearia.nome}
       subtitulo={barbearia.subtitulo}
-      secao={secao}
+      secao={bloqueadoPorAssinatura ? 'assinatura' : secao}
       onSecao={(proxima) => {
+        if (bloqueadoPorAssinatura && proxima !== 'assinatura') {
+          setSecao('assinatura')
+          setErro('Ative um plano e confirme o pagamento para liberar o painel.')
+          return
+        }
         setSecao(proxima)
+        if (proxima === 'clientes') setAbaClientes('listagem')
+        if (proxima === 'financeiro') setAbaFinanceiro('caixa-do-dia')
         setAviso('')
         setErro('')
       }}
@@ -627,7 +716,28 @@ export function PainelAdmin({
       onBusca={setBusca}
       resultados={resultadosBusca}
       onEscolherResultado={escolherResultado}
+      expediente={expediente}
+      abaClientes={abaClientes}
+      onAbaClientes={setAbaClientes}
+      abaFinanceiro={abaFinanceiro}
+      onAbaFinanceiro={setAbaFinanceiro}
+      titulo={
+        bloqueadoPorAssinatura
+          ? 'Assinatura'
+          : secao === 'clientes'
+            ? 'Clientes'
+            : secao === 'financeiro'
+              ? 'Financeiro'
+              : undefined
+      }
       carregando={!configInicialCarregada}
+      linkAgendar={linkAgendar}
+      bloqueadoPorAssinatura={bloqueadoPorAssinatura}
+      gestaoEquipeComissao={entitlements.gestaoEquipeComissao}
+      onRecursoPlanoBloqueado={() => {
+        setSecao('assinatura')
+        setAviso('Esse recurso entra a partir do plano Essencial. Veja os planos e faça upgrade.')
+      }}
     >
       {janelaMultaAberta ? (
         <JanelaPoliticaMulta
@@ -646,11 +756,42 @@ export function PainelAdmin({
         />
       ) : null}
 
+      <FormularioAgendamento
+        aberto={formularioAgendamentoAberto}
+        onFechar={() => setFormularioAgendamentoAberto(false)}
+        onSalvo={async () => {
+          setAviso('Agendamento cadastrado.')
+          setErro('')
+          await carregar()
+        }}
+        agenda={agenda}
+        profissionais={profissionais}
+        servicos={servicos}
+        barbeariaId={barbearia.id}
+        barbeariaSlug={barbearia.slug}
+        dataInicial={prefillAgendamento.data}
+        horarioInicial={prefillAgendamento.horario}
+        profissionalIdInicial={prefillAgendamento.profissionalId}
+      />
+
       {!cargaOk ? (
         <PainelErroCarga
           mensagem={erro || 'Não foi possível carregar os dados da conta.'}
           onTentar={() => {
             void tentarDeNovo()
+          }}
+        />
+      ) : bloqueadoPorAssinatura || secao === 'assinatura' ? (
+        <AssinaturaPainel
+          barbeariaId={barbearia.id}
+          dataCadastro={configInicial?.criadoEm ?? null}
+          quantidadeProfissionais={profissionais.length}
+          bloqueadoPorTeste={bloqueadoPorAssinatura}
+          onPagamentoConfirmado={() => {
+            setAssinaturaTick((atual) => atual + 1)
+            setErro('')
+            setAviso('Pagamento confirmado. Painel liberado.')
+            setSecao('inicio')
           }}
         />
       ) : secao === 'inicio' && expediente ? (
@@ -666,18 +807,48 @@ export function PainelAdmin({
           aba={abaInicio}
           onAba={setAbaInicio}
           onAbrirAgenda={() => setSecao('agenda')}
-          onIrPara={setSecao}
+          onIrPara={(destino) => {
+            if (destino === 'caixa-do-dia' || destino === 'metas' || destino === 'comissionamento') {
+              if (
+                (destino === 'metas' || destino === 'comissionamento') &&
+                !entitlements.gestaoEquipeComissao
+              ) {
+                setSecao('assinatura')
+                setAviso(
+                  'Gestão de equipe e comissão entram a partir do plano Essencial.',
+                )
+                return
+              }
+              setSecao('financeiro')
+              setAbaFinanceiro(
+                destino === 'caixa-do-dia'
+                  ? 'caixa-do-dia'
+                  : destino === 'metas'
+                    ? 'metas'
+                    : 'comissionamento',
+              )
+              return
+            }
+            setSecao(destino)
+            if (destino === 'clientes') setAbaClientes('listagem')
+            if (destino === 'financeiro') setAbaFinanceiro('caixa-do-dia')
+          }}
           nomeUsuario={usuario?.nome ?? ''}
+          nomeNegocio={barbearia.nome}
           personalizacao={personalizacao}
           regras={regras}
         />
       ) : secao === 'agenda' ? (
-        <AgendaLista
+        <AgendaPainel
           agenda={agenda}
           profissionais={profissionais}
-          nomeBarbearia={barbearia.nome}
+          expediente={expediente}
           buscaInicial={filtroAgenda}
           linkAgendamento={linkAgendar}
+          onNovo={(contexto) => {
+            setPrefillAgendamento(contexto ?? {})
+            setFormularioAgendamentoAberto(true)
+          }}
           onConcluir={async (id) => {
             const resultado = await concluirReserva(id, barbearia.slug)
             if (!resultado.ok) {
@@ -692,26 +863,228 @@ export function PainelAdmin({
         <RecursoPlanoBloqueado
           titulo="WhatsApp Business"
           mensagem="Este recurso está disponível nos planos pagos. Ative sua assinatura para desbloquear."
+          onVerPlanos={() => setSecao('assinatura')}
         />
       ) : secao === 'instagram' ? (
-        <RecursoPlanoBloqueado
-          titulo="Instagram"
-          mensagem="O Instagram está em testes. Por enquanto, só conecta a conta liberada pelo suporte. Para liberar uma conta, fale com o suporte e mande o @ dela. O Instagram entra com a assinatura paga, como o WhatsApp oficial."
-        />
+        <InstagramPainel onAbrirAssinatura={() => setSecao('assinatura')} />
       ) : secao === 'clientes' ? (
-        <div className="flex flex-col gap-4">
-          <HistoricoClientes
-            agenda={agenda}
-            barbearia={barbearia}
-            buscaInicial={secao === 'clientes' ? filtroClientes : ''}
-            linkAgendamento={linkAgendar}
-            onAtualizarAgenda={carregar}
-          />
-        </div>
+        <GestaoClientesPainel
+          aba={abaClientes}
+          agenda={agenda}
+          barbearia={barbearia}
+          profissionais={profissionais}
+          buscaInicial={filtroClientes}
+          onAtualizarAgenda={carregar}
+        />
       ) : secao === 'financeiro' ? (
-        <ContabilidadePainel agenda={agenda} barbeariaId={barbearia.id} />
+        <GestaoFinanceiroPainel
+          aba={abaFinanceiro}
+          onAba={setAbaFinanceiro}
+          agenda={agenda}
+          servicos={servicos}
+          profissionais={profissionais}
+          barbeariaId={barbearia.id}
+          gestaoEquipeComissao={entitlements.gestaoEquipeComissao}
+          onAbrirAssinatura={() => setSecao('assinatura')}
+        />
+      ) : secao === 'agenda-online' && expediente ? (
+        <AgendaOnlinePainel
+          agenda={agenda}
+          servicos={servicos}
+          profissionais={profissionais}
+          expediente={expediente}
+          rotas={rotas}
+          barbeariaId={barbearia.id}
+          personalizacao={personalizacao}
+          regras={regras}
+        />
       ) : secao === 'lembretes' ? (
-        <LembretesPainel agenda={agenda} nomeBarbearia={barbearia.nome} />
+        <LembretesPainel
+          agenda={agenda}
+          nomeBarbearia={barbearia.nome}
+          barbeariaId={barbearia.id}
+        />
+      ) : secao === 'pacotes' ? (
+        <PacotesPainel barbeariaId={barbearia.id} />
+      ) : secao === 'vouchers' ? (
+        <VouchersPainel
+          barbeariaId={barbearia.id}
+          servicos={servicos}
+          profissionais={profissionais}
+          agenda={agenda}
+          nomeBarbearia={barbearia.nome}
+          nomeUsuario={usuario?.nome ?? ''}
+          telefoneContato={telefoneContato}
+          linkPublico={linkAgendar}
+        />
+      ) : secao === 'clube' ? (
+        <ClubePainel />
+      ) : secao === 'fidelidade' ? (
+        <FidelidadePainel barbeariaId={barbearia.id} agenda={agenda} />
+      ) : secao === 'cupons' ? (
+        <CuponsPainel barbeariaId={barbearia.id} servicos={servicos} />
+      ) : secao === 'promocoes' ? (
+        <PromocoesPainel barbeariaId={barbearia.id} servicos={servicos} />
+      ) : secao === 'campanhas' ? (
+        <CampanhasPainel
+          barbeariaId={barbearia.id}
+          onAbrirAgendaOnline={() => setSecao('agenda-online')}
+          onAbrirWhatsApp={() => setSecao('whatsapp')}
+        />
+      ) : secao === 'servicos' ? (
+        <FormServico
+          servicos={servicos}
+          onSalvar={async (dados) => {
+            const resultado = await salvarServicoAdmin(dados, barbearia.slug)
+            if (!resultado.ok) {
+              setErro(resultado.mensagem)
+              setAviso('')
+              return false
+            }
+            setErro('')
+            setAviso('Serviço salvo.')
+            await carregar()
+            return true
+          }}
+        />
+      ) : secao === 'equipe' ? (
+        <FormProfissional
+          profissionais={profissionais}
+          maxProfissionais={entitlements.maxProfissionais}
+          planoNome={entitlements.planoNome}
+          onUpgrade={() => setSecao('assinatura')}
+          onSalvar={async (dados) => {
+            const ehNovo = !dados.id
+            if (
+              ehNovo &&
+              Number.isFinite(entitlements.maxProfissionais) &&
+              profissionais.length >= entitlements.maxProfissionais
+            ) {
+              setErro(
+                mensagemLimiteProfissionais(
+                  entitlements.maxProfissionais,
+                  entitlements.planoNome,
+                ),
+              )
+              setAviso('')
+              return false
+            }
+            const resultado = await salvarProfissionalAdmin(dados, barbearia.slug)
+            if (!resultado.ok) {
+              setErro(resultado.mensagem)
+              setAviso('')
+              return false
+            }
+            setErro('')
+            setAviso('Profissional salvo.')
+            await carregar()
+            return true
+          }}
+          onExcluir={async (id) => {
+            const resultado = await excluirProfissionalAdmin(id, barbearia.slug)
+            if (!resultado.ok) {
+              setErro(resultado.mensagem)
+              setAviso('')
+              return false
+            }
+            setErro('')
+            setAviso('Profissional excluído.')
+            await carregar()
+            return true
+          }}
+        />
+      ) : secao === 'expediente' ? (
+        regras
+      ) : secao === 'meu-negocio' ? (
+        <div className="flex flex-col gap-4">
+          <form
+            className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4"
+            onSubmit={async (event) => {
+              event.preventDefault()
+              const resultado = await salvarTelefoneContatoAdmin(telefoneContato, barbearia.slug)
+              if (!resultado.ok) {
+                setErro(resultado.mensagem)
+                setAviso('')
+                return
+              }
+              setErro('')
+              setAviso('Telefone de contato atualizado.')
+              await carregar()
+            }}
+          >
+            <h2 className="font-heading text-base font-semibold">Telefone de contato</h2>
+            <p className="text-xs text-muted-foreground">
+              Número exibido na tela inicial. Apenas o administrador pode alterar este contato.
+            </p>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <label className="sr-only" htmlFor="negocio-telefone">
+                Telefone de contato
+              </label>
+              <input
+                id="negocio-telefone"
+                className={`${classeCampo} flex-1`}
+                type="tel"
+                value={telefoneContato}
+                onChange={(event) => setTelefoneContato(event.target.value)}
+                placeholder="+55 24 99841-9361"
+                required
+              />
+              <Button type="submit">Salvar contato</Button>
+            </div>
+          </form>
+          <form
+            className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4"
+            onSubmit={async (event) => {
+              event.preventDefault()
+              const resultado = await salvarEnderecoAdmin(endereco, barbearia.slug)
+              if (!resultado.ok) {
+                setErro(resultado.mensagem)
+                setAviso('')
+                return
+              }
+              setErro('')
+              setAviso('Endereço atualizado.')
+              await carregar()
+            }}
+          >
+            <h2 className="font-heading text-base font-semibold">Endereço</h2>
+            <p className="text-xs text-muted-foreground">
+              Localização exibida na tela de agendamento e usada no link do Google Maps.
+            </p>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <label className="sr-only" htmlFor="negocio-endereco">
+                Endereço
+              </label>
+              <input
+                id="negocio-endereco"
+                className={`${classeCampo} flex-1`}
+                type="text"
+                value={endereco}
+                onChange={(event) => setEndereco(event.target.value)}
+                placeholder="Rua, número, bairro, cidade, estado, CEP"
+                required
+              />
+              <Button type="submit">Salvar endereço</Button>
+            </div>
+            {endereco.trim() ? (
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(endereco.trim())}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-fit text-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Testar no Google Maps
+              </a>
+            ) : null}
+          </form>
+        </div>
+      ) : [
+          'salao-parceiro',
+          'estoque',
+          'auditoria-agenda',
+          'integracoes',
+        ].includes(secao) ? (
+        <SecaoEmPreparacao rotulo={ROTULO_SECAO_EXTRA[secao] ?? 'Esta seção'} />
       ) : (
         <p className="text-sm text-muted-foreground">Carregando os dados desta seção…</p>
       )}
@@ -719,573 +1092,355 @@ export function PainelAdmin({
   )
 }
 
-function RecursoPlanoBloqueado({ titulo, mensagem }: { titulo: string; mensagem: string }) {
+const ROTULO_SECAO_EXTRA: Partial<Record<SecaoPainel, string>> = {
+  'salao-parceiro': 'Salão-parceiro',
+  estoque: 'Estoque',
+  'auditoria-agenda': 'Auditoria da agenda',
+  integracoes: 'Integrações',
+}
+
+function SecaoEmPreparacao({ rotulo }: { rotulo: string }) {
   return (
-    <section className="flex min-h-[24rem] items-center justify-center px-4 py-12">
-      <div className="flex max-w-md flex-col items-center text-center">
-        <span className="inline-flex size-16 items-center justify-center rounded-full bg-brand-gold/15 text-brand-gold">
-          <Lock className="h-7 w-7" aria-hidden="true" />
-        </span>
-        <h2 className="mt-5 font-heading text-xl font-bold tracking-tight text-foreground">{titulo}</h2>
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{mensagem}</p>
-        <Link
-          href="/planos"
-          className="mt-6 inline-flex h-10 items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-brand-gold-metallic focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    <section className="flex min-h-[18rem] flex-col items-center justify-center rounded-xl border border-border bg-card px-4 py-10 text-center">
+      <h2 className="font-heading text-lg font-bold tracking-tight text-foreground">{rotulo}</h2>
+      <p className="mt-2 max-w-md text-sm text-muted-foreground">
+        Esta seção ainda está em preparação nesta conta.
+      </p>
+    </section>
+  )
+}
+
+function IconeInstagram({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect width="20" height="20" x="2" y="2" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.5" cy="6.5" r="0.5" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
+function InstagramPainel({ onAbrirAssinatura }: { onAbrirAssinatura?: () => void }) {
+  return (
+    <section className="flex flex-col gap-3" aria-label="Instagram">
+      <article className="rounded-xl border border-brand-gold/30 bg-brand-gold/10 p-4">
+        <div className="flex gap-3">
+          <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-gold/15 text-brand-gold">
+            <MessageCircle className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="font-heading text-sm font-bold tracking-tight text-foreground">
+              O Instagram está em fase de teste no BarberGold
+            </h2>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+              Por enquanto, só conecta com a conta liberada pelo suporte. Para liberar uma conta, fale com o
+              suporte e mande o @ dela.
+            </p>
+          </div>
+        </div>
+      </article>
+
+      <article className="flex flex-col gap-3 rounded-xl border border-brand-gold/40 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-brand-gold" aria-hidden="true" />
+          <p className="text-sm font-medium leading-relaxed text-foreground">
+            O Instagram entra com a assinatura paga, como o WhatsApp oficial.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onAbrirAssinatura?.()}
+          className="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-brand-gold-metallic focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          Ver planos
-        </Link>
+          Ver assinatura
+        </button>
+      </article>
+
+      <article className="rounded-xl border border-border bg-card p-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-heading text-sm font-bold tracking-tight text-foreground">Conta do Instagram</h2>
+          <span className="inline-flex shrink-0 items-center rounded-full border border-border bg-surface-subtle px-2.5 py-1 text-xs font-medium text-muted-foreground">
+            Sem conta
+          </span>
+        </div>
+        <p className="mt-3 text-sm text-muted-foreground">Nenhuma conta do Instagram nesta unidade.</p>
+        <button
+          type="button"
+          className="mt-4 inline-flex h-9 items-center gap-2 rounded-full border border-brand-gold/40 px-4 text-sm font-semibold text-brand-gold hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-describedby="instagram-conta-nota"
+        >
+          <IconeInstagram className="h-4 w-4" />
+          Conectar Instagram
+        </button>
+        <p id="instagram-conta-nota" className="mt-3 text-xs leading-relaxed text-muted-foreground">
+          O Instagram entra com a assinatura paga, como o WhatsApp oficial.
+        </p>
+      </article>
+    </section>
+  )
+}
+
+function RecursoPlanoBloqueado({
+  titulo,
+  mensagem,
+  onVerPlanos,
+}: {
+  titulo: string
+  mensagem: string
+  onVerPlanos?: () => void
+}) {
+  return (
+    <section className="flex min-h-[28rem] items-center justify-center px-4 py-16">
+      <div className="flex max-w-sm flex-col items-center text-center">
+        <span className="inline-flex size-[4.5rem] items-center justify-center rounded-full bg-primary/10 text-primary">
+          <Lock className="h-8 w-8" strokeWidth={1.75} aria-hidden="true" />
+        </span>
+        <h2 className="mt-6 font-heading text-2xl font-bold tracking-tight text-foreground">
+          {titulo}
+        </h2>
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{mensagem}</p>
+        {onVerPlanos ? (
+          <button
+            type="button"
+            onClick={onVerPlanos}
+            className="mt-8 inline-flex h-11 items-center justify-center rounded-full bg-primary px-8 text-sm font-semibold text-primary-foreground hover:bg-brand-gold-metallic focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Ver planos
+          </button>
+        ) : (
+          <Link
+            href="/planos"
+            className="mt-8 inline-flex h-11 items-center justify-center rounded-full bg-primary px-8 text-sm font-semibold text-primary-foreground hover:bg-brand-gold-metallic focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Ver planos
+          </Link>
+        )}
       </div>
     </section>
   )
 }
 
-function AgendaLista({
+function GestaoFinanceiroPainel({
+  aba,
+  onAba,
   agenda,
+  servicos,
   profissionais,
-  nomeBarbearia,
-  buscaInicial = '',
-  linkAgendamento = '',
-  onConcluir,
+  barbeariaId,
+  gestaoEquipeComissao = true,
+  onAbrirAssinatura,
 }: {
+  aba: AbaGestaoFinanceiro
+  onAba: (aba: AbaGestaoFinanceiro) => void
   agenda: AgendamentoDetalhado[]
+  servicos: Servico[]
   profissionais: Profissional[]
-  nomeBarbearia: string
-  buscaInicial?: string
-  linkAgendamento?: string
-  onConcluir: (id: string) => void
+  barbeariaId: string
+  gestaoEquipeComissao?: boolean
+  onAbrirAssinatura?: () => void
 }) {
-  const [busca, setBusca] = useState(buscaInicial)
-  const [dataFiltro, setDataFiltro] = useState('')
-  const [profissionalFiltro, setProfissionalFiltro] = useState('todos')
-  const [statusFiltro, setStatusFiltro] = useState<'Todos' | AgendamentoDetalhado['status']>('Todos')
-
-  useEffect(() => {
-    setBusca(buscaInicial)
-  }, [buscaInicial])
-
-  if (agenda.length === 0) {
+  if (!gestaoEquipeComissao && abaExigeGestaoEquipe(aba)) {
     return (
-      <EstadoCompartilharLink
-        link={linkAgendamento}
-        titulo="A agenda ainda não tem horários"
-        descricao="Compartilhe o link de agendamento para começar a receber clientes."
+      <RecursoPlanoBloqueado
+        titulo="Gestão de equipe e comissão"
+        mensagem="Acerto da equipe, comissionamento e metas entram a partir do plano Essencial."
+        onVerPlanos={onAbrirAssinatura}
       />
     )
   }
 
-  const termo = busca.trim().toLowerCase()
-  const termoDigitos = termo.replace(/\D/g, '')
-
-  const filtrados = agenda.filter((item) => {
-    if (statusFiltro !== 'Todos' && item.status !== statusFiltro) return false
-    if (profissionalFiltro !== 'todos' && item.profissionalId !== profissionalFiltro) return false
-    if (dataFiltro && item.data !== dataFiltro) return false
-    if (termo) {
-      const bateNome = item.clienteNome.toLowerCase().includes(termo)
-      const bateTelefone = termoDigitos ? item.telefone.includes(termoDigitos) : false
-      const bateServico = item.servicoNome.toLowerCase().includes(termo)
-      if (!bateNome && !bateTelefone && !bateServico) return false
-    }
-    return true
-  })
-
-  const contagens = {
-    Todos: agenda.length,
-    Agendado: agenda.filter((i) => i.status === 'Agendado').length,
-    Concluído: agenda.filter((i) => i.status === 'Concluído').length,
-    Cancelado: agenda.filter((i) => i.status === 'Cancelado').length,
+  if (aba === 'caixa-do-dia') {
+    return (
+      <CaixaDoDia
+        agenda={agenda}
+        barbeariaId={barbeariaId}
+        onAba={onAba}
+        gestaoEquipeComissao={gestaoEquipeComissao}
+        onRecursoBloqueado={onAbrirAssinatura}
+      />
+    )
   }
 
-  const temFiltroAtivo =
-    Boolean(busca.trim()) ||
-    Boolean(dataFiltro) ||
-    profissionalFiltro !== 'todos' ||
-    statusFiltro !== 'Todos'
-
-  function filtrarHoje() {
-    const hoje = new Date()
-    const iso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`
-    setDataFiltro(iso)
+  if (aba === 'semana') {
+    return (
+      <SemanaNegocio
+        agenda={agenda}
+        onAba={onAba}
+        gestaoEquipeComissao={gestaoEquipeComissao}
+        onRecursoBloqueado={onAbrirAssinatura}
+      />
+    )
   }
 
-  function limparFiltros() {
-    setBusca('')
-    setDataFiltro('')
-    setProfissionalFiltro('todos')
-    setStatusFiltro('Todos')
+  if (aba === 'acerto-equipe') {
+    return <AcertoEquipe agenda={agenda} barbeariaId={barbeariaId} onAba={onAba} />
   }
+
+  if (aba === 'contas') {
+    return (
+      <ContasNegocio
+        barbeariaId={barbeariaId}
+        onAba={onAba}
+        gestaoEquipeComissao={gestaoEquipeComissao}
+        onRecursoBloqueado={onAbrirAssinatura}
+      />
+    )
+  }
+
+  if (aba === 'fechamento-mes') {
+    return (
+      <FechamentoMes
+        agenda={agenda}
+        barbeariaId={barbeariaId}
+        onAba={onAba}
+        gestaoEquipeComissao={gestaoEquipeComissao}
+        onRecursoBloqueado={onAbrirAssinatura}
+      />
+    )
+  }
+
+  if (aba === 'comissionamento') {
+    return (
+      <Comissionamento
+        servicos={servicos}
+        profissionais={profissionais}
+        barbeariaId={barbeariaId}
+      />
+    )
+  }
+
+  if (aba === 'metas') {
+    return <MetasEquipe profissionais={profissionais} barbeariaId={barbeariaId} />
+  }
+
+  if (aba === 'resultado-negocio') {
+    return <ResultadoNegocio agenda={agenda} barbeariaId={barbeariaId} />
+  }
+
+  if (aba === 'saldos') {
+    return <SaldosNegocio agenda={agenda} barbeariaId={barbeariaId} />
+  }
+
+  if (aba === 'saldos-clientes') {
+    return (
+      <SaldosClientes
+        agenda={agenda}
+        profissionais={profissionais}
+        barbeariaId={barbeariaId}
+      />
+    )
+  }
+
+  if (aba === 'movimentacao') {
+    return (
+      <MovimentacaoNegocio
+        agenda={agenda}
+        profissionais={profissionais}
+        barbeariaId={barbeariaId}
+      />
+    )
+  }
+
+  if (aba === 'notas-fiscais') {
+    return (
+      <RecursoPlanoBloqueado
+        titulo="A nota fiscal vem com a assinatura"
+        mensagem="Com a assinatura ativa de qualquer plano, você emite NFS-e e NFC-e pelo painel, sem limite de notas e sem custo por nota. O teste grátis não emite nota."
+        onVerPlanos={onAbrirAssinatura}
+      />
+    )
+  }
+
+  const rotulo = SUBMENU_FINANCEIRO.find((item) => item.id === aba)?.rotulo ?? 'Financeiro'
 
   return (
-    <div className="flex flex-col gap-4">
-      <section
-        aria-label="Filtros da agenda"
-        className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4"
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          {(['Todos', 'Agendado', 'Concluído', 'Cancelado'] as const).map((status) => (
-            <Button
-              key={status}
-              type="button"
-              size="sm"
-              variant={statusFiltro === status ? 'default' : 'outline'}
-              onClick={() => setStatusFiltro(status)}
-            >
-              {status} ({contagens[status]})
-            </Button>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-          <input
-            type="search"
-            value={busca}
-            onChange={(event) => setBusca(event.target.value)}
-            placeholder="Buscar cliente, telefone ou serviço…"
-            className={classeCampo}
-          />
-
-          <select
-            aria-label="Filtrar por profissional"
-            value={profissionalFiltro}
-            onChange={(event) => setProfissionalFiltro(event.target.value)}
-            className={classeCampo}
-          >
-            <option value="todos">Todos os profissionais</option>
-            {profissionais.map((prof) => (
-              <option key={prof.id} value={prof.id}>
-                {prof.nome}
-              </option>
-            ))}
-          </select>
-
-          <div className="flex gap-2">
-            <input
-              type="date"
-              aria-label="Filtrar por data"
-              value={dataFiltro}
-              onChange={(event) => setDataFiltro(event.target.value)}
-              className={`${classeCampo} flex-1 [color-scheme:dark]`}
-            />
-            <Button type="button" variant="outline" size="sm" onClick={filtrarHoje}>
-              Hoje
-            </Button>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span>
-            Mostrando {filtrados.length} de {agenda.length}{' '}
-            {agenda.length === 1 ? 'agendamento' : 'agendamentos'}
-          </span>
-          {temFiltroAtivo ? (
-            <button
-              type="button"
-              onClick={limparFiltros}
-              className="font-medium text-amber-400 hover:underline"
-            >
-              Limpar filtros
-            </button>
-          ) : null}
-        </div>
-      </section>
-
-      {filtrados.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          Nenhum agendamento encontrado com os filtros selecionados.
-        </p>
-      ) : (
-        <div className="flex flex-col gap-3">
-          {filtrados.map((item) => (
-            <article key={item.id} className="rounded-xl border border-border bg-card p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <h2 className="font-medium">{item.clienteNome}</h2>
-                <span className="text-sm text-muted-foreground">{item.status}</span>
-              </div>
-              <p className="mt-1 text-sm">{formatarTelefone(item.telefone)}</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {item.servicoNome} · {item.profissionalNome}
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {formatarDataCurta(item.data)} · {item.horario} · {formatarPreco(item.preco)}
-              </p>
-              {item.observacoes ? <p className="mt-2 text-sm">{item.observacoes}</p> : null}
-              {item.status === 'Agendado' ? (
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <Button type="button" onClick={() => onConcluir(item.id)}>
-                    Concluir atendimento
-                  </Button>
-                  <a
-                    href={gerarLinkWhatsappLembrete(item, nomeBarbearia)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-600/15 px-3 text-sm font-medium text-emerald-300 transition hover:bg-emerald-600/25"
-                  >
-                    <MessageCircle className="h-4 w-4" />
-                    Enviar lembrete
-                  </a>
-                </div>
-              ) : null}
-            </article>
-          ))}
-        </div>
-      )}
-    </div>
+    <section className="flex min-h-[18rem] flex-col items-center justify-center rounded-xl border border-border bg-card px-4 py-10 text-center">
+      <h2 className="font-heading text-lg font-bold tracking-tight text-foreground">{rotulo}</h2>
+      <p className="mt-2 max-w-md text-sm text-muted-foreground">
+        Esta seção ainda está em preparação nesta conta.
+      </p>
+    </section>
   )
 }
 
-function ContabilidadePainel({
+function GestaoClientesPainel({
+  aba,
   agenda,
-  barbeariaId,
+  barbearia,
+  profissionais = [],
+  buscaInicial = '',
+  onAtualizarAgenda,
 }: {
+  aba: AbaGestaoClientes
   agenda: AgendamentoDetalhado[]
-  barbeariaId: string
+  barbearia: BarbeariaPublica
+  profissionais?: Profissional[]
+  buscaInicial?: string
+  linkAgendamento?: string
+  onAtualizarAgenda: () => Promise<boolean>
 }) {
-  const chaveAliquota = chaveStorageDaBarbearia(CHAVE_ALIQUOTA_IMPOSTO, barbeariaId)
-  const [aliquotaTexto, setAliquotaTexto] = useState('6')
-
-  useEffect(() => {
-    try {
-      const salvo = window.localStorage.getItem(chaveAliquota)
-      if (salvo !== null) setAliquotaTexto(salvo)
-    } catch {
-      // ignora erro de leitura
-    }
-  }, [chaveAliquota])
-
-  function atualizarAliquota(valor: string) {
-    setAliquotaTexto(valor)
-    try {
-      window.localStorage.setItem(chaveAliquota, valor)
-    } catch {
-      // ignora erro de escrita
-    }
+  if (aba === 'listagem') {
+    return (
+      <ListagemClientesComSimulador
+        agenda={agenda}
+        barbearia={barbearia}
+        buscaInicial={buscaInicial}
+        onAtualizarAgenda={onAtualizarAgenda}
+      />
+    )
   }
 
-  const aliquotaNumero = Number(aliquotaTexto.replace(',', '.'))
-  const resumo = calcularResumoConcluidos(
-    agenda,
-    Number.isFinite(aliquotaNumero) ? aliquotaNumero : 0,
-  )
+  if (aba === 'aniversarios') {
+    return <AniversariosClientes agenda={agenda} barbearia={barbearia} />
+  }
 
-  function baixarPlanilha() {
-    const csv = gerarPlanilhaCsv(agenda, resumo.aliquotaImposto)
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const hoje = new Date()
-    const dataArquivo = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `relatorio-barbearia-${dataArquivo}.csv`
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    URL.revokeObjectURL(url)
+  if (aba === 'sumidos') {
+    return <SumidosClientes agenda={agenda} barbearia={barbearia} />
+  }
+
+  if (aba === 'retornos') {
+    return <RetornosClientes agenda={agenda} barbearia={barbearia} />
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <section
-        aria-label="Resumo financeiro dos serviços concluídos"
-        className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-medium">Resumo dos serviços concluídos</h2>
-            <p className="text-xs text-muted-foreground">
-              Contabilização automática após a conclusão dos atendimentos.
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={baixarPlanilha}
-            disabled={resumo.quantidadeConcluidos === 0}
-          >
-            <Download className="h-4 w-4" />
-            <span>Baixar planilha (.csv)</span>
-          </Button>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-lg border border-border/70 bg-background/40 p-3">
-            <p className="text-xs text-muted-foreground">Serviços concluídos</p>
-            <p className="mt-1 text-lg font-semibold">{resumo.quantidadeConcluidos}</p>
-          </div>
-          <div className="rounded-lg border border-border/70 bg-background/40 p-3">
-            <p className="text-xs text-muted-foreground">Valor total (bruto)</p>
-            <p className="mt-1 text-lg font-semibold">{formatarPreco(resumo.totalBruto)}</p>
-          </div>
-          <div className="rounded-lg border border-border/70 bg-background/40 p-3">
-            <p className="text-xs text-muted-foreground">
-              Imposto ({resumo.aliquotaImposto.toFixed(1).replace('.', ',')}%)
-            </p>
-            <p className="mt-1 text-lg font-semibold text-amber-400">
-              {formatarPreco(resumo.valorImposto)}
-            </p>
-          </div>
-          <div className="rounded-lg border border-border/70 bg-background/40 p-3">
-            <p className="text-xs text-muted-foreground">Rendimento líquido</p>
-            <p className="mt-1 text-lg font-semibold text-emerald-400">
-              {formatarPreco(resumo.totalLiquido)}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-          <label className="flex items-center gap-2">
-            <span>Alíquota de imposto (%):</span>
-            <input
-              type="number"
-              min="0"
-              max="100"
-              step="0.1"
-              value={aliquotaTexto}
-              onChange={(event) => atualizarAliquota(event.target.value)}
-              className={`${classeCampo} w-24 py-1 text-xs`}
-            />
-          </label>
-          <span>Padrão 6% (Simples Nacional). Ajuste conforme o regime da barbearia.</span>
-        </div>
-      </section>
-
-      {resumo.itens.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          Nenhum serviço concluído ainda para contabilizar.
-        </p>
-      ) : (
-        <div className="flex flex-col gap-2">
-          <h3 className="text-sm font-medium text-muted-foreground">
-            Atendimentos contabilizados ({resumo.itens.length})
-          </h3>
-          {resumo.itens.map((item) => {
-            const impostoItem = Number(item.preco || 0) * (resumo.aliquotaImposto / 100)
-            const liquidoItem = Number(item.preco || 0) - impostoItem
-            return (
-              <article
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-3.5 text-sm"
-              >
-                <div>
-                  <p className="font-medium">
-                    {item.servicoNome} · {item.clienteNome}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {formatarDataCurta(item.data)} às {item.horario} · {item.profissionalNome}
-                  </p>
-                </div>
-                <div className="text-right text-xs">
-                  <p className="font-medium">{formatarPreco(item.preco)}</p>
-                  <p className="text-muted-foreground">
-                    Imposto: {formatarPreco(impostoItem)} · Líquido:{' '}
-                    <span className="text-emerald-400">{formatarPreco(liquidoItem)}</span>
-                  </p>
-                </div>
-              </article>
-            )
-          })}
-        </div>
-      )}
-    </div>
+    <AvaliacoesClientes
+      agenda={agenda}
+      barbearia={barbearia}
+      profissionais={profissionais}
+    />
   )
 }
 
-function HistoricoClientes({
+function ListagemClientesComSimulador({
   agenda,
   barbearia,
   buscaInicial = '',
-  linkAgendamento = '',
   onAtualizarAgenda,
 }: {
   agenda: AgendamentoDetalhado[]
   barbearia: BarbeariaPublica
   buscaInicial?: string
-  linkAgendamento?: string
   onAtualizarAgenda: () => Promise<boolean>
 }) {
-  const chaveDias = chaveStorageDaBarbearia(CHAVE_DIAS_RETORNO, barbearia.id)
-  const [busca, setBusca] = useState(buscaInicial)
-  const [diasTexto, setDiasTexto] = useState('7')
   const [clienteSimulado, setClienteSimulado] = useState<ClienteHistorico | null>(null)
 
-  useEffect(() => {
-    setBusca(buscaInicial)
-  }, [buscaInicial])
-
-  useEffect(() => {
-    try {
-      const salvo = window.localStorage.getItem(chaveDias)
-      if (salvo !== null) setDiasTexto(salvo)
-    } catch {
-      // ignora erro de leitura
-    }
-  }, [chaveDias])
-
-  function atualizarDias(valor: string) {
-    setDiasTexto(valor)
-    try {
-      window.localStorage.setItem(chaveDias, valor)
-    } catch {
-      // ignora erro de escrita
-    }
-  }
-
-  const diasNumero = Number(diasTexto)
-  const diasValidos = Number.isFinite(diasNumero) && diasNumero >= 1 ? Math.round(diasNumero) : 7
-  const todosClientes = construirHistoricoClientes(agenda, diasValidos)
-  const termo = busca.trim().toLowerCase()
-  const clientes = termo
-    ? todosClientes.filter(
-        (c) =>
-          c.nome.toLowerCase().includes(termo) ||
-          c.telefone.includes(termo.replace(/\D/g, '') || termo),
-      )
-    : todosClientes
-
-  function baixarBaseClientes() {
-    const csv = gerarPlanilhaClientesCsv(clientes)
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const hoje = new Date()
-    const dataArquivo = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `base-clientes-barbearia-${dataArquivo}.csv`
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    URL.revokeObjectURL(url)
-  }
-
   return (
-    <div className="flex flex-col gap-4">
-      <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-medium">Base e histórico de clientes ({todosClientes.length})</h2>
-            <p className="text-xs text-muted-foreground">
-              Gerado automaticamente a partir dos agendamentos. Envie lembrete no WhatsApp com a
-              próxima data sugerida.
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={baixarBaseClientes}
-            disabled={clientes.length === 0}
-          >
-            <Download className="h-4 w-4" />
-            <span>Baixar base (.csv)</span>
-          </Button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <input
-            type="search"
-            value={busca}
-            onChange={(event) => setBusca(event.target.value)}
-            placeholder="Buscar cliente por nome ou telefone…"
-            className={`${classeCampo} min-w-[220px] flex-1`}
-          />
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span>Sugerir retorno em (dias):</span>
-            <input
-              type="number"
-              min="1"
-              max="365"
-              value={diasTexto}
-              onChange={(event) => atualizarDias(event.target.value)}
-              className={`${classeCampo} w-20 py-1 text-xs`}
-            />
-          </label>
-        </div>
-      </section>
-
-      {clientes.length === 0 ? (
-        todosClientes.length === 0 ? (
-          <EstadoCompartilharLink
-            link={linkAgendamento}
-            titulo="Nenhum cliente ainda"
-            descricao="Compartilhe o link de agendamento para começar a receber clientes. A base é montada a partir dos horários reais."
-          />
-        ) : (
-          <p className="text-sm text-muted-foreground">Nenhum cliente encontrado para essa busca.</p>
-        )
-      ) : (
-        <div className="flex flex-col gap-3">
-          {clientes.map((cliente) => (
-            <article
-              key={cliente.telefone}
-              className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h3 className="font-medium">{cliente.nome}</h3>
-                  <p className="text-sm text-muted-foreground">
-                    {formatarTelefone(cliente.telefone)} · {cliente.totalAgendamentos}{' '}
-                    {cliente.totalAgendamentos === 1 ? 'agendamento' : 'agendamentos'} (
-                    {cliente.totalConcluidos}{' '}
-                    {cliente.totalConcluidos === 1 ? 'concluído' : 'concluídos'})
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setClienteSimulado(cliente)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/25"
-                  >
-                    <Bot className="h-4 w-4" />
-                    <span>Testar automático</span>
-                  </button>
-
-                  <a
-                    href={gerarLinkWhatsapp(cliente, barbearia.nome)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
-                  >
-                    <MessageCircle className="h-4 w-4" />
-                    <span>Enviar WhatsApp</span>
-                  </a>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-2 rounded-lg border border-border/70 bg-background/40 p-3 text-xs sm:grid-cols-2">
-                <div>
-                  <span className="text-muted-foreground">Último atendimento: </span>
-                  <span className="font-medium">
-                    {cliente.ultimoServico} em {formatarDataCurta(cliente.ultimaData)} às{' '}
-                    {cliente.ultimoHorario}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">Próxima data sugerida: </span>
-                  <span className="font-medium text-amber-400">
-                    {formatarDataCurta(cliente.proximaDataSugerida)} às {cliente.ultimoHorario}
-                  </span>
-                </div>
-              </div>
-
-              <details className="text-xs text-muted-foreground">
-                <summary className="cursor-pointer font-medium text-foreground/80 hover:text-foreground">
-                  Ver histórico de datas e horários ({cliente.historico.length})
-                </summary>
-                <ul className="mt-2 flex flex-col gap-1.5 border-t border-border/60 pt-2">
-                  {cliente.historico.map((reg) => (
-                    <li key={reg.id} className="flex flex-wrap justify-between gap-2">
-                      <span>
-                        {formatarDataCurta(reg.data)} às {reg.horario} · {reg.servicoNome} (
-                        {reg.profissionalNome})
-                      </span>
-                      <span>{reg.status}</span>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            </article>
-          ))}
-        </div>
-      )}
+    <>
+      <ListagemClientes
+        agenda={agenda}
+        barbearia={barbearia}
+        buscaInicial={buscaInicial}
+        onSimularWhatsapp={setClienteSimulado}
+      />
       {clienteSimulado ? (
         <SimuladorWhatsappModal
           cliente={clienteSimulado}
@@ -1296,7 +1451,7 @@ function HistoricoClientes({
           barbearia={barbearia}
         />
       ) : null}
-    </div>
+    </>
   )
 }
 
@@ -1629,16 +1784,25 @@ function FormProfissional({
   profissionais,
   onSalvar,
   onExcluir,
+  maxProfissionais = Number.POSITIVE_INFINITY,
+  planoNome = null,
+  onUpgrade,
 }: {
   profissionais: Profissional[]
   onSalvar: (dados: { id?: string; nome: string; ativo: boolean }) => Promise<boolean>
   onExcluir: (id: string) => Promise<boolean>
+  maxProfissionais?: number
+  planoNome?: string | null
+  onUpgrade?: () => void
 }) {
   const [id, setId] = useState<string>()
   const [nome, setNome] = useState('')
   const [ativo, setAtivo] = useState(true)
   const [paraExcluir, setParaExcluir] = useState<Profissional | null>(null)
   const [excluindo, setExcluindo] = useState(false)
+  const noLimite =
+    Number.isFinite(maxProfissionais) && profissionais.length >= maxProfissionais
+  const bloqueadoNovo = !id && noLimite
 
   function limpar() {
     setId(undefined)
@@ -1660,41 +1824,53 @@ function FormProfissional({
 
   return (
     <div className="flex flex-col gap-4">
-      <form
-        className="grid gap-3 rounded-xl border border-border p-4"
-        onSubmit={async (event) => {
-          event.preventDefault()
-          const salvou = await onSalvar({ id, nome, ativo })
-          if (salvou) limpar()
-        }}
-      >
-        <h2 className="font-medium">{id ? 'Editar profissional' : 'Novo profissional'}</h2>
-        <label className="flex flex-col gap-1 text-sm">
-          Nome
-          <input
-            className={classeCampo}
-            value={nome}
-            onChange={(event) => setNome(event.target.value)}
-            required
-          />
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={ativo}
-            onChange={(event) => setAtivo(event.target.checked)}
-          />
-          Ativo para novas reservas
-        </label>
-        <div className="flex gap-2">
-          <Button type="submit">Salvar profissional</Button>
-          {id ? (
-            <Button type="button" variant="outline" onClick={limpar}>
-              Cancelar edição
+      {noLimite && !id ? (
+        <div className="rounded-xl border border-border bg-surface-subtle px-4 py-3 text-sm text-muted-foreground">
+          <p>{mensagemLimiteProfissionais(maxProfissionais, planoNome)}</p>
+          {onUpgrade ? (
+            <Button type="button" className="mt-3" onClick={onUpgrade}>
+              Ver planos
             </Button>
           ) : null}
         </div>
-      </form>
+      ) : (
+        <form
+          className="grid gap-3 rounded-xl border border-border p-4"
+          onSubmit={async (event) => {
+            event.preventDefault()
+            if (bloqueadoNovo) return
+            const salvou = await onSalvar({ id, nome, ativo })
+            if (salvou) limpar()
+          }}
+        >
+          <h2 className="font-medium">{id ? 'Editar profissional' : 'Novo profissional'}</h2>
+          <label className="flex flex-col gap-1 text-sm">
+            Nome
+            <input
+              className={classeCampo}
+              value={nome}
+              onChange={(event) => setNome(event.target.value)}
+              required
+            />
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={ativo}
+              onChange={(event) => setAtivo(event.target.checked)}
+            />
+            Ativo para novas reservas
+          </label>
+          <div className="flex gap-2">
+            <Button type="submit">Salvar profissional</Button>
+            {id ? (
+              <Button type="button" variant="outline" onClick={limpar}>
+                Cancelar edição
+              </Button>
+            ) : null}
+          </div>
+        </form>
+      )}
       <div className="flex flex-col gap-2">
         {profissionais.map((profissional) => (
           <div

@@ -228,13 +228,7 @@ export function PainelPlataforma({
 
   async function sair() {
     await sairPlataforma()
-    setEntrou(false)
-    setAtor(null)
-    setBarbearias([])
-    setAuditoria([])
-    setCriada(null)
-    setAviso('')
-    setErro('')
+    window.location.assign('/para-barbearias')
   }
 
   function atualizarDia(

@@ -8,6 +8,7 @@ import {
 import type {
   Agendamento,
   Barbearia,
+  ConviteRetornoCliente,
   Profissional,
   RegistroAuditoriaPlataforma,
   Servico,
@@ -35,6 +36,12 @@ import { intervalosCruzam, minutosDoHorario } from '@/utils/tempo'
 
 function copiar<T>(valor: T): T {
   return JSON.parse(JSON.stringify(valor)) as T
+}
+
+const convitesRetorno = new Map<string, ConviteRetornoCliente>()
+
+function chaveConvite(barbeariaId: string, telefone: string): string {
+  return `${barbeariaId}::${apenasDigitos(telefone)}`
 }
 
 interface EstadoTenant {
@@ -413,6 +420,44 @@ export function criarRepositorioMemoria(): RepositorioMemoria {
       if (!estado.lembreteEnviadoEm.has(agendamentoId)) {
         estado.lembreteLockEm.delete(agendamentoId)
       }
+    },
+
+    async obterConviteRetorno(barbeariaId, telefone) {
+      const item = convitesRetorno.get(chaveConvite(barbeariaId, telefone))
+      return item ? copiar(item) : null
+    },
+
+    async registrarConviteRetornoEnviado(entrada) {
+      const telefone = apenasDigitos(entrada.telefone)
+      const agora = new Date().toISOString()
+      convitesRetorno.set(chaveConvite(entrada.barbeariaId, telefone), {
+        barbeariaId: entrada.barbeariaId,
+        telefone,
+        clienteNome: entrada.clienteNome.trim() || 'Cliente',
+        ultimoServico: entrada.ultimoServico ?? null,
+        ultimaVisitaData: entrada.ultimaVisitaData ?? null,
+        ultimoEnvioEm: agora,
+        resposta: null,
+        respondidoEm: null,
+        optOut: false,
+      })
+    },
+
+    async registrarRespostaConviteRetorno(entrada) {
+      const telefone = apenasDigitos(entrada.telefone)
+      const candidatos = [...convitesRetorno.values()]
+        .filter((item) => item.telefone === telefone)
+        .sort((a, b) => (b.ultimoEnvioEm ?? '').localeCompare(a.ultimoEnvioEm ?? ''))
+      const alvo = candidatos.find((item) => !item.resposta) ?? candidatos[0]
+      if (!alvo) return null
+      const atualizado: ConviteRetornoCliente = {
+        ...alvo,
+        resposta: entrada.resposta,
+        respondidoEm: new Date().toISOString(),
+        optOut: entrada.resposta === '2',
+      }
+      convitesRetorno.set(chaveConvite(alvo.barbeariaId, telefone), atualizado)
+      return copiar(atualizado)
     },
 
     async verificarNomeNegocioEmUso(entrada): Promise<'nome_negocio' | 'slug' | null> {

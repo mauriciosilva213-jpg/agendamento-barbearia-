@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/lembretes",
       "schedule": "0 * * * *"
+    },
+    {
+      "path": "/api/cron/convites-retorno",
+      "schedule": "0 13 * * *"
     }
   ]
 }

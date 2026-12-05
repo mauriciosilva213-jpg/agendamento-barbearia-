@@ -3,6 +3,7 @@ import type {
   Agendamento,
   Barbearia,
   Configuracao,
+  ConviteRetornoCliente,
   Profissional,
   RegistroAuditoriaPlataforma,
   RegistroOnboardingBarbearia,
@@ -137,6 +138,23 @@ export interface Repositorio {
   ): Promise<Agendamento[]>
   confirmarLembreteEnviado(barbeariaId: string, agendamentoId: string): Promise<void>
   liberarLockLembrete(barbeariaId: string, agendamentoId: string): Promise<void>
+
+  // Convites automáticos de retorno (ex.: a cada 15 dias)
+  obterConviteRetorno(
+    barbeariaId: string,
+    telefone: string,
+  ): Promise<ConviteRetornoCliente | null>
+  registrarConviteRetornoEnviado(entrada: {
+    barbeariaId: string
+    telefone: string
+    clienteNome: string
+    ultimoServico?: string
+    ultimaVisitaData?: string
+  }): Promise<void>
+  registrarRespostaConviteRetorno(entrada: {
+    telefone: string
+    resposta: '1' | '2'
+  }): Promise<ConviteRetornoCliente | null>
 
   // Solicitações de cadastro (pendentes de aprovação; não ativam barbearia)
   verificarDuplicidadeCadastro(entrada: {

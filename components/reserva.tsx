@@ -39,6 +39,7 @@ import type { AgendamentoDetalhado, BarbeariaPublica, Profissional, Servico } fr
 import type { DataDisponivel } from '@/services/agenda'
 import { formatarTelefone } from '@/utils/telefone'
 import { dataHoraLocalAtual, formatarData, formatarPreco } from '@/utils/tempo'
+import { registrarVisitaAgenda } from '@/utils/visitas-agenda'
 
 type Passo = 'servico' | 'profissional' | 'horario' | 'dados' | 'pronto'
 type CategoriaServico = 'Todos' | 'Cabelo' | 'Barba' | 'Combos' | 'Outros'
@@ -113,6 +114,10 @@ export function Reserva({
   const [erro, setErro] = useState('')
   const [confirmando, setConfirmando] = useState(false)
   const [confirmado, setConfirmado] = useState<AgendamentoDetalhado | null>(null)
+
+  useEffect(() => {
+    registrarVisitaAgenda(barbearia.id)
+  }, [barbearia.id])
 
   useEffect(() => {
     carregarCatalogo(barbearia.slug)

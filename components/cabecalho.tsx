@@ -45,7 +45,7 @@ export function Cabecalho() {
     return (
       <header className="border-b border-border bg-background/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3.5">
-          <Link href="/plataforma" className="flex items-center gap-3">
+          <Link href="/para-barbearias" className="flex items-center gap-3">
             <img
               src="/brand/barbergold-logo-horizontal.png"
               alt="BarberGold"

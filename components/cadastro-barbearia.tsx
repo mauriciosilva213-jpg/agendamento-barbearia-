@@ -2,7 +2,8 @@
 
 import {
   ArrowRight,
-  CheckCircleIcon,
+  CheckCircle2,
+  Circle,
   Eye,
   EyeOff,
   Lock,
@@ -60,6 +61,24 @@ function formatarCpfCnpjInput(valor: string): string {
   return `${digitos.slice(0, 2)}.${digitos.slice(2, 5)}.${digitos.slice(5, 8)}/${digitos.slice(8, 12)}-${digitos.slice(12)}`
 }
 
+function RequisitoSenha({ ok, rotulo }: { ok: boolean; rotulo: string }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 ${ok ? 'text-emerald-400' : 'text-foreground/55'}`}
+    >
+      {ok ? (
+        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      ) : (
+        <Circle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      )}
+      <span>
+        <span className="sr-only">{ok ? 'Atendido: ' : 'Pendente: '}</span>
+        {rotulo}
+      </span>
+    </span>
+  )
+}
+
 export function FormularioCadastroBarbearia() {
   const [nomeResponsavel, setNomeResponsavel] = useState('')
   const [telefone, setTelefone] = useState('')
@@ -83,6 +102,10 @@ export function FormularioCadastroBarbearia() {
   const [solicitacaoCriada, setSolicitacaoCriada] = useState<SolicitacaoCadastro | null>(null)
   const [solicitacaoIdEdicaoEmail, setSolicitacaoIdEdicaoEmail] = useState<string | null>(null)
   const router = useRouter()
+
+  const senhaCom8 = senha.length >= 8
+  const senhaComNumero = /\d/.test(senha)
+  const senhaComSimbolo = /[^A-Za-z0-9]/.test(senha)
 
   async function aoEnviar(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -460,21 +483,15 @@ export function FormularioCadastroBarbearia() {
               {erroSenha}
             </p>
           ) : null}
-          <div className="mt-1 rounded-xl border border-brand-gold/20 bg-brand-gold/8 px-3 py-2 text-[11px] leading-snug text-foreground/90">
+          <div
+            className="mt-1 rounded-xl border border-brand-gold/20 bg-brand-gold/8 px-3 py-2 text-[11px] leading-snug text-foreground/90"
+            aria-live="polite"
+          >
             <p className="font-medium text-foreground">Sua senha precisa ter:</p>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-foreground/85">
-              <span className="inline-flex items-center gap-1">
-                <CheckCircleIcon className="h-3.5 w-3.5 text-brand-gold" />
-                8 ou mais caracteres
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <CheckCircleIcon className="h-3.5 w-3.5 text-brand-gold" />
-                1 numero
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <CheckCircleIcon className="h-3.5 w-3.5 text-brand-gold" />
-                1 simbolo (ex.: ! @ #)
-              </span>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <RequisitoSenha ok={senhaCom8} rotulo="8 ou mais caracteres" />
+              <RequisitoSenha ok={senhaComNumero} rotulo="1 numero" />
+              <RequisitoSenha ok={senhaComSimbolo} rotulo="1 simbolo (ex.: ! @ #)" />
             </div>
           </div>
         </div>
