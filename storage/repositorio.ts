@@ -4,7 +4,9 @@ import type {
   Barbearia,
   Configuracao,
   ConviteRetornoCliente,
+  ExecucaoAutomacaoWhatsapp,
   Profissional,
+  TipoAutomacaoWhatsapp,
   RegistroAuditoriaPlataforma,
   RegistroOnboardingBarbearia,
   Servico,
@@ -155,6 +157,14 @@ export interface Repositorio {
     telefone: string
     resposta: '1' | '2'
   }): Promise<ConviteRetornoCliente | null>
+  listarConvitesRetornoBarbearia(barbeariaId: string): Promise<ConviteRetornoCliente[]>
+  registrarExecucaoAutomacaoWhatsapp(
+    tipo: TipoAutomacaoWhatsapp,
+    resumo: Record<string, unknown>,
+  ): Promise<void>
+  obterExecucaoAutomacaoWhatsapp(
+    tipo: TipoAutomacaoWhatsapp,
+  ): Promise<ExecucaoAutomacaoWhatsapp | null>
 
   // Solicitações de cadastro (pendentes de aprovação; não ativam barbearia)
   verificarDuplicidadeCadastro(entrada: {

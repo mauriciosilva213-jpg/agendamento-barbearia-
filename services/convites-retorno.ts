@@ -1,4 +1,4 @@
-import type { Agendamento, ConviteRetornoCliente } from '@/models/tipos'
+import type { Agendamento, ConviteRetornoCliente, StatusAutomacaoWhatsapp } from '@/models/tipos'
 import { enviarMensagemWhatsapp, whatsappConfigurado } from '@/services/whatsapp'
 import { obterRepositorio } from '@/storage'
 import { montarMensagemConviteProximoCorte, somarDias } from '@/utils/clientes'
@@ -70,7 +70,13 @@ export async function processarConvitesRetornoAutomaticos(
     detalhes: [],
   }
 
-  if (!configurado) return resumo
+  if (!configurado) {
+    await repositorio.registrarExecucaoAutomacaoWhatsapp('convites-retorno', {
+      ...resumo,
+      origem: 'cron',
+    })
+    return resumo
+  }
 
   for (const barbearia of barbearias) {
     const janelaInicio = somarDias(dataAlvo, -2)
@@ -154,7 +160,50 @@ export async function processarConvitesRetornoAutomaticos(
     }
   }
 
+  await repositorio.registrarExecucaoAutomacaoWhatsapp('convites-retorno', {
+    configurado: resumo.configurado,
+    intervaloDias: resumo.intervaloDias,
+    dataAlvo: resumo.dataAlvo,
+    barbeariasProcessadas: resumo.barbeariasProcessadas,
+    totalElegiveis: resumo.totalElegiveis,
+    enviados: resumo.enviados,
+    falhas: resumo.falhas,
+    origem: 'cron',
+  })
+
   return resumo
+}
+
+export async function obterStatusAutomacaoWhatsapp(
+  barbeariaId: string,
+): Promise<StatusAutomacaoWhatsapp> {
+  const repositorio = obterRepositorio()
+  const [ultimoLembreteCron, ultimoConviteCron, convites] = await Promise.all([
+    repositorio.obterExecucaoAutomacaoWhatsapp('lembretes'),
+    repositorio.obterExecucaoAutomacaoWhatsapp('convites-retorno'),
+    repositorio.listarConvitesRetornoBarbearia(barbeariaId),
+  ])
+
+  const brutoLembrete = Number(process.env.LEMBRETE_ANTECEDENCIA_HORAS)
+  const antecedenciaLembreteHoras =
+    Number.isFinite(brutoLembrete) && brutoLembrete > 0 && brutoLembrete <= 168
+      ? brutoLembrete
+      : 24
+
+  return {
+    whatsappConfigurado: whatsappConfigurado(),
+    cronSecretConfigurado: Boolean(process.env.CRON_SECRET?.trim()),
+    intervaloConviteDias: obterIntervaloDias(),
+    antecedenciaLembreteHoras,
+    ultimoLembreteCron,
+    ultimoConviteCron,
+    ultimoConviteBarbeariaEm: convites[0]?.ultimoEnvioEm ?? null,
+    totalConvitesBarbearia: convites.length,
+    respostasConfirmar: convites.filter((item) => item.resposta === '1').length,
+    respostasNaoConfirmar: convites.filter((item) => item.resposta === '2').length,
+    aguardandoResposta: convites.filter((item) => !item.resposta).length,
+    convites,
+  }
 }
 
 export async function processarRespostaConviteRetorno(entrada: {

@@ -70,15 +70,20 @@ export async function processarLembretesAutomaticos(agora = new Date()): Promise
   )
 
   if (!configurado) {
-    return {
+    const vazio = {
       configurado: false,
       antecedenciaHoras,
       barbeariasProcessadas: barbearias.length,
       totalElegiveis: 0,
       enviados: 0,
       falhas: 0,
-      detalhes: [],
+      detalhes: [] as ResumoLembretes['detalhes'],
     }
+    await repositorio.registrarExecucaoAutomacaoWhatsapp('lembretes', {
+      ...vazio,
+      origem: 'cron',
+    })
+    return vazio
   }
 
   const limite = new Date(agora.getTime() + antecedenciaHoras * 60 * 60 * 1000)
@@ -160,7 +165,7 @@ export async function processarLembretesAutomaticos(agora = new Date()): Promise
     }
   }
 
-  return {
+  const resumo = {
     configurado: true,
     antecedenciaHoras,
     barbeariasProcessadas: barbearias.length,
@@ -169,4 +174,14 @@ export async function processarLembretesAutomaticos(agora = new Date()): Promise
     falhas,
     detalhes,
   }
+  await repositorio.registrarExecucaoAutomacaoWhatsapp('lembretes', {
+    configurado: resumo.configurado,
+    antecedenciaHoras: resumo.antecedenciaHoras,
+    barbeariasProcessadas: resumo.barbeariasProcessadas,
+    totalElegiveis: resumo.totalElegiveis,
+    enviados: resumo.enviados,
+    falhas: resumo.falhas,
+    origem: 'cron',
+  })
+  return resumo
 }

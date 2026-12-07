@@ -194,6 +194,29 @@ export interface ConviteRetornoCliente {
   optOut: boolean
 }
 
+export type TipoAutomacaoWhatsapp = 'lembretes' | 'convites-retorno'
+
+export interface ExecucaoAutomacaoWhatsapp {
+  tipo: TipoAutomacaoWhatsapp
+  executadoEm: string
+  resumo: Record<string, unknown>
+}
+
+export interface StatusAutomacaoWhatsapp {
+  whatsappConfigurado: boolean
+  cronSecretConfigurado: boolean
+  intervaloConviteDias: number
+  antecedenciaLembreteHoras: number
+  ultimoLembreteCron: ExecucaoAutomacaoWhatsapp | null
+  ultimoConviteCron: ExecucaoAutomacaoWhatsapp | null
+  ultimoConviteBarbeariaEm: string | null
+  totalConvitesBarbearia: number
+  respostasConfirmar: number
+  respostasNaoConfirmar: number
+  aguardandoResposta: number
+  convites: ConviteRetornoCliente[]
+}
+
 export type StatusSolicitacaoCadastro = 'pendente_aprovacao' | 'aprovada' | 'rejeitada'
 
 export interface SolicitacaoCadastroInput {

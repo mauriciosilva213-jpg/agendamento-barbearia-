@@ -22,7 +22,16 @@ import type {
   Servico,
   SolicitacaoCadastro,
   SolicitacaoCadastroInput,
+  ConviteRetornoCliente,
+  StatusAutomacaoWhatsapp,
 } from '@/models/tipos'
+import {
+  obterStatusAutomacaoWhatsapp,
+  processarConvitesRetornoAutomaticos,
+  processarRespostaConviteRetorno,
+  type ResumoConvitesRetorno,
+} from '@/services/convites-retorno'
+import { processarLembretesAutomaticos, type ResumoLembretes } from '@/services/lembretes'
 import {
   autenticarAdmin,
   autenticarAdminGlobal,
@@ -446,6 +455,58 @@ export async function criarAgendamentoAdmin(
     entrada.dataAtual,
     entrada.horaAtual,
   )
+}
+
+export async function statusAutomacaoWhatsappAdmin(
+  barbeariaSlug?: string,
+): Promise<Resultado<StatusAutomacaoWhatsapp>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  return { ok: true, valor: await obterStatusAutomacaoWhatsapp(barbeariaId) }
+}
+
+export async function dispararConvitesRetornoAdmin(
+  barbeariaSlug?: string,
+): Promise<Resultado<ResumoConvitesRetorno>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  const resumo = await processarConvitesRetornoAutomaticos()
+  return { ok: true, valor: resumo }
+}
+
+export async function dispararLembretesAdmin(
+  barbeariaSlug?: string,
+): Promise<Resultado<ResumoLembretes>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  const resumo = await processarLembretesAutomaticos()
+  return { ok: true, valor: resumo }
+}
+
+export async function registrarRespostaConviteAdmin(
+  entrada: { telefone: string; resposta: '1' | '2'; barbeariaSlug?: string },
+): Promise<Resultado<ConviteRetornoCliente>> {
+  const barbeariaId = await exigirBarbeariaId(entrada.barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+
+  const resultado = await processarRespostaConviteRetorno({
+    telefone: entrada.telefone,
+    texto: entrada.resposta,
+  })
+  if (!resultado.ok || !resultado.convite) {
+    return {
+      ok: false,
+      mensagem: resultado.mensagem || 'Não foi possível registrar a resposta.',
+    }
+  }
+  if (resultado.convite.barbeariaId !== barbeariaId) {
+    return { ok: false, mensagem: 'Este convite não pertence a esta barbearia.' }
+  }
+  return { ok: true, valor: resultado.convite }
 }
 
 export async function salvarServicoAdmin(

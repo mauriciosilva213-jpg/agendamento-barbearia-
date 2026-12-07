@@ -887,6 +887,7 @@ export function PainelAdmin({
           agenda={agenda}
           nomeBarbearia={barbearia.nome}
           barbeariaId={barbearia.id}
+          barbeariaSlug={barbearia.slug}
           onAbrirLembretes={() => setSecao('lembretes')}
         />
       ) : secao === 'instagram' ? (

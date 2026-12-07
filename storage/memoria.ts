@@ -9,7 +9,9 @@ import type {
   Agendamento,
   Barbearia,
   ConviteRetornoCliente,
+  ExecucaoAutomacaoWhatsapp,
   Profissional,
+  TipoAutomacaoWhatsapp,
   RegistroAuditoriaPlataforma,
   Servico,
   SolicitacaoCadastro,
@@ -39,6 +41,7 @@ function copiar<T>(valor: T): T {
 }
 
 const convitesRetorno = new Map<string, ConviteRetornoCliente>()
+const execucoesAutomacao = new Map<TipoAutomacaoWhatsapp, ExecucaoAutomacaoWhatsapp>()
 
 function chaveConvite(barbeariaId: string, telefone: string): string {
   return `${barbeariaId}::${apenasDigitos(telefone)}`
@@ -458,6 +461,26 @@ export function criarRepositorioMemoria(): RepositorioMemoria {
       }
       convitesRetorno.set(chaveConvite(alvo.barbeariaId, telefone), atualizado)
       return copiar(atualizado)
+    },
+
+    async listarConvitesRetornoBarbearia(barbeariaId) {
+      return [...convitesRetorno.values()]
+        .filter((item) => item.barbeariaId === barbeariaId)
+        .sort((a, b) => (b.ultimoEnvioEm ?? '').localeCompare(a.ultimoEnvioEm ?? ''))
+        .map(copiar)
+    },
+
+    async registrarExecucaoAutomacaoWhatsapp(tipo, resumo) {
+      execucoesAutomacao.set(tipo, {
+        tipo,
+        executadoEm: new Date().toISOString(),
+        resumo: { ...resumo },
+      })
+    },
+
+    async obterExecucaoAutomacaoWhatsapp(tipo) {
+      const item = execucoesAutomacao.get(tipo)
+      return item ? copiar(item) : null
     },
 
     async verificarNomeNegocioEmUso(entrada): Promise<'nome_negocio' | 'slug' | null> {

@@ -6,6 +6,8 @@ import type {
   Barbearia,
   ConviteRetornoCliente,
   DiaSemana,
+  ExecucaoAutomacaoWhatsapp,
+  TipoAutomacaoWhatsapp,
   PapelAdmin,
   Profissional,
   RegistroOnboardingBarbearia,
@@ -282,6 +284,24 @@ function paraConviteRetorno(linha: {
     resposta,
     respondidoEm: linha.respondido_em,
     optOut: Boolean(linha.opt_out),
+  }
+}
+
+function paraExecucaoAutomacao(linha: {
+  tipo: string
+  executado_em: string
+  resumo: unknown
+}): ExecucaoAutomacaoWhatsapp {
+  const tipo: TipoAutomacaoWhatsapp =
+    linha.tipo === 'lembretes' ? 'lembretes' : 'convites-retorno'
+  const resumo =
+    linha.resumo && typeof linha.resumo === 'object' && !Array.isArray(linha.resumo)
+      ? (linha.resumo as Record<string, unknown>)
+      : {}
+  return {
+    tipo,
+    executadoEm: linha.executado_em,
+    resumo,
   }
 }
 
@@ -826,6 +846,45 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         .maybeSingle()
       lancar(error)
       return data ? paraConviteRetorno(data) : null
+    },
+
+    async listarConvitesRetornoBarbearia(barbeariaId: string) {
+      const { data, error } = await cliente
+        .from('convites_retorno_cliente')
+        .select(
+          'barbearia_id, telefone, cliente_nome, ultimo_servico, ultima_visita_data, ultimo_envio_em, resposta, respondido_em, opt_out',
+        )
+        .eq('barbearia_id', barbeariaId)
+        .order('ultimo_envio_em', { ascending: false })
+      lancar(error)
+      return ((data ?? []) as Parameters<typeof paraConviteRetorno>[0][]).map(paraConviteRetorno)
+    },
+
+    async registrarExecucaoAutomacaoWhatsapp(
+      tipo: TipoAutomacaoWhatsapp,
+      resumo: Record<string, unknown>,
+    ) {
+      const agora = new Date().toISOString()
+      const { error } = await cliente.from('automacao_whatsapp_execucao').upsert(
+        {
+          tipo,
+          executado_em: agora,
+          resumo,
+        },
+        { onConflict: 'tipo' },
+      )
+      lancar(error)
+    },
+
+    async obterExecucaoAutomacaoWhatsapp(tipo: TipoAutomacaoWhatsapp) {
+      const { data, error } = await cliente
+        .from('automacao_whatsapp_execucao')
+        .select('tipo, executado_em, resumo')
+        .eq('tipo', tipo)
+        .maybeSingle()
+      lancar(error)
+      if (!data) return null
+      return paraExecucaoAutomacao(data)
     },
 
     async verificarNomeNegocioEmUso(entrada: {
