@@ -3,7 +3,7 @@
 import { CheckCircle2, CircleHelp, Clock, Plus, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { criarAgendamentoAdmin, horariosParaData } from '@/app/acoes'
+import { concluirReserva, criarAgendamentoAdmin, horariosParaData } from '@/app/acoes'
 import { FormularioClienteBalcao } from '@/components/painel/formulario-cliente-balcao'
 import { Button } from '@/components/ui/button'
 import { classeCampo } from '@/components/ui-app'
@@ -18,8 +18,26 @@ import {
   type ClienteManual,
   type MetadadosCliente,
 } from '@/utils/clientes'
-import { dataHoraLocalAtual, dataLocal, formatarPreco } from '@/utils/tempo'
+import {
+  dataHoraLocalAtual,
+  dataLocal,
+  formatarPreco,
+  horarioDeMinutos,
+  minutosDoHorario,
+} from '@/utils/tempo'
 import { apenasDigitos, formatarTelefone } from '@/utils/telefone'
+
+type LinhaServico = {
+  chave: string
+  profissionalId: string
+  servicoId: string
+  /** Quando true, o profissional acompanha o da primeira linha. */
+  mesmoProfissional: boolean
+}
+
+function novaChaveLinha(): string {
+  return `svc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+}
 
 function lerJson<T>(chave: string, fallback: T): T {
   try {
@@ -99,6 +117,7 @@ export function FormularioAgendamento({
   aberto,
   onFechar,
   onSalvo,
+  onContaFechada,
   agenda,
   profissionais,
   servicos,
@@ -111,6 +130,8 @@ export function FormularioAgendamento({
   aberto: boolean
   onFechar: () => void
   onSalvo: () => void | Promise<void>
+  /** Chamado depois de salvar e marcar os horários como concluídos (entrou no caixa). */
+  onContaFechada?: () => void
   agenda: AgendamentoDetalhado[]
   profissionais: Profissional[]
   servicos: Servico[]
@@ -126,8 +147,7 @@ export function FormularioAgendamento({
   const [buscaCliente, setBuscaCliente] = useState('')
   const [cliente, setCliente] = useState<ClienteListagem | null>(null)
   const [modalClienteAberto, setModalClienteAberto] = useState(false)
-  const [profissionalId, setProfissionalId] = useState('')
-  const [servicoId, setServicoId] = useState('')
+  const [linhas, setLinhas] = useState<LinhaServico[]>([])
   const [dataBr, setDataBr] = useState('')
   const [horario, setHorario] = useState('')
   const [duracao, setDuracao] = useState('')
@@ -137,6 +157,7 @@ export function FormularioAgendamento({
   const [metadados, setMetadados] = useState<Record<string, MetadadosCliente>>({})
   const [aviso, setAviso] = useState('')
   const [sucesso, setSucesso] = useState(false)
+  const [contaFechada, setContaFechada] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const [sugestoesAbertas, setSugestoesAbertas] = useState(false)
   const [horariosAbertos, setHorariosAbertos] = useState(false)
@@ -152,22 +173,31 @@ export function FormularioAgendamento({
     setMetadados(lerJson<Record<string, MetadadosCliente>>(chaveMetadados, {}))
 
     const hoje = dataLocal()
+    const profissionalId = profissionalIdInicial || ativos[0]?.id || ''
+    const servicoId = servicosAtivos[0]?.id || ''
     setBuscaCliente('')
     setCliente(null)
     setModalClienteAberto(false)
-    setProfissionalId(profissionalIdInicial || ativos[0]?.id || '')
-    setServicoId(servicosAtivos[0]?.id || '')
+    setLinhas([
+      {
+        chave: novaChaveLinha(),
+        profissionalId,
+        servicoId,
+        mesmoProfissional: false,
+      },
+    ])
     setDataBr(isoParaBr(dataInicial || hoje))
     setHorario(horarioInicial || '')
     setObservacoes('')
     setAviso('')
     setSucesso(false)
+    setContaFechada(false)
     setSugestoesAbertas(false)
     setHorariosAbertos(false)
     setHorariosLivres([])
     setCarregandoHorarios(false)
 
-    const servico = servicosAtivos.find((s) => s.id === (servicosAtivos[0]?.id || ''))
+    const servico = servicosAtivos.find((s) => s.id === servicoId)
     setDuracao(String(servico?.duracaoMinutos ?? ''))
     setValor(servico ? String(servico.preco) : '')
   }, [
@@ -179,6 +209,10 @@ export function FormularioAgendamento({
     profissionalIdInicial,
     servicosAtivos,
   ])
+
+  const linhaPrincipal = linhas[0]
+  const profissionalId = linhaPrincipal?.profissionalId ?? ''
+  const servicoId = linhaPrincipal?.servicoId ?? ''
 
   useEffect(() => {
     if (!horariosAbertos) return
@@ -244,13 +278,55 @@ export function FormularioAgendamento({
       .slice(0, 8)
   }, [buscaCliente, clientes])
 
-  const servicoSelecionado = servicosAtivos.find((s) => s.id === servicoId)
-
   useEffect(() => {
-    if (!servicoSelecionado) return
-    setDuracao(String(servicoSelecionado.duracaoMinutos))
-    setValor(String(servicoSelecionado.preco))
-  }, [servicoSelecionado])
+    let totalMinutos = 0
+    let totalPreco = 0
+    for (const linha of linhas) {
+      const servico = servicosAtivos.find((s) => s.id === linha.servicoId)
+      if (!servico) continue
+      totalMinutos += servico.duracaoMinutos
+      totalPreco += servico.preco
+    }
+    setDuracao(totalMinutos > 0 ? String(totalMinutos) : '')
+    setValor(totalPreco > 0 ? String(totalPreco) : '')
+  }, [linhas, servicosAtivos])
+
+  function atualizarLinha(chave: string, patch: Partial<LinhaServico>) {
+    setLinhas((atual) => {
+      const proximo = atual.map((linha) =>
+        linha.chave === chave ? { ...linha, ...patch } : linha,
+      )
+      const principal = proximo[0]
+      if (!principal) return proximo
+      return proximo.map((linha, indice) =>
+        indice > 0 && linha.mesmoProfissional
+          ? { ...linha, profissionalId: principal.profissionalId }
+          : linha,
+      )
+    })
+  }
+
+  function adicionarServico(mesmoProfissional: boolean) {
+    const principal = linhas[0]
+    const profissionalBase = principal?.profissionalId || ativos[0]?.id || ''
+    const servicoBase =
+      servicosAtivos.find((s) => !linhas.some((l) => l.servicoId === s.id))?.id ||
+      servicosAtivos[0]?.id ||
+      ''
+    setLinhas((atual) => [
+      ...atual,
+      {
+        chave: novaChaveLinha(),
+        profissionalId: profissionalBase,
+        servicoId: servicoBase,
+        mesmoProfissional,
+      },
+    ])
+  }
+
+  function removerLinha(chave: string) {
+    setLinhas((atual) => (atual.length <= 1 ? atual : atual.filter((l) => l.chave !== chave)))
+  }
 
   function escolherCliente(item: ClienteListagem) {
     setCliente(item)
@@ -273,7 +349,8 @@ export function FormularioAgendamento({
     setAviso('')
   }
 
-  async function salvar() {
+  async function salvar(opcoes?: { fecharConta?: boolean }) {
+    const fecharConta = opcoes?.fecharConta === true
     setAviso('')
     const dataIso = brParaIso(dataBr)
     if (!dataIso) {
@@ -284,42 +361,85 @@ export function FormularioAgendamento({
       setAviso('Informe a hora no formato HH:MM.')
       return
     }
-    if (!profissionalId) {
-      setAviso('Selecione o profissional.')
-      return
-    }
-    if (!servicoId) {
-      setAviso('Selecione o serviço.')
-      return
-    }
     if (!cliente) {
       setAviso('Selecione ou cadastre um cliente.')
       return
+    }
+    if (linhas.length === 0) {
+      setAviso('Inclua ao menos um serviço.')
+      return
+    }
+    for (const [indice, linha] of linhas.entries()) {
+      if (!linha.profissionalId) {
+        setAviso(`Selecione o profissional do serviço ${indice + 1}.`)
+        return
+      }
+      if (!linha.servicoId) {
+        setAviso(`Selecione o serviço ${indice + 1}.`)
+        return
+      }
     }
 
     setSalvando(true)
     try {
       const agora = dataHoraLocalAtual()
-      const resultado = await criarAgendamentoAdmin({
-        barbeariaSlug,
-        servicoId,
-        profissionalId,
-        data: dataIso,
-        horario,
-        clienteNome: cliente.nome,
-        telefone: cliente.telefone,
-        observacoes,
-        dataAtual: agora.dataAtual,
-        horaAtual: agora.horaAtual,
-      })
-      if (!resultado.ok) {
-        setAviso(resultado.mensagem)
-        return
+      let horarioAtual = horario
+      let criados = 0
+      const idsCriados: string[] = []
+
+      for (const [indice, linha] of linhas.entries()) {
+        const servico = servicosAtivos.find((s) => s.id === linha.servicoId)
+        const duracaoLinha = servico?.duracaoMinutos ?? (Number(duracao) || 30)
+        const observacaoLinha =
+          linhas.length > 1
+            ? [observacoes.trim(), `Pacote ${indice + 1}/${linhas.length}`].filter(Boolean).join(' · ')
+            : observacoes
+
+        const resultado = await criarAgendamentoAdmin({
+          barbeariaSlug,
+          servicoId: linha.servicoId,
+          profissionalId: linha.profissionalId,
+          data: dataIso,
+          horario: horarioAtual,
+          clienteNome: cliente.nome,
+          telefone: cliente.telefone,
+          observacoes: observacaoLinha,
+          dataAtual: agora.dataAtual,
+          horaAtual: agora.horaAtual,
+        })
+        if (!resultado.ok) {
+          setAviso(
+            criados > 0
+              ? `${criados} serviço(s) salvos. Falha no ${indice + 1}: ${resultado.mensagem}`
+              : resultado.mensagem,
+          )
+          if (criados > 0) await onSalvo()
+          return
+        }
+        idsCriados.push(resultado.valor.id)
+        criados += 1
+        horarioAtual = horarioDeMinutos(minutosDoHorario(horarioAtual) + duracaoLinha)
       }
+
+      if (fecharConta) {
+        for (const [indice, id] of idsCriados.entries()) {
+          const concluido = await concluirReserva(id, barbeariaSlug)
+          if (!concluido.ok) {
+            setAviso(
+              `Agendamento salvo, mas a conta do serviço ${indice + 1} não fechou: ${concluido.mensagem}`,
+            )
+            await onSalvo()
+            return
+          }
+        }
+      }
+
       await onSalvo()
+      setContaFechada(fecharConta)
       setSucesso(true)
       window.setTimeout(() => {
         onFechar()
+        if (fecharConta) onContaFechada?.()
       }, 1400)
     } finally {
       setSalvando(false)
@@ -457,35 +577,63 @@ export function FormularioAgendamento({
           <div className="my-4 border-t border-dashed border-border" />
 
           <section className="space-y-3">
-            <CampoRotulo rotulo="Profissional:">
-              <select
-                className={classeCampo}
-                value={profissionalId}
-                onChange={(event) => setProfissionalId(event.target.value)}
-              >
-                <option value="">Selecione</option>
-                {ativos.map((prof) => (
-                  <option key={prof.id} value={prof.id}>
-                    {prof.nome}
-                  </option>
-                ))}
-              </select>
-            </CampoRotulo>
+            {linhas.map((linha, indice) => (
+              <div key={linha.chave} className="space-y-3">
+                {indice > 0 ? (
+                  <div className="flex items-center justify-between gap-2 border-t border-dashed border-border pt-3 sm:pl-[6.5rem]">
+                    <p className="text-xs font-semibold text-muted-foreground">
+                      Serviço {indice + 1}
+                      {linha.mesmoProfissional ? ' · mesmo profissional' : ''}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => removerLinha(linha.chave)}
+                      className="text-xs font-semibold text-destructive hover:underline"
+                    >
+                      Remover
+                    </button>
+                  </div>
+                ) : null}
 
-            <CampoRotulo rotulo="Serviço:">
-              <select
-                className={classeCampo}
-                value={servicoId}
-                onChange={(event) => setServicoId(event.target.value)}
-              >
-                <option value="">Selecione</option>
-                {servicosAtivos.map((servico) => (
-                  <option key={servico.id} value={servico.id}>
-                    {servico.nome} · {formatarPreco(servico.preco)}
-                  </option>
-                ))}
-              </select>
-            </CampoRotulo>
+                <CampoRotulo rotulo={indice === 0 ? 'Profissional:' : 'Profissional:'}>
+                  <select
+                    className={classeCampo}
+                    value={linha.profissionalId}
+                    disabled={indice > 0 && linha.mesmoProfissional}
+                    onChange={(event) =>
+                      atualizarLinha(linha.chave, {
+                        profissionalId: event.target.value,
+                        mesmoProfissional: false,
+                      })
+                    }
+                  >
+                    <option value="">Selecione</option>
+                    {ativos.map((prof) => (
+                      <option key={prof.id} value={prof.id}>
+                        {prof.nome}
+                      </option>
+                    ))}
+                  </select>
+                </CampoRotulo>
+
+                <CampoRotulo rotulo={indice === 0 ? 'Serviço:' : 'Serviço:'}>
+                  <select
+                    className={classeCampo}
+                    value={linha.servicoId}
+                    onChange={(event) =>
+                      atualizarLinha(linha.chave, { servicoId: event.target.value })
+                    }
+                  >
+                    <option value="">Selecione</option>
+                    {servicosAtivos.map((servico) => (
+                      <option key={servico.id} value={servico.id}>
+                        {servico.nome} · {formatarPreco(servico.preco)}
+                      </option>
+                    ))}
+                  </select>
+                </CampoRotulo>
+              </div>
+            ))}
 
             <CampoRotulo rotulo="Data:">
               <div className="flex flex-wrap items-center gap-2">
@@ -602,15 +750,34 @@ export function FormularioAgendamento({
             </CampoRotulo>
 
             <div className="flex flex-wrap gap-2 sm:pl-[6.5rem]">
-              <Button type="button" variant="outline" size="sm" className="h-9" disabled>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9"
+                disabled={servicosAtivos.length === 0 || ativos.length === 0}
+                onClick={() => adicionarServico(false)}
+              >
                 <Plus className="h-3.5 w-3.5" />
                 Serviços
               </Button>
-              <Button type="button" variant="outline" size="sm" className="h-9" disabled>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9"
+                disabled={!profissionalId || servicosAtivos.length === 0}
+                onClick={() => adicionarServico(true)}
+              >
                 <Plus className="h-3.5 w-3.5" />
                 Serviços com o mesmo profissional
               </Button>
             </div>
+            {linhas.length > 1 ? (
+              <p className="text-xs text-muted-foreground sm:pl-[6.5rem]">
+                Os horários seguintes serão encaixados em sequência a partir da hora inicial.
+              </p>
+            ) : null}
           </section>
 
           <div className="my-4 border-t border-dashed border-border" />
@@ -642,8 +809,14 @@ export function FormularioAgendamento({
             >
               <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
               <div>
-                <p className="font-heading text-sm font-bold">Cadastro concluído!</p>
-                <p className="text-xs text-emerald-300/85">Agendamento salvo com sucesso.</p>
+                <p className="font-heading text-sm font-bold">
+                  {contaFechada ? 'Cadastro concluído e conta fechada!' : 'Cadastro concluído!'}
+                </p>
+                <p className="text-xs text-emerald-300/85">
+                  {contaFechada
+                    ? 'Atendimento marcado como concluído e valor registrado no caixa do dia.'
+                    : 'Agendamento salvo com sucesso.'}
+                </p>
               </div>
             </div>
           ) : null}
@@ -653,8 +826,8 @@ export function FormularioAgendamento({
           <button
             type="button"
             disabled={salvando || sucesso}
-            onClick={onFechar}
-            className="text-sm font-semibold text-muted-foreground hover:text-foreground"
+            onClick={() => void salvar({ fecharConta: true })}
+            className="text-sm font-semibold text-primary hover:underline disabled:opacity-50"
           >
             Salvar e fechar conta
           </button>
@@ -662,7 +835,7 @@ export function FormularioAgendamento({
             type="button"
             className="min-w-[7rem] font-bold"
             disabled={salvando || sucesso}
-            onClick={salvar}
+            onClick={() => void salvar()}
           >
             {sucesso ? 'Concluído' : salvando ? 'Salvando…' : 'Salvar'}
           </Button>

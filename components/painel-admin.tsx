@@ -1,6 +1,6 @@
 'use client'
 
-import { Bot, Lock, MessageCircle, Send, TriangleAlert, X } from 'lucide-react'
+import { Bot, ChevronLeft, Lock, MessageCircle, Send, TriangleAlert, X } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 
@@ -39,6 +39,7 @@ import {
   type AbaGestaoAgenda,
 } from '@/components/painel/inicio-painel'
 import { LembretesPainel } from '@/components/painel/lembretes-painel'
+import { WhatsappPainel } from '@/components/painel/whatsapp-painel'
 import { PacotesPainel } from '@/components/painel/pacotes-painel'
 import { VouchersPainel } from '@/components/painel/vouchers-painel'
 import { ClubePainel } from '@/components/painel/clube-painel'
@@ -504,6 +505,23 @@ export function PainelAdmin({
           {erro ? <Aviso>{erro}</Aviso> : null}
           <Button type="submit">Entrar</Button>
         </form>
+
+        <Link
+          href={rotas.inicio}
+          className="flex items-start gap-3 rounded-xl border border-border bg-card p-4 transition hover:border-primary/40 hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span className="min-w-0">
+            <span className="font-heading block text-sm font-semibold text-foreground">
+              Voltar à página principal
+            </span>
+            <span className="mt-0.5 block text-sm text-muted-foreground">
+              Abre a vitrine pública de {barbearia.nome}.
+            </span>
+          </span>
+        </Link>
       </main>
     )
   }
@@ -764,6 +782,11 @@ export function PainelAdmin({
           setErro('')
           await carregar()
         }}
+        onContaFechada={() => {
+          setAviso('Conta fechada: atendimento concluído e valor no caixa do dia.')
+          setSecao('financeiro')
+          setAbaFinanceiro('caixa-do-dia')
+        }}
         agenda={agenda}
         profissionais={profissionais}
         servicos={servicos}
@@ -860,10 +883,11 @@ export function PainelAdmin({
           }}
         />
       ) : secao === 'whatsapp' ? (
-        <RecursoPlanoBloqueado
-          titulo="WhatsApp Business"
-          mensagem="Este recurso está disponível nos planos pagos. Ative sua assinatura para desbloquear."
-          onVerPlanos={() => setSecao('assinatura')}
+        <WhatsappPainel
+          agenda={agenda}
+          nomeBarbearia={barbearia.nome}
+          barbeariaId={barbearia.id}
+          onAbrirLembretes={() => setSecao('lembretes')}
         />
       ) : secao === 'instagram' ? (
         <InstagramPainel onAbrirAssinatura={() => setSecao('assinatura')} />
