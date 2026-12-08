@@ -16,13 +16,13 @@ import {
   Gift,
   Globe,
   Handshake,
-  History,
   IdCard,
   LayoutDashboard,
   Lock,
   LockOpen,
   Megaphone,
   MessageCircle,
+  MoreVertical,
   PackageOpen,
   PanelLeft,
   PanelLeftClose,
@@ -38,9 +38,16 @@ import {
 } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ComponentType } from 'react'
 
+import { IconeAjuda } from '@/components/icons/icone-ajuda'
 import type { DiaSemana, ExpedienteDia, UsuarioAdminPublico } from '@/models/tipos'
+import {
+  EVENTO_CAIXA_ALTERADO,
+  gravarCaixaAberto,
+  lerCaixaAberto,
+} from '@/utils/caixa-dia'
 import { abaExigeGestaoEquipe } from '@/utils/planos-assinatura'
-import { barbeariaAbertaAgora } from '@/utils/tempo'
+import { formatarTelefone } from '@/utils/telefone'
+import { barbeariaAbertaAgora, dataLocal } from '@/utils/tempo'
 import { cn } from '@/lib/utils'
 
 export type SecaoPainel =
@@ -68,6 +75,7 @@ export type SecaoPainel =
   | 'meu-negocio'
   | 'assinatura'
   | 'integracoes'
+  | 'ajuda'
 
 export type AbaGestaoClientes = 'listagem' | 'aniversarios' | 'sumidos' | 'retornos' | 'avaliacoes'
 
@@ -154,7 +162,6 @@ const SECOES: {
   { id: 'expediente', rotulo: 'Expediente', grupo: 'gestao', icone: Clock },
   { id: 'salao-parceiro', rotulo: 'Salão-parceiro', grupo: 'gestao', icone: Handshake },
   { id: 'estoque', rotulo: 'Estoque', grupo: 'gestao', icone: PackageOpen },
-  { id: 'auditoria-agenda', rotulo: 'Auditoria da agenda', grupo: 'gestao', icone: History },
   { id: 'meu-negocio', rotulo: 'Meu negócio', grupo: 'configuracao', icone: Store },
   { id: 'assinatura', rotulo: 'Assinatura', grupo: 'configuracao', icone: CreditCard },
   { id: 'integracoes', rotulo: 'Integrações', grupo: 'configuracao', icone: Plug },
@@ -185,6 +192,7 @@ const ROTULO_SECAO: Record<SecaoPainel, string> = {
   'meu-negocio': 'Meu negócio',
   assinatura: 'Assinatura',
   integracoes: 'Integrações',
+  ajuda: 'Ajuda',
 }
 
 function IconeInstagram({ className }: { className?: string }) {
@@ -243,6 +251,8 @@ export function CascaAdmin({
   bloqueadoPorAssinatura = false,
   gestaoEquipeComissao = true,
   onRecursoPlanoBloqueado,
+  barbeariaId = '',
+  telefoneContato = '',
   children,
 }: {
   nomeNegocio: string
@@ -270,30 +280,50 @@ export function CascaAdmin({
   bloqueadoPorAssinatura?: boolean
   gestaoEquipeComissao?: boolean
   onRecursoPlanoBloqueado?: () => void
+  barbeariaId?: string
+  telefoneContato?: string
   children: React.ReactNode
 }) {
   const tituloVisivel = titulo ?? ROTULO_SECAO[secao]
   const [notificacoesAbertas, setNotificacoesAbertas] = useState(false)
   const [perfilAberto, setPerfilAberto] = useState(false)
   const [buscaAberta, setBuscaAberta] = useState(false)
+  const [menuRodapeAberto, setMenuRodapeAberto] = useState(false)
+  const [bannerCaixaVisivel, setBannerCaixaVisivel] = useState(true)
   const [caixaVisivel, setCaixaVisivel] = useState(true)
   const [agora, setAgora] = useState(() => new Date())
   const [recolhida, setRecolhida] = useState(false)
+  const [caixaOperacionalAberto, setCaixaOperacionalAberto] = useState(false)
   const caixaAberto = barbeariaAbertaAgora(expediente, agora)
   const notificacoesRef = useRef<HTMLDivElement>(null)
   const perfilRef = useRef<HTMLDivElement>(null)
   const buscaRef = useRef<HTMLDivElement>(null)
+  const rodapeMenuRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     try {
       if (localStorage.getItem('barbergold-sidebar-recolhida') === '1') setRecolhida(true)
       if (sessionStorage.getItem('barbergold-caixa-fechado-dispensado') === '1') setCaixaVisivel(false)
+      if (sessionStorage.getItem('barbergold-banner-caixa-dispensado') === '1') {
+        setBannerCaixaVisivel(false)
+      }
     } catch {
       setRecolhida(false)
     }
     const relogio = window.setInterval(() => setAgora(new Date()), 30_000)
     return () => window.clearInterval(relogio)
   }, [])
+
+  useEffect(() => {
+    if (!barbeariaId) {
+      setCaixaOperacionalAberto(false)
+      return
+    }
+    const sincronizar = () => setCaixaOperacionalAberto(lerCaixaAberto(barbeariaId, dataLocal()))
+    sincronizar()
+    window.addEventListener(EVENTO_CAIXA_ALTERADO, sincronizar)
+    return () => window.removeEventListener(EVENTO_CAIXA_ALTERADO, sincronizar)
+  }, [barbeariaId])
 
   function dispensarCaixa() {
     setCaixaVisivel(false)
@@ -302,6 +332,28 @@ export function CascaAdmin({
     } catch {
       // O indicador some nesta visita mesmo se o navegador bloquear o armazenamento.
     }
+  }
+
+  function dispensarBannerCaixa() {
+    setBannerCaixaVisivel(false)
+    try {
+      sessionStorage.setItem('barbergold-banner-caixa-dispensado', '1')
+    } catch {
+      // O banner some nesta visita mesmo se o navegador bloquear o armazenamento.
+    }
+  }
+
+  function alternarCaixaOperacional() {
+    if (!barbeariaId) return
+    const proximo = !caixaOperacionalAberto
+    setCaixaOperacionalAberto(proximo)
+    gravarCaixaAberto(barbeariaId, proximo, dataLocal())
+    if (proximo) setBannerCaixaVisivel(true)
+  }
+
+  function irParaCaixaDoDia() {
+    onSecao('financeiro')
+    onAbaFinanceiro?.('caixa-do-dia')
   }
 
   function alternarBarra() {
@@ -328,12 +380,16 @@ export function CascaAdmin({
       if (buscaRef.current && !buscaRef.current.contains(alvo)) {
         setBuscaAberta(false)
       }
+      if (rodapeMenuRef.current && !rodapeMenuRef.current.contains(alvo)) {
+        setMenuRodapeAberto(false)
+      }
     }
     function fecharComEscape(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         setNotificacoesAbertas(false)
         setPerfilAberto(false)
         setBuscaAberta(false)
+        setMenuRodapeAberto(false)
       }
     }
     document.addEventListener('mousedown', fecharAoClicarFora)
@@ -426,14 +482,23 @@ export function CascaAdmin({
             onRecursoPlanoBloqueado={onRecursoPlanoBloqueado}
           />
         </nav>
-        <div className={cn('mt-auto hidden shrink-0 px-3 pb-4', recolhida && 'md:flex md:justify-center')}>
-          <span
-            className="inline-flex size-9 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground"
-            title={usuario?.nome ?? nomeNegocio}
-          >
-            <span className="sr-only">{usuario?.nome ?? nomeNegocio}</span>
-            <span aria-hidden="true">{iniciais(usuario?.nome ?? nomeNegocio)}</span>
-          </span>
+        <div
+          className={cn(
+            'mt-auto shrink-0 border-t border-sidebar-border px-3 py-3',
+            recolhida && 'md:px-2 md:py-3',
+          )}
+        >
+          <CardUsuarioSidebar
+            nome={usuario?.nome ?? nomeNegocio}
+            telefone={telefoneContato}
+            recolhida={recolhida}
+            menuAberto={menuRodapeAberto}
+            menuRef={rodapeMenuRef}
+            onAlternarMenu={() => setMenuRodapeAberto((aberto) => !aberto)}
+            onFecharMenu={() => setMenuRodapeAberto(false)}
+            onSair={onSair}
+            onIrParaCaixa={irParaCaixaDoDia}
+          />
         </div>
       </aside>
 
@@ -448,7 +513,7 @@ export function CascaAdmin({
                 title="Voltar ao início"
                 className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-[13px] font-semibold text-foreground hover:border-brand-gold/50 hover:text-brand-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
                 <span className="max-sm:sr-only">Início</span>
               </button>
             ) : null}
@@ -463,9 +528,9 @@ export function CascaAdmin({
                 >
                   <span className="inline-flex min-w-0 items-center gap-1.5 pl-2.5">
                     {caixaAberto ? (
-                      <LockOpen className="h-5 w-5 shrink-0 text-brand-gold" aria-hidden="true" />
+                      <LockOpen className="size-4 shrink-0 text-brand-gold" aria-hidden="true" />
                     ) : (
-                      <Lock className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <Lock className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     )}
                     <span className="truncate font-heading text-[13px] font-semibold whitespace-nowrap max-sm:sr-only">
                       {caixaAberto ? 'Caixa aberto' : 'Caixa fechado'}
@@ -477,7 +542,7 @@ export function CascaAdmin({
                     aria-label={caixaAberto ? 'Dispensar indicador de caixa aberto' : 'Dispensar indicador de caixa fechado'}
                     className="inline-flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <X className="h-5 w-5" aria-hidden="true" />
+                    <X className="size-4" aria-hidden="true" />
                   </button>
                 </div>
               ) : null}
@@ -486,7 +551,7 @@ export function CascaAdmin({
                 onClick={() => onSecao('assinatura')}
                 className="inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-lg border border-brand-gold/40 px-2 font-heading text-[13px] font-semibold whitespace-nowrap text-brand-gold hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-2.5"
               >
-                <Crown className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <Crown className="size-4 shrink-0" aria-hidden="true" />
                 <span className="max-sm:sr-only">Ativar plano</span>
               </button>
               <div className="relative" ref={buscaRef}>
@@ -504,7 +569,7 @@ export function CascaAdmin({
                   }}
                   className="inline-flex size-10 items-center justify-center rounded-lg text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
                 >
-                  <Search className="h-5 w-5" aria-hidden="true" />
+                  <Search className="size-4" aria-hidden="true" />
                 </button>
                 {buscaAberta ? (
                   <div
@@ -538,7 +603,7 @@ export function CascaAdmin({
                     setBuscaAberta(false)
                   }}
                 >
-                  <Bell className="h-5 w-5" aria-hidden="true" />
+                  <Bell className="size-4" aria-hidden="true" />
                   <span className="sr-only">
                     Notificações{avisos.length > 0 ? `, ${avisos.length} pendentes` : ''}
                   </span>
@@ -577,6 +642,26 @@ export function CascaAdmin({
                   </div>
                 ) : null}
               </div>
+              <button
+                type="button"
+                className={cn(
+                  'inline-flex size-10 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  secao === 'ajuda'
+                    ? 'bg-brand-gold/15 text-brand-gold'
+                    : 'text-muted-foreground hover:bg-muted hover:text-brand-gold',
+                )}
+                aria-current={secao === 'ajuda' ? 'page' : undefined}
+                aria-label="Abrir ajuda"
+                title="Ajuda"
+                onClick={() => {
+                  setNotificacoesAbertas(false)
+                  setPerfilAberto(false)
+                  setBuscaAberta(false)
+                  onSecao('ajuda')
+                }}
+              >
+                <IconeAjuda className="size-4" />
+              </button>
               <div className="relative" ref={perfilRef}>
                 <button
                   type="button"
@@ -627,7 +712,7 @@ export function CascaAdmin({
         <main
           id="conteudo-painel"
           aria-busy={carregando}
-          className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8"
+          className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 px-4 py-4 pb-24 sm:px-6 lg:px-8"
         >
           {alertas.length > 0 || avisos.length > 0 ? (
             <div className="flex flex-col gap-2" aria-live="polite">
@@ -674,8 +759,193 @@ export function CascaAdmin({
           ) : null}
           {carregando ? <EsqueletoPainel /> : children}
         </main>
+
+        <RodapeCaixa
+          caixaAberto={caixaOperacionalAberto}
+          bannerVisivel={bannerCaixaVisivel}
+          onAlternarCaixa={alternarCaixaOperacional}
+          onDispensarBanner={dispensarBannerCaixa}
+        />
       </div>
     </div>
+  )
+}
+
+function telefoneExibicao(telefone: string): string {
+  const bruto = telefone.trim()
+  if (!bruto) return 'Telefone não informado'
+  if (bruto.startsWith('+')) return bruto
+  const formatado = formatarTelefone(bruto)
+  return formatado.startsWith('(') ? `+55 ${formatado}` : formatado
+}
+
+function CardUsuarioSidebar({
+  nome,
+  telefone,
+  recolhida,
+  menuAberto,
+  menuRef,
+  onAlternarMenu,
+  onFecharMenu,
+  onSair,
+  onIrParaCaixa,
+}: {
+  nome: string
+  telefone: string
+  recolhida: boolean
+  menuAberto: boolean
+  menuRef: React.RefObject<HTMLDivElement | null>
+  onAlternarMenu: () => void
+  onFecharMenu: () => void
+  onSair: () => void
+  onIrParaCaixa: () => void
+}) {
+  return (
+    <div className="relative" ref={menuRef}>
+      <div
+        className={cn(
+          'flex h-12 items-center gap-2 rounded-xl border border-sidebar-border bg-sidebar-accent/40 px-2.5',
+          recolhida && 'md:justify-center md:px-1.5',
+        )}
+      >
+        <button
+          type="button"
+          aria-label={recolhida ? `Conta de ${nome}` : undefined}
+          title={recolhida ? nome : undefined}
+          onClick={recolhida ? onAlternarMenu : undefined}
+          className={cn(
+            'inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground',
+            recolhida &&
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:cursor-pointer',
+            !recolhida && 'pointer-events-none',
+          )}
+        >
+          {iniciais(nome)}
+        </button>
+        <div className={cn('min-w-0 flex-1', recolhida && 'md:sr-only')}>
+          <p className="truncate text-[13px] font-semibold text-sidebar-foreground">{nome}</p>
+          <p className="truncate text-[11px] text-muted-foreground">{telefoneExibicao(telefone)}</p>
+        </div>
+        <button
+          type="button"
+          aria-label="Mais opções do profissional"
+          aria-expanded={menuAberto}
+          aria-haspopup="menu"
+          title="Mais opções"
+          onClick={onAlternarMenu}
+          className={cn(
+            'inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            recolhida && 'md:hidden',
+          )}
+        >
+          <MoreVertical className="size-4" aria-hidden="true" />
+        </button>
+      </div>
+      {menuAberto ? (
+        <div
+          role="menu"
+          aria-label="Opções do profissional"
+          className="absolute bottom-[calc(100%+0.5rem)] left-0 z-30 w-52 rounded-xl border border-border bg-card p-2 shadow-xl"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            className="w-full rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => {
+              onFecharMenu()
+              onIrParaCaixa()
+            }}
+          >
+            Ir para Caixa do dia
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="w-full rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => {
+              onFecharMenu()
+              onSair()
+            }}
+          >
+            Sair
+          </button>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function RodapeCaixa({
+  caixaAberto,
+  bannerVisivel,
+  onAlternarCaixa,
+  onDispensarBanner,
+}: {
+  caixaAberto: boolean
+  bannerVisivel: boolean
+  onAlternarCaixa: () => void
+  onDispensarBanner: () => void
+}) {
+  return (
+    <footer className="sticky bottom-0 z-20 border-t border-border bg-background/95 backdrop-blur-sm">
+      <div className="flex items-stretch gap-2 px-3 py-2.5 sm:px-4">
+        {bannerVisivel ? (
+          <div
+            role="status"
+            className={cn(
+              'flex min-w-0 flex-1 flex-wrap items-center gap-2 rounded-xl border px-3 py-2 sm:flex-nowrap',
+              caixaAberto
+                ? 'border-emerald-500/30 bg-emerald-500/10'
+                : 'border-brand-gold/35 bg-brand-gold/10',
+            )}
+          >
+            {caixaAberto ? (
+              <LockOpen className="size-4 shrink-0 text-emerald-400" aria-hidden="true" />
+            ) : (
+              <Lock className="size-4 shrink-0 text-brand-gold" aria-hidden="true" />
+            )}
+            <p className="min-w-0 flex-1 text-[13px] text-foreground">
+              {caixaAberto ? (
+                <>
+                  <span className="font-semibold">Caixa aberto.</span> Movimentações de hoje podem
+                  ser registradas.
+                </>
+              ) : (
+                <>
+                  <span className="font-semibold">Caixa fechado.</span> Abra o caixa para registrar
+                  movimentações de hoje.
+                </>
+              )}
+            </p>
+            <button
+              type="button"
+              onClick={onAlternarCaixa}
+              className="font-heading inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-3 text-[13px] font-bold text-primary-foreground shadow-sm transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {caixaAberto ? 'Fechar caixa' : 'Abrir caixa'}
+            </button>
+            <button
+              type="button"
+              onClick={onDispensarBanner}
+              aria-label="Dispensar aviso do caixa"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={onAlternarCaixa}
+              className="font-heading inline-flex h-9 items-center justify-center rounded-lg border border-brand-gold/40 bg-card px-3 text-[13px] font-bold text-brand-gold transition hover:bg-brand-gold/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {caixaAberto ? 'Fechar caixa' : 'Abrir caixa'}
+            </button>
+          </div>
+        )}
+      </div>
+    </footer>
   )
 }
 
@@ -822,7 +1092,7 @@ function ListaNavegacao({
   const configuracao = SECOES.filter((item) => item.grupo === 'configuracao')
 
   function navegar(proxima: SecaoPainel) {
-    if (bloqueadoPorAssinatura && proxima !== 'assinatura') {
+    if (bloqueadoPorAssinatura && proxima !== 'assinatura' && proxima !== 'ajuda') {
       onSecao('assinatura')
       return
     }

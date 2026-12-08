@@ -51,6 +51,22 @@ const OFERTAS_SOLUCOES: OfertaSolucao[] = [
     ],
   },
   {
+    id: 'salao-de-beleza',
+    etapa: 'Segmento',
+    titulo: 'Salão de Beleza',
+    descricao:
+      'Organize agenda de cabelo, estética e atendimento por especialista com catálogo flexível de serviços, durações e preços.',
+    status: 'Disponível',
+    icone: Sparkles,
+    imagem: '/brand/salao-beleza-barbergold.jpg',
+    imagemAlt: 'Cabeleireira realizando escova em cliente em salão de beleza moderno',
+    beneficios: [
+      { nome: 'Gestão de agenda online', status: 'Disponível' },
+      { nome: 'Pagamento automático de comissões', status: 'Planejada' },
+      { nome: 'Fluxo de caixa automatizado', status: 'Planejada' },
+    ],
+  },
+  {
     id: 'painel-admin',
     etapa: 'Operação diária',
     titulo: 'Painel administrativo completo',
@@ -140,22 +156,6 @@ const OFERTAS_SOLUCOES: OfertaSolucao[] = [
     beneficios: [
       { nome: 'Programa de fidelidade e benefícios recorrentes', status: 'Planejada' },
       { nome: 'Clube de assinaturas mensais para clientes da barbearia', status: 'Planejada' },
-    ],
-  },
-  {
-    id: 'salao-de-beleza',
-    etapa: 'Segmento',
-    titulo: 'Salão de Beleza',
-    descricao:
-      'Organize agenda de cabelo, estética e atendimento por especialista com catálogo flexível de serviços, durações e preços.',
-    status: 'Disponível',
-    icone: Sparkles,
-    imagem: '/brand/salao-beleza-barbergold.jpg',
-    imagemAlt: 'Cabeleireira realizando escova em cliente em salão de beleza moderno',
-    beneficios: [
-      { nome: 'Gestão de agenda online', status: 'Disponível' },
-      { nome: 'Pagamento automático de comissões', status: 'Planejada' },
-      { nome: 'Fluxo de caixa automatizado', status: 'Planejada' },
     ],
   },
   {

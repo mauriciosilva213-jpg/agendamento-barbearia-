@@ -25,6 +25,7 @@ import type {
 } from '@/models/configuracao-inicial'
 import {
   type CampoDuplicidadeCadastro,
+  ErroAvaliacaoDuplicada,
   ErroConflitoHorario,
   ErroIntegridadeTenant,
   ErroSlugDuplicado,
@@ -33,6 +34,7 @@ import {
   type FiltroAgendamentosPeriodo,
   type Repositorio,
 } from '@/storage/repositorio'
+import type { AvaliacaoCliente } from '@/utils/avaliacoes'
 import { apenasDigitos } from '@/utils/telefone'
 import { intervalosCruzam, minutosDoHorario } from '@/utils/tempo'
 
@@ -42,6 +44,7 @@ function copiar<T>(valor: T): T {
 
 const convitesRetorno = new Map<string, ConviteRetornoCliente>()
 const execucoesAutomacao = new Map<TipoAutomacaoWhatsapp, ExecucaoAutomacaoWhatsapp>()
+const avaliacoesPorBarbearia = new Map<string, AvaliacaoCliente[]>()
 
 function chaveConvite(barbeariaId: string, telefone: string): string {
   return `${barbeariaId}::${apenasDigitos(telefone)}`
@@ -327,6 +330,56 @@ export function criarRepositorioMemoria(): RepositorioMemoria {
       )
     },
 
+    async atualizarContatoCliente(barbeariaId, entrada) {
+      const estado = exigirTenant(barbeariaId)
+      const telefoneAtual = apenasDigitos(entrada.telefoneAtual)
+      const telefoneNovo = apenasDigitos(entrada.telefoneNovo)
+      const clienteNome = entrada.clienteNome.trim() || 'Cliente'
+      let agendamentosAtualizados = 0
+
+      estado.agendamentos = estado.agendamentos.map((item) => {
+        if (apenasDigitos(item.telefone) !== telefoneAtual) return item
+        agendamentosAtualizados += 1
+        return {
+          ...item,
+          telefone: telefoneNovo,
+          clienteNome,
+        }
+      })
+
+      if (telefoneAtual !== telefoneNovo) {
+        const chaveAntiga = chaveConvite(barbeariaId, telefoneAtual)
+        const chaveNova = chaveConvite(barbeariaId, telefoneNovo)
+        const conviteAntigo = convitesRetorno.get(chaveAntiga)
+        if (conviteAntigo) {
+          const existenteNovo = convitesRetorno.get(chaveNova)
+          if (!existenteNovo) {
+            convitesRetorno.set(chaveNova, {
+              ...conviteAntigo,
+              telefone: telefoneNovo,
+              clienteNome,
+            })
+          } else {
+            convitesRetorno.set(chaveNova, {
+              ...existenteNovo,
+              clienteNome,
+            })
+          }
+          convitesRetorno.delete(chaveAntiga)
+        }
+      } else {
+        const convite = convitesRetorno.get(chaveConvite(barbeariaId, telefoneAtual))
+        if (convite) {
+          convitesRetorno.set(chaveConvite(barbeariaId, telefoneAtual), {
+            ...convite,
+            clienteNome,
+          })
+        }
+      }
+
+      return { agendamentosAtualizados }
+    },
+
     async obterUsuarioAdminPorEmail(barbeariaId, email) {
       const normalizado = email.trim().toLowerCase()
       const encontrado = exigirTenant(barbeariaId).usuariosAdmin.find(
@@ -481,6 +534,46 @@ export function criarRepositorioMemoria(): RepositorioMemoria {
     async obterExecucaoAutomacaoWhatsapp(tipo) {
       const item = execucoesAutomacao.get(tipo)
       return item ? copiar(item) : null
+    },
+
+    async inserirAvaliacao(barbeariaId, avaliacao) {
+      exigirTenant(barbeariaId)
+      const lista = avaliacoesPorBarbearia.get(barbeariaId) ?? []
+      if (
+        avaliacao.agendamentoId &&
+        lista.some((item) => item.agendamentoId === avaliacao.agendamentoId)
+      ) {
+        throw new ErroAvaliacaoDuplicada()
+      }
+      const gravada = copiar(avaliacao)
+      avaliacoesPorBarbearia.set(barbeariaId, [gravada, ...lista])
+      return copiar(gravada)
+    },
+
+    async listarAvaliacoes(barbeariaId) {
+      exigirTenant(barbeariaId)
+      return copiar(avaliacoesPorBarbearia.get(barbeariaId) ?? [])
+    },
+
+    async obterAvaliacaoPorAgendamento(barbeariaId, agendamentoId) {
+      exigirTenant(barbeariaId)
+      const encontrada = (avaliacoesPorBarbearia.get(barbeariaId) ?? []).find(
+        (item) => item.agendamentoId === agendamentoId,
+      )
+      return encontrada ? copiar(encontrada) : null
+    },
+
+    async listarIdsAgendamentosAvaliados(barbeariaId, telefone) {
+      exigirTenant(barbeariaId)
+      const digitos = apenasDigitos(telefone)
+      return (avaliacoesPorBarbearia.get(barbeariaId) ?? [])
+        .filter(
+          (item) =>
+            item.agendamentoId &&
+            item.telefone &&
+            apenasDigitos(item.telefone) === digitos,
+        )
+        .map((item) => item.agendamentoId as string)
     },
 
     async verificarNomeNegocioEmUso(entrada): Promise<'nome_negocio' | 'slug' | null> {

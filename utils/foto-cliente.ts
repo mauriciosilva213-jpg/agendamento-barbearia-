@@ -47,6 +47,23 @@ export function removerFotoCliente(telefone: string): void {
   }
 }
 
+/** Move a foto local quando o telefone do cliente muda. */
+export function migrarFotoCliente(telefoneAntigo: string, telefoneNovo: string): void {
+  const antigo = apenasDigitos(telefoneAntigo)
+  const novo = apenasDigitos(telefoneNovo)
+  if (!antigo || !novo || antigo === novo) return
+  const foto = lerFotoCliente(antigo)
+  if (!foto) return
+  if (!lerFotoCliente(novo)) {
+    try {
+      salvarFotoCliente(novo, foto)
+    } catch {
+      return
+    }
+  }
+  removerFotoCliente(antigo)
+}
+
 /** Confere a assinatura binária (magic bytes) para aceitar apenas JPEG, PNG ou WebP reais. */
 async function formatoImagemPermitido(arquivo: File): Promise<boolean> {
   const cabecalho = new Uint8Array(await arquivo.slice(0, 12).arrayBuffer())

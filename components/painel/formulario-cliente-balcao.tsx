@@ -14,6 +14,7 @@ import {
   type ClienteManual,
   type MetadadosCliente,
 } from '@/utils/clientes'
+import { migrarFotoCliente } from '@/utils/foto-cliente'
 import { apenasDigitos } from '@/utils/telefone'
 
 function lerJson<T>(chave: string, fallback: T): T {
@@ -134,13 +135,16 @@ export function FormularioClienteBalcao({
   onSalvo,
   barbeariaId,
   nomeInicial = '',
+  clienteEdicao = null,
 }: {
   aberto: boolean
   onFechar: () => void
-  onSalvo: (cliente: ClienteListagem) => void
+  onSalvo: (cliente: ClienteListagem, contexto?: { telefoneAnterior: string }) => void | Promise<void>
   barbeariaId: string
   nomeInicial?: string
+  clienteEdicao?: ClienteListagem | null
 }) {
+  const editando = Boolean(clienteEdicao)
   const [nome, setNome] = useState('')
   const [tipoTelefone, setTipoTelefone] = useState('Celular')
   const [telefone, setTelefone] = useState('')
@@ -162,31 +166,53 @@ export function FormularioClienteBalcao({
   const [mostrarEndereco, setMostrarEndereco] = useState(false)
   const [endereco, setEndereco] = useState('')
   const [aviso, setAviso] = useState('')
+  const [salvando, setSalvando] = useState(false)
 
   useEffect(() => {
     if (!aberto) return
-    setNome(nomeInicial.trim())
-    setTipoTelefone('Celular')
-    setTelefone('')
-    setGenero('nao-informado')
-    setCpf('')
-    setCnpj('')
-    setEmail('')
-    setDiaNasc('')
-    setMesNasc('')
-    setAnoNasc('')
+
+    const chaveMetadados = chaveStorageDaBarbearia(CHAVE_CLIENTES_METADADOS, barbeariaId)
+    const metaAtual = lerJson<Record<string, MetadadosCliente>>(chaveMetadados, {})
+    const telefoneBase = clienteEdicao ? apenasDigitos(clienteEdicao.telefone) : ''
+    const meta = telefoneBase ? (metaAtual[telefoneBase] ?? {}) : {}
+
+    const nasc =
+      clienteEdicao?.dataNascimento || meta.dataNascimento
+        ? String(clienteEdicao?.dataNascimento || meta.dataNascimento)
+        : ''
+    const [ano, mes, dia] = nasc ? nasc.split('-') : ['', '', '']
+
+    const obsBruta = meta.observacoes ?? ''
+    const linhasObs = obsBruta.split('\n')
+    const linhaEndereco = linhasObs.find((linha) => linha.startsWith('Endereço:'))
+    const obsSemEndereco = linhasObs
+      .filter((linha) => !linha.startsWith('Endereço:'))
+      .join('\n')
+      .trim()
+
+    setNome((clienteEdicao?.nome || nomeInicial).trim())
+    setTipoTelefone(meta.tipoTelefone || 'Celular')
+    setTelefone(telefoneBase ? mascaraTelefoneInput(telefoneBase) : '')
+    setGenero(meta.genero ?? 'nao-informado')
+    setCpf(meta.cpf ? formatarCpfInput(meta.cpf) : '')
+    setCnpj(meta.cnpj ? formatarCnpjInput(meta.cnpj) : '')
+    setEmail(clienteEdicao?.email || meta.email || '')
+    setDiaNasc(dia || '')
+    setMesNasc(mes || '')
+    setAnoNasc(ano || '')
     setEtiquetaNova('')
-    setEtiquetas([])
-    setInstagram('')
-    setComoConheceu('')
-    setObservacoes('')
-    setRecebeEmailAgendamento(true)
-    setRecebeSmsMarketing(false)
-    setRecebeEmailMarketing(false)
-    setMostrarEndereco(false)
-    setEndereco('')
+    setEtiquetas(clienteEdicao?.etiquetas?.length ? [...clienteEdicao.etiquetas] : meta.etiquetas ?? [])
+    setInstagram(meta.instagram ? `@${meta.instagram.replace(/^@/, '')}` : '')
+    setComoConheceu(meta.comoConheceu || '')
+    setObservacoes(obsSemEndereco)
+    setRecebeEmailAgendamento(meta.recebeEmailAgendamento ?? true)
+    setRecebeSmsMarketing(meta.recebeSmsMarketing ?? false)
+    setRecebeEmailMarketing(meta.recebeEmailMarketing ?? false)
+    setMostrarEndereco(Boolean(linhaEndereco))
+    setEndereco(linhaEndereco ? linhaEndereco.replace(/^Endereço:\s*/, '') : '')
     setAviso('')
-  }, [aberto, nomeInicial])
+    setSalvando(false)
+  }, [aberto, nomeInicial, clienteEdicao, barbeariaId])
 
   function adicionarEtiqueta() {
     const nomeTag = etiquetaNova.trim()
@@ -199,10 +225,11 @@ export function FormularioClienteBalcao({
     setEtiquetaNova('')
   }
 
-  function salvar() {
+  async function salvar() {
     setAviso('')
     const nomeLimpo = nome.trim()
     const digitos = apenasDigitos(telefone)
+    const telefoneAnterior = clienteEdicao ? apenasDigitos(clienteEdicao.telefone) : ''
     if (!nomeLimpo) {
       setAviso('Informe o nome do cliente.')
       return
@@ -219,18 +246,36 @@ export function FormularioClienteBalcao({
     const chaveMetadados = chaveStorageDaBarbearia(CHAVE_CLIENTES_METADADOS, barbeariaId)
     const atuais = lerJson<ClienteManual[]>(chaveManuais, [])
     const metaAtual = lerJson<Record<string, MetadadosCliente>>(chaveMetadados, {})
+    const metaAnterior = telefoneAnterior ? (metaAtual[telefoneAnterior] ?? {}) : {}
+
+    const telefoneMudou = Boolean(telefoneAnterior && telefoneAnterior !== digitos)
+    if (telefoneMudou) {
+      migrarFotoCliente(telefoneAnterior, digitos)
+    }
+
+    const manuaisSemAntigo = atuais.filter((item) => {
+      const digitosItem = apenasDigitos(item.telefone)
+      if (telefoneAnterior && digitosItem === telefoneAnterior) return false
+      if (digitosItem === digitos) return false
+      return true
+    })
+
+    const manualAnterior = telefoneAnterior
+      ? atuais.find((item) => apenasDigitos(item.telefone) === telefoneAnterior)
+      : undefined
 
     const proximoManual: ClienteManual[] = [
-      ...atuais.filter((item) => apenasDigitos(item.telefone) !== digitos),
+      ...manuaisSemAntigo,
       {
         nome: nomeLimpo,
         telefone: digitos,
         email: email.trim() || undefined,
-        origem: 'Cadastro',
-        criadoEm: new Date().toISOString(),
+        origem: clienteEdicao?.origem ?? manualAnterior?.origem ?? 'Cadastro',
+        criadoEm: manualAnterior?.criadoEm ?? new Date().toISOString(),
         etiquetas,
         dataNascimento,
-        ativo: true,
+        ativo: clienteEdicao?.ativo ?? true,
+        bloqueado: clienteEdicao?.bloqueado ?? false,
       },
     ]
 
@@ -240,11 +285,12 @@ export function FormularioClienteBalcao({
       .filter(Boolean)
       .join('\n')
 
+    const metaBase = telefoneAnterior ? metaAnterior : (metaAtual[digitos] ?? {})
     const meta: MetadadosCliente = {
-      ...metaAtual[digitos],
+      ...metaBase,
       email: email.trim() || undefined,
       etiquetas,
-      origem: 'Cadastro',
+      origem: clienteEdicao?.origem ?? metaBase.origem ?? 'Cadastro',
       dataNascimento,
       genero,
       cpf: apenasDigitos(cpf) || undefined,
@@ -256,35 +302,52 @@ export function FormularioClienteBalcao({
       recebeEmailAgendamento,
       recebeSmsMarketing,
       recebeEmailMarketing,
-      ativo: true,
+      ativo: clienteEdicao?.ativo ?? true,
+      bloqueado: clienteEdicao?.bloqueado,
     }
 
+    const metaProximo = { ...metaAtual }
+    if (telefoneMudou) delete metaProximo[telefoneAnterior]
+    metaProximo[digitos] = meta
+
     gravarJson(chaveManuais, proximoManual)
-    gravarJson(chaveMetadados, { ...metaAtual, [digitos]: meta })
+    gravarJson(chaveMetadados, metaProximo)
 
     const hoje = new Date().toISOString().slice(0, 10)
-    onSalvo({
+    const clienteSalvo: ClienteListagem = {
       telefone: digitos,
       nome: nomeLimpo,
-      totalAgendamentos: 0,
-      totalConcluidos: 0,
-      ultimaData: hoje,
-      ultimoHorario: '00:00',
-      ultimoServico: 'Cadastro manual',
-      ultimoServicoId: '',
-      ultimoProfissionalId: '',
-      ultimoProfissionalNome: '',
-      proximaDataSugerida: hoje,
-      historico: [],
+      totalAgendamentos: clienteEdicao?.totalAgendamentos ?? 0,
+      totalConcluidos: clienteEdicao?.totalConcluidos ?? 0,
+      ultimaData: clienteEdicao?.ultimaData ?? hoje,
+      ultimoHorario: clienteEdicao?.ultimoHorario ?? '00:00',
+      ultimoServico: clienteEdicao?.ultimoServico ?? 'Cadastro manual',
+      ultimoServicoId: clienteEdicao?.ultimoServicoId ?? '',
+      ultimoProfissionalId: clienteEdicao?.ultimoProfissionalId ?? '',
+      ultimoProfissionalNome: clienteEdicao?.ultimoProfissionalNome ?? '',
+      proximaDataSugerida: clienteEdicao?.proximaDataSugerida ?? hoje,
+      historico: clienteEdicao?.historico ?? [],
       email: email.trim(),
       etiquetas,
-      origem: 'Cadastro',
-      bloqueado: false,
-      ativo: true,
-      manual: true,
+      origem: clienteEdicao?.origem ?? 'Cadastro',
+      bloqueado: clienteEdicao?.bloqueado ?? false,
+      ativo: clienteEdicao?.ativo ?? true,
+      manual: clienteEdicao?.manual ?? true,
       dataNascimento: dataNascimento ?? null,
-    })
-    onFechar()
+    }
+
+    setSalvando(true)
+    try {
+      await onSalvo(
+        clienteSalvo,
+        telefoneAnterior ? { telefoneAnterior } : undefined,
+      )
+      onFechar()
+    } catch (erro) {
+      setAviso(erro instanceof Error ? erro.message : 'Não foi possível salvar o cadastro.')
+    } finally {
+      setSalvando(false)
+    }
   }
 
   if (!aberto) return null
@@ -305,7 +368,7 @@ export function FormularioClienteBalcao({
             id="titulo-cadastrar-cliente-balcao"
             className="font-heading text-sm font-bold tracking-[0.06em] text-foreground uppercase sm:text-base"
           >
-            Cadastrar cliente — origem balcão
+            {editando ? 'Atualizar cadastro do cliente' : 'Cadastrar cliente — origem balcão'}
           </h2>
           <div className="flex items-center gap-1">
             <span
@@ -607,10 +670,10 @@ export function FormularioClienteBalcao({
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3">
           <p className="text-xs text-destructive">* Campos obrigatórios</p>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" onClick={salvar}>
-              Salvar
+            <Button type="button" onClick={() => void salvar()} disabled={salvando}>
+              {salvando ? 'Salvando…' : editando ? 'Atualizar cadastro' : 'Salvar'}
             </Button>
-            <Button type="button" variant="outline" onClick={onFechar}>
+            <Button type="button" variant="outline" onClick={onFechar} disabled={salvando}>
               Cancelar
             </Button>
           </div>

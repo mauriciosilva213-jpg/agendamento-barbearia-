@@ -3,6 +3,7 @@
 import {
   Download,
   FileUp,
+  Pencil,
   Plus,
   Search,
   Tags,
@@ -12,6 +13,8 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { atualizarContatoClienteAdmin } from '@/app/acoes'
+import { FormularioClienteBalcao } from '@/components/painel/formulario-cliente-balcao'
 import { Button } from '@/components/ui/button'
 import { classeCampo } from '@/components/ui-app'
 import { chaveStorageDaBarbearia } from '@/lib/tenant'
@@ -63,11 +66,13 @@ export function ListagemClientes({
   barbearia,
   buscaInicial = '',
   onSimularWhatsapp,
+  onAtualizarAgenda,
 }: {
   agenda: AgendamentoDetalhado[]
   barbearia: BarbeariaPublica
   buscaInicial?: string
   onSimularWhatsapp: (cliente: ClienteListagem) => void
+  onAtualizarAgenda?: () => Promise<boolean>
 }) {
   const chaveDias = chaveStorageDaBarbearia(CHAVE_DIAS_RETORNO, barbearia.id)
   const chaveManuais = chaveStorageDaBarbearia(CHAVE_CLIENTES_MANUAIS, barbearia.id)
@@ -92,6 +97,7 @@ export function ListagemClientes({
   const [formTelefone, setFormTelefone] = useState('')
   const [formEmail, setFormEmail] = useState('')
   const [avisoLocal, setAvisoLocal] = useState('')
+  const [clienteEdicao, setClienteEdicao] = useState<ClienteListagem | null>(null)
 
   useEffect(() => {
     setBusca(buscaInicial)
@@ -205,6 +211,35 @@ export function ListagemClientes({
     setAvisoLocal('Cliente cadastrado nesta unidade.')
     setPainel('nenhum')
     setAba('clientes')
+  }
+
+  function recarregarCadastrosLocais() {
+    setManuais(lerJson<ClienteManual[]>(chaveManuais, []))
+    setMetadados(lerJson<Record<string, MetadadosCliente>>(chaveMetadados, {}))
+  }
+
+  async function aoSalvarEdicao(
+    cliente: ClienteListagem,
+    contexto?: { telefoneAnterior: string },
+  ) {
+    const telefoneAnterior = contexto?.telefoneAnterior ?? cliente.telefone
+    const resultado = await atualizarContatoClienteAdmin({
+      telefoneAtual: telefoneAnterior,
+      telefoneNovo: cliente.telefone,
+      clienteNome: cliente.nome,
+      barbeariaSlug: barbearia.slug,
+    })
+    if (!resultado.ok) {
+      throw new Error(resultado.mensagem)
+    }
+    recarregarCadastrosLocais()
+    if (onAtualizarAgenda) await onAtualizarAgenda()
+    const qtd = resultado.valor.agendamentosAtualizados
+    setAvisoLocal(
+      qtd > 0
+        ? `Cadastro atualizado. ${qtd} agendamento(s) sincronizado(s) com o novo contato.`
+        : 'Cadastro atualizado nesta unidade.',
+    )
   }
 
   function importarArquivo(arquivo: File | null) {
@@ -647,6 +682,15 @@ export function ListagemClientes({
                       ) : null}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setClienteEdicao(cliente)}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Atualizar cadastro
+                      </Button>
                       {cliente.totalAgendamentos > 0 ? (
                         <Button
                           type="button"
@@ -711,6 +755,14 @@ export function ListagemClientes({
           )}
         </>
       )}
+
+      <FormularioClienteBalcao
+        aberto={Boolean(clienteEdicao)}
+        onFechar={() => setClienteEdicao(null)}
+        onSalvo={aoSalvarEdicao}
+        barbeariaId={barbearia.id}
+        clienteEdicao={clienteEdicao}
+      />
     </div>
   )
 }

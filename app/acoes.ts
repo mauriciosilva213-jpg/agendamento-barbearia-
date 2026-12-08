@@ -81,6 +81,13 @@ import {
   type DataDisponivel,
   type NovaReserva,
 } from '@/services/agenda'
+import {
+  listarAgendamentosJaAvaliados,
+  listarAvaliacoesBarbearia,
+  registrarAvaliacaoAtendimento,
+} from '@/services/avaliacoes'
+import { atualizarContatoClienteServico } from '@/services/clientes-contato'
+import type { AvaliacaoCliente } from '@/utils/avaliacoes'
 import { resolverBarbeariaAtiva } from '@/services/barbearias'
 import {
   atualizarBarbeariaPlataforma,
@@ -261,6 +268,50 @@ export async function cancelarReserva(
   }
 
   return cancelarAgendamento(barbeariaId, id, telefoneSessao, dataAtual, horaAtual)
+}
+
+export async function registrarAvaliacaoCliente(
+  entrada: {
+    agendamentoId: string
+    nota: number
+    comentario?: string
+    barbeariaSlug?: string
+  },
+): Promise<Resultado<AvaliacaoCliente>> {
+  const barbeariaId = await exigirBarbeariaId(entrada.barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+
+  const telefoneSessao = await obterTelefoneSessaoCliente(barbeariaId)
+  if (!telefoneSessao) {
+    return {
+      ok: false,
+      mensagem: 'Sessão de consulta expirada. Busque seus horários novamente com seu telefone.',
+    }
+  }
+
+  return registrarAvaliacaoAtendimento(barbeariaId, telefoneSessao, {
+    agendamentoId: entrada.agendamentoId,
+    nota: entrada.nota,
+    comentario: entrada.comentario,
+  })
+}
+
+export async function listarAvaliacoesDoTelefone(
+  telefone: string,
+  barbeariaSlug?: string,
+): Promise<string[]> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return []
+  return listarAgendamentosJaAvaliados(barbeariaId, telefone)
+}
+
+export async function listarAvaliacoesAdmin(
+  barbeariaSlug?: string,
+): Promise<Resultado<AvaliacaoCliente[]>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  return { ok: true, valor: await listarAvaliacoesBarbearia(barbeariaId) }
 }
 
 // ---------- Administração ----------
@@ -455,6 +506,24 @@ export async function criarAgendamentoAdmin(
     entrada.dataAtual,
     entrada.horaAtual,
   )
+}
+
+export async function atualizarContatoClienteAdmin(
+  entrada: {
+    telefoneAtual: string
+    telefoneNovo: string
+    clienteNome: string
+    barbeariaSlug?: string
+  },
+): Promise<Resultado<{ agendamentosAtualizados: number }>> {
+  const barbeariaId = await exigirBarbeariaId(entrada.barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  return atualizarContatoClienteServico(barbeariaId, {
+    telefoneAtual: entrada.telefoneAtual,
+    telefoneNovo: entrada.telefoneNovo,
+    clienteNome: entrada.clienteNome,
+  })
 }
 
 export async function statusAutomacaoWhatsappAdmin(

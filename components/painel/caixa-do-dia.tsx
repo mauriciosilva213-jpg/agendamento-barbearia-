@@ -16,13 +16,15 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { AbaGestaoFinanceiro } from '@/components/painel/casca-admin'
 import { FinanceiroAbasRapidas } from '@/components/painel/financeiro-abas-rapidas'
-import { chaveStorageDaBarbearia } from '@/lib/tenant'
 import { cn } from '@/lib/utils'
 import type { AgendamentoDetalhado } from '@/models/tipos'
+import {
+  EVENTO_CAIXA_ALTERADO,
+  gravarCaixaAberto,
+  lerCaixaAberto,
+} from '@/utils/caixa-dia'
 import { gerarPlanilhaCsv } from '@/utils/relatorio-financeiro'
 import { dataLocal, dataParaDate, formatarPreco } from '@/utils/tempo'
-
-const CHAVE_CAIXA_ABERTO = 'barbergold-caixa-dia-aberto'
 
 function formatarDataBotao(dataIso: string): string {
   const data = dataParaDate(dataIso)
@@ -63,15 +65,20 @@ export function CaixaDoDia({
   const [avisoAcao, setAvisoAcao] = useState('')
   const inputDataRef = useRef<HTMLInputElement>(null)
 
-  const chaveCaixa = chaveStorageDaBarbearia(`${CHAVE_CAIXA_ABERTO}:${diaSelecionado}`, barbeariaId)
+  useEffect(() => {
+    setCaixaAberto(lerCaixaAberto(barbeariaId, diaSelecionado))
+  }, [barbeariaId, diaSelecionado])
 
   useEffect(() => {
-    try {
-      setCaixaAberto(window.localStorage.getItem(chaveCaixa) === '1')
-    } catch {
-      setCaixaAberto(false)
+    function sincronizar(event: Event) {
+      const detalhe = (event as CustomEvent<{ barbeariaId?: string; dataIso?: string }>).detail
+      if (detalhe?.barbeariaId && detalhe.barbeariaId !== barbeariaId) return
+      if (detalhe?.dataIso && detalhe.dataIso !== diaSelecionado) return
+      setCaixaAberto(lerCaixaAberto(barbeariaId, diaSelecionado))
     }
-  }, [chaveCaixa])
+    window.addEventListener(EVENTO_CAIXA_ALTERADO, sincronizar)
+    return () => window.removeEventListener(EVENTO_CAIXA_ALTERADO, sincronizar)
+  }, [barbeariaId, diaSelecionado])
 
   const concluidosNoDia = useMemo(
     () =>
@@ -113,11 +120,7 @@ export function CaixaDoDia({
   function alternarCaixa() {
     const proximo = !caixaAberto
     setCaixaAberto(proximo)
-    try {
-      window.localStorage.setItem(chaveCaixa, proximo ? '1' : '0')
-    } catch {
-      // ignora erro de escrita
-    }
+    gravarCaixaAberto(barbeariaId, proximo, diaSelecionado)
     setAvisoAcao(proximo ? 'Caixa aberto para conferência da gaveta.' : 'Caixa fechado.')
   }
 

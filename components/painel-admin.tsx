@@ -69,6 +69,10 @@ import { MovimentacaoNegocio } from '@/components/painel/movimentacao-negocio'
 import { SaldosClientes } from '@/components/painel/saldos-clientes'
 import { SaldosNegocio } from '@/components/painel/saldos-negocio'
 import { SemanaNegocio } from '@/components/painel/semana-negocio'
+import { AjudaPainel } from '@/components/painel/ajuda-painel'
+import { EquipePainel } from '@/components/painel/equipe-painel'
+import { EstoquePainel } from '@/components/painel/estoque-painel'
+import { MeuNegocioPainel } from '@/components/painel/meu-negocio-painel'
 import { ListagemClientes } from '@/components/painel/listagem-clientes'
 import { RetornosClientes } from '@/components/painel/retornos-clientes'
 import { SumidosClientes } from '@/components/painel/sumidos-clientes'
@@ -273,7 +277,7 @@ export function PainelAdmin({
 
   useEffect(() => {
     if (!bloqueadoPorAssinatura) return
-    if (secao !== 'assinatura') setSecao('assinatura')
+    if (secao !== 'assinatura' && secao !== 'ajuda') setSecao('assinatura')
   }, [bloqueadoPorAssinatura, secao])
 
   useEffect(() => {
@@ -711,9 +715,9 @@ export function PainelAdmin({
     <CascaAdmin
       nomeNegocio={barbearia.nome}
       subtitulo={barbearia.subtitulo}
-      secao={bloqueadoPorAssinatura ? 'assinatura' : secao}
+      secao={bloqueadoPorAssinatura && secao !== 'ajuda' ? 'assinatura' : secao}
       onSecao={(proxima) => {
-        if (bloqueadoPorAssinatura && proxima !== 'assinatura') {
+        if (bloqueadoPorAssinatura && proxima !== 'assinatura' && proxima !== 'ajuda') {
           setSecao('assinatura')
           setErro('Ative um plano e confirme o pagamento para liberar o painel.')
           return
@@ -740,13 +744,15 @@ export function PainelAdmin({
       abaFinanceiro={abaFinanceiro}
       onAbaFinanceiro={setAbaFinanceiro}
       titulo={
-        bloqueadoPorAssinatura
-          ? 'Assinatura'
-          : secao === 'clientes'
-            ? 'Clientes'
-            : secao === 'financeiro'
-              ? 'Financeiro'
-              : undefined
+        secao === 'ajuda'
+          ? 'Ajuda'
+          : bloqueadoPorAssinatura
+            ? 'Assinatura'
+            : secao === 'clientes'
+              ? 'Clientes'
+              : secao === 'financeiro'
+                ? 'Financeiro'
+                : undefined
       }
       carregando={!configInicialCarregada}
       linkAgendar={linkAgendar}
@@ -756,6 +762,8 @@ export function PainelAdmin({
         setSecao('assinatura')
         setAviso('Esse recurso entra a partir do plano Essencial. Veja os planos e faça upgrade.')
       }}
+      barbeariaId={barbearia.id}
+      telefoneContato={telefoneContato}
     >
       {janelaMultaAberta ? (
         <JanelaPoliticaMulta
@@ -804,6 +812,8 @@ export function PainelAdmin({
             void tentarDeNovo()
           }}
         />
+      ) : secao === 'ajuda' ? (
+        <AjudaPainel />
       ) : bloqueadoPorAssinatura || secao === 'assinatura' ? (
         <AssinaturaPainel
           barbeariaId={barbearia.id}
@@ -868,6 +878,7 @@ export function PainelAdmin({
           expediente={expediente}
           buscaInicial={filtroAgenda}
           linkAgendamento={linkAgendar}
+          barbeariaId={barbearia.id}
           onNovo={(contexto) => {
             setPrefillAgendamento(contexto ?? {})
             setFormularioAgendamentoAberto(true)
@@ -973,11 +984,13 @@ export function PainelAdmin({
           }}
         />
       ) : secao === 'equipe' ? (
-        <FormProfissional
+        <EquipePainel
+          barbeariaId={barbearia.id}
           profissionais={profissionais}
           maxProfissionais={entitlements.maxProfissionais}
           planoNome={entitlements.planoNome}
           onUpgrade={() => setSecao('assinatura')}
+          onOrganizarAgenda={() => setSecao('agenda')}
           onSalvar={async (dados) => {
             const ehNovo = !dados.id
             if (
@@ -1021,91 +1034,63 @@ export function PainelAdmin({
       ) : secao === 'expediente' ? (
         regras
       ) : secao === 'meu-negocio' ? (
-        <div className="flex flex-col gap-4">
-          <form
-            className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4"
-            onSubmit={async (event) => {
-              event.preventDefault()
-              const resultado = await salvarTelefoneContatoAdmin(telefoneContato, barbearia.slug)
-              if (!resultado.ok) {
-                setErro(resultado.mensagem)
-                setAviso('')
-                return
-              }
-              setErro('')
-              setAviso('Telefone de contato atualizado.')
-              await carregar()
-            }}
-          >
-            <h2 className="font-heading text-base font-semibold">Telefone de contato</h2>
-            <p className="text-xs text-muted-foreground">
-              Número exibido na tela inicial. Apenas o administrador pode alterar este contato.
-            </p>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <label className="sr-only" htmlFor="negocio-telefone">
-                Telefone de contato
-              </label>
-              <input
-                id="negocio-telefone"
-                className={`${classeCampo} flex-1`}
-                type="tel"
-                value={telefoneContato}
-                onChange={(event) => setTelefoneContato(event.target.value)}
-                placeholder="+55 24 99841-9361"
-                required
+        <MeuNegocioPainel
+          barbeariaId={barbearia.id}
+          nomeNegocio={barbearia.nome}
+          linkAgendar={linkAgendar}
+          telefoneContato={telefoneContato}
+          endereco={endereco}
+          onTelefoneChange={setTelefoneContato}
+          onEnderecoChange={setEndereco}
+          temServicoAtivo={servicos.some((item) => item.ativo)}
+          onSalvarTelefone={async () => {
+            const resultado = await salvarTelefoneContatoAdmin(telefoneContato, barbearia.slug)
+            if (!resultado.ok) {
+              setErro(resultado.mensagem)
+              setAviso('')
+              return
+            }
+            setErro('')
+            setAviso('Telefone de contato atualizado.')
+            await carregar()
+          }}
+          onSalvarEndereco={async () => {
+            const resultado = await salvarEnderecoAdmin(endereco, barbearia.slug)
+            if (!resultado.ok) {
+              setErro(resultado.mensagem)
+              setAviso('')
+              return
+            }
+            setErro('')
+            setAviso('Endereço atualizado.')
+            await carregar()
+          }}
+          conteudoFuncionamento={
+            expediente ? (
+              <FormExpediente
+                expediente={expediente}
+                onChange={setExpediente}
+                onSalvar={async () => {
+                  const resultado = await salvarExpedienteAdmin(expediente, barbearia.slug)
+                  if (!resultado.ok) {
+                    setErro(resultado.mensagem)
+                    setAviso('')
+                    return
+                  }
+                  setErro('')
+                  setAviso('Expediente salvo.')
+                  await carregar()
+                }}
               />
-              <Button type="submit">Salvar contato</Button>
-            </div>
-          </form>
-          <form
-            className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4"
-            onSubmit={async (event) => {
-              event.preventDefault()
-              const resultado = await salvarEnderecoAdmin(endereco, barbearia.slug)
-              if (!resultado.ok) {
-                setErro(resultado.mensagem)
-                setAviso('')
-                return
-              }
-              setErro('')
-              setAviso('Endereço atualizado.')
-              await carregar()
-            }}
-          >
-            <h2 className="font-heading text-base font-semibold">Endereço</h2>
-            <p className="text-xs text-muted-foreground">
-              Localização exibida na tela de agendamento e usada no link do Google Maps.
-            </p>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <label className="sr-only" htmlFor="negocio-endereco">
-                Endereço
-              </label>
-              <input
-                id="negocio-endereco"
-                className={`${classeCampo} flex-1`}
-                type="text"
-                value={endereco}
-                onChange={(event) => setEndereco(event.target.value)}
-                placeholder="Rua, número, bairro, cidade, estado, CEP"
-                required
-              />
-              <Button type="submit">Salvar endereço</Button>
-            </div>
-            {endereco.trim() ? (
-              <a
-                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(endereco.trim())}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-fit text-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                Testar no Google Maps
-              </a>
-            ) : null}
-          </form>
-        </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">O expediente ainda não foi carregado.</p>
+            )
+          }
+        />
+      ) : secao === 'estoque' ? (
+        <EstoquePainel barbeariaId={barbearia.id} />
       ) : [
           'salao-parceiro',
-          'estoque',
           'auditoria-agenda',
           'integracoes',
         ].includes(secao) ? (
@@ -1119,7 +1104,6 @@ export function PainelAdmin({
 
 const ROTULO_SECAO_EXTRA: Partial<Record<SecaoPainel, string>> = {
   'salao-parceiro': 'Salão-parceiro',
-  estoque: 'Estoque',
   'auditoria-agenda': 'Auditoria da agenda',
   integracoes: 'Integrações',
 }
@@ -1465,6 +1449,7 @@ function ListagemClientesComSimulador({
         barbearia={barbearia}
         buscaInicial={buscaInicial}
         onSimularWhatsapp={setClienteSimulado}
+        onAtualizarAgenda={onAtualizarAgenda}
       />
       {clienteSimulado ? (
         <SimuladorWhatsappModal

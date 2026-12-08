@@ -174,7 +174,7 @@ export function SaldosNegocio({
                 value={nome}
                 onChange={(event) => setNome(event.target.value)}
                 className={classeCampo}
-                placeholder="Ex.: Conta PJ"
+                placeholder="Ex.: Caixa da loja, Conta PJ"
               />
             </label>
             <label className="flex flex-col gap-1 text-sm">

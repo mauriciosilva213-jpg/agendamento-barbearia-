@@ -1,6 +1,6 @@
 'use client'
 
-import { CalendarCheck, Clock, Menu, Phone, Scissors, Search, ShieldCheck, X } from 'lucide-react'
+import { CalendarCheck, Clock, Menu, Phone, Scissors, Search, ShieldCheck, Star, X } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -327,6 +327,29 @@ export function PaginaInicial({
                   className="font-heading mt-4 inline-flex w-full items-center justify-center rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-5 py-3 text-sm font-bold text-primary-foreground shadow-sm transition hover:brightness-105"
                 >
                   Consultar meus horários
+                </Link>
+              </div>
+            </div>
+          </section>
+
+          {/* Caixa 3: Avaliar atendimento concluído */}
+          <section aria-label="Avaliar atendimento" className="mt-4 w-full">
+            <div className="relative overflow-hidden rounded-2xl border border-border bg-surface-subtle p-5 shadow-sm">
+              <div className="relative flex flex-col items-center text-center">
+                <span className="mb-2 inline-flex size-9 items-center justify-center rounded-full border border-brand-gold/30 bg-brand-gold/10 text-brand-gold">
+                  <Star className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <h2 className="font-heading text-base leading-tight font-extrabold tracking-wide text-foreground uppercase">
+                  Avalie a barbearia
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  Depois do atendimento, deixe sua nota e um comentário em Meus horários.
+                </p>
+                <Link
+                  href={rotas.consultar}
+                  className="font-heading mt-4 inline-flex w-full items-center justify-center rounded-full border border-brand-gold/40 bg-card px-5 py-3 text-sm font-bold text-brand-gold transition hover:bg-brand-gold/10"
+                >
+                  Avaliar atendimento
                 </Link>
               </div>
             </div>

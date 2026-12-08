@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  Ban,
   CalendarDays,
   ChevronDown,
   ChevronLeft,
@@ -10,16 +11,18 @@ import {
   Copy,
   ExternalLink,
   List,
+  Package,
   Plus,
   Search,
   Settings2,
   Share2,
   SlidersHorizontal,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { classeCampo } from '@/components/ui-app'
+import { chaveStorageDaBarbearia } from '@/lib/tenant'
 import { cn } from '@/lib/utils'
 import type {
   AgendamentoDetalhado,
@@ -144,12 +147,19 @@ function estaForaDoExpediente(minuto: number, dia: ExpedienteDia | null): boolea
   return false
 }
 
+const CHAVE_HORARIOS_BLOQUEADOS = 'barbergold-horarios-bloqueados'
+
+function chaveSlot(dataIso: string, profissionalId: string, horario: string): string {
+  return `${dataIso}|${profissionalId}|${horario}`
+}
+
 export function AgendaPainel({
   agenda,
   profissionais,
   expediente = null,
   linkAgendamento = '',
   buscaInicial = '',
+  barbeariaId = '',
   onConcluir,
   onNovo,
 }: {
@@ -158,6 +168,7 @@ export function AgendaPainel({
   expediente?: Record<DiaSemana, ExpedienteDia> | null
   linkAgendamento?: string
   buscaInicial?: string
+  barbeariaId?: string
   onConcluir?: (id: string) => void
   onNovo?: (contexto?: { data?: string; horario?: string; profissionalId?: string }) => void
 }) {
@@ -170,13 +181,73 @@ export function AgendaPainel({
   const [densidade, setDensidade] = useState<DensidadeHora>('media')
   const [larguraColuna, setLarguraColuna] = useState<LarguraColuna>('auto')
   const [linkCopiado, setLinkCopiado] = useState(false)
+  const [slotMenu, setSlotMenu] = useState<{
+    colunaId: string
+    minuto: number
+  } | null>(null)
+  const [bloqueados, setBloqueados] = useState<string[]>([])
+  const [avisoSlot, setAvisoSlot] = useState('')
+  const menuSlotRef = useRef<HTMLDivElement>(null)
+
+  const chaveBloqueios = chaveStorageDaBarbearia(CHAVE_HORARIOS_BLOQUEADOS, barbeariaId)
+
+  useEffect(() => {
+    try {
+      const bruto = window.localStorage.getItem(chaveBloqueios)
+      if (!bruto) {
+        setBloqueados([])
+        return
+      }
+      const lista = JSON.parse(bruto) as unknown
+      setBloqueados(Array.isArray(lista) ? lista.filter((item) => typeof item === 'string') : [])
+    } catch {
+      setBloqueados([])
+    }
+  }, [chaveBloqueios])
+
+  useEffect(() => {
+    function fecharFora(event: MouseEvent) {
+      if (!menuSlotRef.current) return
+      if (!menuSlotRef.current.contains(event.target as Node)) setSlotMenu(null)
+    }
+    function fecharEsc(event: KeyboardEvent) {
+      if (event.key === 'Escape') setSlotMenu(null)
+    }
+    document.addEventListener('mousedown', fecharFora)
+    document.addEventListener('keydown', fecharEsc)
+    return () => {
+      document.removeEventListener('mousedown', fecharFora)
+      document.removeEventListener('keydown', fecharEsc)
+    }
+  }, [])
+
+  function persistirBloqueios(lista: string[]) {
+    setBloqueados(lista)
+    try {
+      window.localStorage.setItem(chaveBloqueios, JSON.stringify(lista))
+    } catch {
+      // ignora
+    }
+  }
 
   function abrirNovo(horario?: string, profissionalId?: string) {
+    setSlotMenu(null)
     onNovo?.({
       data: diaSelecionado,
       horario,
       profissionalId,
     })
+  }
+
+  function alternarBloqueioSlot(profissionalId: string, horario: string) {
+    const chave = chaveSlot(diaSelecionado, profissionalId, horario)
+    const jaBloqueado = bloqueados.includes(chave)
+    const proxima = jaBloqueado
+      ? bloqueados.filter((item) => item !== chave)
+      : [...bloqueados, chave]
+    persistirBloqueios(proxima)
+    setAvisoSlot(jaBloqueado ? `Horário ${horario} reaberto.` : `Horário ${horario} bloqueado.`)
+    setSlotMenu(null)
   }
 
   useEffect(() => {
@@ -270,9 +341,11 @@ export function AgendaPainel({
   }, [agenda, hojeIso])
 
   const bloqueiosNoDia = useMemo(() => {
-    if (!diaExp?.aberto) return 0
-    return slots.filter((m) => estaForaDoExpediente(m, diaExp)).length > 0 ? 1 : 0
-  }, [diaExp, slots])
+    const manuais = bloqueados.filter((item) => item.startsWith(`${diaSelecionado}|`)).length
+    const expedienteBloqueia =
+      !diaExp?.aberto || slots.some((m) => estaForaDoExpediente(m, diaExp)) ? 1 : 0
+    return manuais + expedienteBloqueia
+  }, [bloqueados, diaExp, diaSelecionado, slots])
 
   function alternarProfissional(id: string) {
     setProfissionaisSelecionados((atual) => {
@@ -310,6 +383,14 @@ export function AgendaPainel({
 
   return (
     <div className="flex min-h-[70vh] flex-col gap-3">
+      {avisoSlot ? (
+        <p
+          role="status"
+          className="rounded-lg border border-border bg-surface-subtle px-3 py-2 text-sm text-foreground"
+        >
+          {avisoSlot}
+        </p>
+      ) : null}
       <header className="flex flex-col gap-3">
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
@@ -691,15 +772,21 @@ export function AgendaPainel({
                     >
                       {slots.map((minuto) => {
                         const fora = estaForaDoExpediente(minuto, diaExp)
+                        const horario = horarioDeMinutos(minuto)
+                        const profissionalId = coluna.id === 'vazio' ? '' : coluna.id
+                        const chave = chaveSlot(diaSelecionado, profissionalId || 'vazio', horario)
+                        const bloqueadoManual = bloqueados.includes(chave)
+                        const menuAberto =
+                          slotMenu?.colunaId === coluna.id && slotMenu.minuto === minuto
                         return (
                           <div
                             key={`${coluna.id}-${minuto}`}
                             style={{ height: alturaSlot }}
                             className={cn(
                               'group relative border-b border-border/30',
-                              fora
+                              fora || bloqueadoManual
                                 ? 'bg-[repeating-linear-gradient(-45deg,transparent,transparent_5px,rgba(120,120,120,0.12)_5px,rgba(120,120,120,0.12)_10px)]'
-                                : 'bg-card hover:bg-primary/[0.03]',
+                                : 'bg-card',
                             )}
                           >
                             {fora ? (
@@ -708,21 +795,91 @@ export function AgendaPainel({
                                   Fora do expediente
                                 </span>
                               ) : null
+                            ) : bloqueadoManual ? (
+                              <button
+                                type="button"
+                                aria-label={`Horário ${horario} bloqueado. Abrir menu`}
+                                onClick={() =>
+                                  setSlotMenu((atual) =>
+                                    atual?.colunaId === coluna.id && atual.minuto === minuto
+                                      ? null
+                                      : { colunaId: coluna.id, minuto },
+                                  )
+                                }
+                                className="absolute inset-0 z-[5] flex items-center px-2 text-left"
+                              >
+                                <span className="truncate text-[11px] font-semibold text-muted-foreground">
+                                  Bloqueado {horario}
+                                </span>
+                              </button>
                             ) : (
                               <button
                                 type="button"
-                                aria-label={`Novo horário às ${horarioDeMinutos(minuto)}`}
+                                aria-label={`Agendar ${horario}`}
+                                aria-expanded={menuAberto}
                                 onClick={() =>
-                                  abrirNovo(
-                                    horarioDeMinutos(minuto),
-                                    coluna.id === 'vazio' ? undefined : coluna.id,
+                                  setSlotMenu((atual) =>
+                                    atual?.colunaId === coluna.id && atual.minuto === minuto
+                                      ? null
+                                      : { colunaId: coluna.id, minuto },
                                   )
                                 }
-                                className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity group-hover:opacity-100"
+                                className={cn(
+                                  'absolute inset-x-1 top-0.5 bottom-0.5 z-[5] flex items-center rounded-md border border-dashed px-2 text-left transition',
+                                  'border-transparent opacity-0 group-hover:border-sky-400/70 group-hover:opacity-100 group-hover:bg-[repeating-linear-gradient(-45deg,rgba(56,189,248,0.08),rgba(56,189,248,0.08)_4px,rgba(56,189,248,0.16)_4px,rgba(56,189,248,0.16)_8px)]',
+                                  menuAberto &&
+                                    'border-sky-400/70 opacity-100 bg-[repeating-linear-gradient(-45deg,rgba(56,189,248,0.08),rgba(56,189,248,0.08)_4px,rgba(56,189,248,0.16)_4px,rgba(56,189,248,0.16)_8px)]',
+                                )}
                               >
-                                <Plus className="h-4 w-4 text-primary/70" />
+                                <span className="truncate text-[11px] font-semibold text-sky-300">
+                                  Agendar {horario}
+                                </span>
                               </button>
                             )}
+
+                            {menuAberto ? (
+                              <div
+                                ref={menuSlotRef}
+                                role="menu"
+                                aria-label={`Ações para ${horario}`}
+                                className="absolute top-[calc(100%-2px)] left-1 z-30 w-[13.5rem] rounded-xl border border-border bg-card p-1.5 shadow-xl"
+                              >
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                  onClick={() => abrirNovo(horario, profissionalId || undefined)}
+                                >
+                                  <Plus className="size-4 text-brand-gold" aria-hidden="true" />
+                                  Novo agendamento
+                                </button>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                  onClick={() =>
+                                    alternarBloqueioSlot(profissionalId || 'vazio', horario)
+                                  }
+                                >
+                                  <Ban className="size-4 text-muted-foreground" aria-hidden="true" />
+                                  {bloqueadoManual
+                                    ? 'Abrir horário'
+                                    : 'Bloquear ou abrir horário'}
+                                </button>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                  onClick={() => {
+                                    setAvisoSlot('Venda de produtos em breve neste atalho.')
+                                    setSlotMenu(null)
+                                  }}
+                                >
+                                  <Package className="size-4 text-muted-foreground" aria-hidden="true" />
+                                  Venda de produtos
+                                </button>
+                              </div>
+                            ) : null}
                           </div>
                         )
                       })}

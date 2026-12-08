@@ -10,33 +10,25 @@ import {
 import { useEffect, useMemo, useState } from 'react'
 
 import type { AbaGestaoFinanceiro } from '@/components/painel/casca-admin'
+import { DespesasContasPagar } from '@/components/painel/despesas-contas-pagar'
 import { FinanceiroAbasRapidas } from '@/components/painel/financeiro-abas-rapidas'
 import { Button } from '@/components/ui/button'
 import { classeCampo } from '@/components/ui-app'
-import { chaveStorageDaBarbearia } from '@/lib/tenant'
 import { cn } from '@/lib/utils'
+import {
+  CATEGORIAS_CONTA,
+  criarContaNegocio,
+  gravarContasNegocio,
+  lerContasNegocio,
+  statusAtualizadoConta,
+  type ContaNegocio,
+  type EscopoConta,
+  type StatusConta,
+  type TipoConta,
+} from '@/utils/contas-negocio'
 import { dataLocal, dataParaDate, formatarPreco } from '@/utils/tempo'
 
-type EscopoConta = 'negocio' | 'pessoal'
 type VisaoContas = 'visao-geral' | 'mes' | 'programadas' | 'historico' | 'lancados'
-type StatusConta = 'a-vencer' | 'atrasada' | 'paga'
-type TipoConta = 'pagar' | 'receber'
-
-type ContaNegocio = {
-  id: string
-  titulo: string
-  valor: number
-  vencimento: string
-  tipo: TipoConta
-  categoria: string
-  escopo: EscopoConta
-  fixa: boolean
-  parcelamento: boolean
-  status: StatusConta
-  criadoEm: string
-}
-
-const CHAVE_CONTAS = 'barbergold-contas-negocio'
 
 const VISOES: { id: VisaoContas; rotulo: string }[] = [
   { id: 'visao-geral', rotulo: 'Visão geral' },
@@ -46,25 +38,7 @@ const VISOES: { id: VisaoContas; rotulo: string }[] = [
   { id: 'lancados', rotulo: 'Lançados' },
 ]
 
-const CATEGORIAS = ['Aluguel', 'Fornecedor', 'Salários', 'Impostos', 'Utilidades', 'Outros']
-
-function lerJson<T>(chave: string, fallback: T): T {
-  try {
-    const bruto = window.localStorage.getItem(chave)
-    if (!bruto) return fallback
-    return JSON.parse(bruto) as T
-  } catch {
-    return fallback
-  }
-}
-
-function gravarJson(chave: string, valor: unknown) {
-  try {
-    window.localStorage.setItem(chave, JSON.stringify(valor))
-  } catch {
-    // ignora
-  }
-}
+const CATEGORIAS = [...CATEGORIAS_CONTA]
 
 function somarDias(dataIso: string, dias: number): string {
   const data = dataParaDate(dataIso)
@@ -96,12 +70,6 @@ function rotuloMesCurto(mes: number): string {
     .toLowerCase()
 }
 
-function statusAtualizado(conta: ContaNegocio, hoje: string): ContaNegocio {
-  if (conta.status === 'paga') return conta
-  if (conta.vencimento < hoje) return { ...conta, status: 'atrasada' }
-  return { ...conta, status: 'a-vencer' }
-}
-
 function diasDoCalendario(ano: number, mes: number): Array<string | null> {
   const primeiro = new Date(ano, mes, 1)
   const totalDias = new Date(ano, mes + 1, 0).getDate()
@@ -126,7 +94,6 @@ export function ContasNegocio({
   onRecursoBloqueado?: () => void
 }) {
   const hoje = dataLocal()
-  const chave = chaveStorageDaBarbearia(CHAVE_CONTAS, barbeariaId)
   const referencia = mesAno(hoje)
 
   const [escopo, setEscopo] = useState<EscopoConta>('negocio')
@@ -134,6 +101,7 @@ export function ContasNegocio({
   const [ano, setAno] = useState(referencia.ano)
   const [mes, setMes] = useState(referencia.mes)
   const [contas, setContas] = useState<ContaNegocio[]>([])
+  const [telaDespesas, setTelaDespesas] = useState(false)
   const [formAberto, setFormAberto] = useState(false)
   const [fixFixa, setFormFixa] = useState(false)
   const [titulo, setTitulo] = useState('')
@@ -144,14 +112,13 @@ export function ContasNegocio({
   const [aviso, setAviso] = useState('')
 
   useEffect(() => {
-    const salvas = lerJson<ContaNegocio[]>(chave, []).map((conta) => statusAtualizado(conta, hoje))
-    setContas(salvas)
-  }, [chave, hoje])
+    setContas(lerContasNegocio(barbeariaId))
+  }, [barbeariaId, hoje])
 
   function persistir(proximas: ContaNegocio[]) {
-    const normalizadas = proximas.map((conta) => statusAtualizado(conta, hoje))
+    const normalizadas = proximas.map((conta) => statusAtualizadoConta(conta, hoje))
     setContas(normalizadas)
-    gravarJson(chave, normalizadas)
+    gravarContasNegocio(barbeariaId, normalizadas)
   }
 
   const inicioMesAtual = primeiroDiaMes(ano, mes)
@@ -226,7 +193,13 @@ export function ContasNegocio({
   }
 
   function abrirNovaConta(fixa = false) {
-    setFormFixa(fixa)
+    if (!fixa) {
+      setTelaDespesas(true)
+      setFormAberto(false)
+      setAviso('')
+      return
+    }
+    setFormFixa(true)
     setFormAberto(true)
     setTitulo('')
     setValor('')
@@ -241,8 +214,7 @@ export function ContasNegocio({
       setAviso('Preencha título, valor e vencimento válidos.')
       return
     }
-    const nova: ContaNegocio = {
-      id: `conta-${Date.now()}`,
+    const nova = criarContaNegocio({
       titulo: titulo.trim(),
       valor: valorNumero,
       vencimento,
@@ -251,9 +223,7 @@ export function ContasNegocio({
       escopo,
       fixa: formFixa,
       parcelamento: false,
-      status: vencimento < hoje ? 'atrasada' : 'a-vencer',
-      criadoEm: new Date().toISOString(),
-    }
+    })
     persistir([...contas, nova])
     setFormAberto(false)
     setAviso(`Conta “${nova.titulo}” cadastrada.`)
@@ -303,6 +273,20 @@ export function ContasNegocio({
     escopo === 'negocio'
       ? 'Aluguel, fornecedores e cobranças do salão em um só lugar.'
       : 'Contas pessoais separadas do caixa do negócio.'
+
+  if (telaDespesas) {
+    return (
+      <DespesasContasPagar
+        barbeariaId={barbeariaId}
+        escopo={escopo}
+        onVoltar={() => {
+          setTelaDespesas(false)
+          setContas(lerContasNegocio(barbeariaId))
+        }}
+        onContasAlteradas={setContas}
+      />
+    )
+  }
 
   return (
     <div className="flex flex-col gap-4">

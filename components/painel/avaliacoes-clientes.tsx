@@ -3,28 +3,16 @@
 import { Star } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
+import { listarAvaliacoesAdmin } from '@/app/acoes'
 import { classeCampo } from '@/components/ui-app'
-import { chaveStorageDaBarbearia } from '@/lib/tenant'
 import { cn } from '@/lib/utils'
 import type { AgendamentoDetalhado, BarbeariaPublica, Profissional } from '@/models/tipos'
 import {
-  CHAVE_AVALIACOES_CLIENTES,
   filtrarAvaliacoes,
   inicioDoMesAtual,
-  lerAvaliacoes,
   type AvaliacaoCliente,
 } from '@/utils/avaliacoes'
 import { dataLocal, formatarDataCurta } from '@/utils/tempo'
-
-function lerJson<T>(chave: string, fallback: T): T {
-  try {
-    const bruto = window.localStorage.getItem(chave)
-    if (!bruto) return fallback
-    return JSON.parse(bruto) as T
-  } catch {
-    return fallback
-  }
-}
 
 function montarProfissionaisFiltro(
   profissionais: Profissional[],
@@ -83,17 +71,41 @@ export function AvaliacoesClientes({
   barbearia: BarbeariaPublica
   profissionais?: Profissional[]
 }) {
-  const chaveAvaliacoes = chaveStorageDaBarbearia(CHAVE_AVALIACOES_CLIENTES, barbearia.id)
   const hoje = dataLocal()
 
   const [avaliacoes, setAvaliacoes] = useState<AvaliacaoCliente[]>([])
+  const [carregando, setCarregando] = useState(true)
+  const [erroCarga, setErroCarga] = useState('')
   const [profissionalId, setProfissionalId] = useState('todos')
   const [de, setDe] = useState(() => inicioDoMesAtual())
   const [ate, setAte] = useState(hoje)
 
   useEffect(() => {
-    setAvaliacoes(lerAvaliacoes(lerJson<unknown[]>(chaveAvaliacoes, [])))
-  }, [chaveAvaliacoes])
+    let ativo = true
+    setCarregando(true)
+    setErroCarga('')
+    listarAvaliacoesAdmin(barbearia.slug)
+      .then((resultado) => {
+        if (!ativo) return
+        if (!resultado.ok) {
+          setErroCarga(resultado.mensagem)
+          setAvaliacoes([])
+          return
+        }
+        setAvaliacoes(resultado.valor)
+      })
+      .catch(() => {
+        if (!ativo) return
+        setErroCarga('Não foi possível carregar as avaliações.')
+        setAvaliacoes([])
+      })
+      .finally(() => {
+        if (ativo) setCarregando(false)
+      })
+    return () => {
+      ativo = false
+    }
+  }, [barbearia.slug])
 
   const profissionaisFiltro = useMemo(
     () => montarProfissionaisFiltro(profissionais, agenda, avaliacoes),
@@ -121,8 +133,8 @@ export function AvaliacoesClientes({
             Avaliações
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Notas e comentários que os clientes deixam depois do atendimento, por profissional e
-            período.
+            Notas e comentários que os clientes enviam em Meus horários depois do atendimento
+            concluído.
           </p>
         </div>
 
@@ -170,7 +182,20 @@ export function AvaliacoesClientes({
         </div>
       </header>
 
-      {filtradas.length === 0 ? (
+      {erroCarga ? (
+        <p
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
+          {erroCarga}
+        </p>
+      ) : null}
+
+      {carregando ? (
+        <p className="rounded-xl border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
+          Carregando avaliações…
+        </p>
+      ) : filtradas.length === 0 ? (
         <section className="flex min-h-[18rem] flex-col items-center justify-center rounded-xl border border-border bg-card px-4 py-10 text-center">
           <span className="inline-flex size-14 items-center justify-center rounded-full bg-brand-gold/15 text-brand-gold">
             <Star className="h-6 w-6" aria-hidden="true" />
@@ -179,7 +204,8 @@ export function AvaliacoesClientes({
             Nenhuma avaliação nesse período
           </h3>
           <p className="mt-2 max-w-md text-sm text-muted-foreground">
-            Troque as datas ou o profissional.
+            O cliente avalia em Meus horários após o status Concluído. Troque as datas ou o
+            profissional se precisar.
           </p>
         </section>
       ) : (

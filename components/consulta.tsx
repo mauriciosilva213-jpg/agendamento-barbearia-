@@ -1,10 +1,15 @@
 'use client'
 
-import { CalendarCheck, Clock, Home, Menu, ShieldCheck, User, X } from 'lucide-react'
+import { CalendarCheck, Clock, Home, Menu, ShieldCheck, Star, X } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
-import { cancelarReserva, consultarPorTelefone } from '@/app/acoes'
+import {
+  cancelarReserva,
+  consultarPorTelefone,
+  listarAvaliacoesDoTelefone,
+} from '@/app/acoes'
+import { ModalAvaliacaoAtendimento } from '@/components/avaliacao-atendimento'
 import { FotoCliente } from '@/components/foto-cliente'
 import { CHAVE_CLIENTE_INICIAL } from '@/components/pagina-inicial'
 import {
@@ -50,9 +55,20 @@ export function Consulta({
   const [lista, setLista] = useState<AgendamentoDetalhado[]>([])
   const [erro, setErro] = useState('')
   const [paraCancelar, setParaCancelar] = useState<AgendamentoDetalhado | null>(null)
+  const [paraAvaliar, setParaAvaliar] = useState<AgendamentoDetalhado | null>(null)
+  const [idsAvaliados, setIdsAvaliados] = useState<string[]>([])
   const [cancelando, setCancelando] = useState(false)
   const [politicaMulta, setPoliticaMulta] =
     useState<PoliticaMultaCancelamento>(POLITICA_MULTA_PADRAO)
+
+  async function carregarAvaliacoes(telefoneConsulta: string) {
+    try {
+      const ids = await listarAvaliacoesDoTelefone(telefoneConsulta, barbearia.slug)
+      setIdsAvaliados(ids)
+    } catch {
+      setIdsAvaliados([])
+    }
+  }
 
   useEffect(() => {
     setPoliticaMulta(lerPoliticaMulta(barbearia.id))
@@ -67,9 +83,10 @@ export function Consulta({
       if (dados.telefone) {
         setTelefone(dados.telefone)
         consultarPorTelefone(dados.telefone, barbearia.slug)
-          .then((encontrados) => {
+          .then(async (encontrados) => {
             setLista(encontrados)
             setBuscou(true)
+            await carregarAvaliacoes(dados.telefone as string)
           })
           .catch(() => setErro(MSG_FALHA))
       }
@@ -94,6 +111,7 @@ export function Consulta({
       const encontrados = await consultarPorTelefone(telefone, barbearia.slug)
       setLista(encontrados)
       setBuscou(true)
+      await carregarAvaliacoes(telefone)
       if (!nomeUsuario && encontrados[0]?.clienteNome) {
         setNomeUsuario(encontrados[0].clienteNome)
       }
@@ -237,6 +255,8 @@ export function Consulta({
               {lista.map((item) => {
                 const podeCancelar =
                   item.status === 'Agendado' && !horarioJaPassou(item.data, item.horario)
+                const jaAvaliado = idsAvaliados.includes(item.id)
+                const podeAvaliar = item.status === 'Concluído' && !jaAvaliado
                 return (
                   <article
                     key={item.id}
@@ -268,15 +288,33 @@ export function Consulta({
                       <p className="mt-2 text-xs text-muted-foreground">{item.observacoes}</p>
                     ) : null}
 
-                    {podeCancelar ? (
-                      <button
-                        type="button"
-                        onClick={() => setParaCancelar(item)}
-                        className="mt-3 rounded-lg border border-red-400/35 bg-red-500/12 px-3 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-500/20"
-                      >
-                        Cancelar horário
-                      </button>
-                    ) : null}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {podeCancelar ? (
+                        <button
+                          type="button"
+                          onClick={() => setParaCancelar(item)}
+                          className="rounded-lg border border-red-400/35 bg-red-500/12 px-3 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-500/20"
+                        >
+                          Cancelar horário
+                        </button>
+                      ) : null}
+                      {podeAvaliar ? (
+                        <button
+                          type="button"
+                          onClick={() => setParaAvaliar(item)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-brand-gold/35 bg-brand-gold/12 px-3 py-1.5 text-xs font-medium text-brand-gold transition hover:bg-brand-gold/20"
+                        >
+                          <Star className="h-3.5 w-3.5" aria-hidden="true" />
+                          Avaliar atendimento
+                        </button>
+                      ) : null}
+                      {jaAvaliado ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground">
+                          <Star className="h-3.5 w-3.5 fill-brand-gold/70 text-brand-gold/70" />
+                          Já avaliado
+                        </span>
+                      ) : null}
+                    </div>
                   </article>
                 )
               })}
@@ -294,6 +332,18 @@ export function Consulta({
             <span>Voltar ao início</span>
           </Link>
         </footer>
+
+        <ModalAvaliacaoAtendimento
+          aberto={Boolean(paraAvaliar)}
+          agendamento={paraAvaliar}
+          barbeariaSlug={barbearia.slug}
+          onFechar={() => setParaAvaliar(null)}
+          onSalvo={(agendamentoId) => {
+            setIdsAvaliados((atual) =>
+              atual.includes(agendamentoId) ? atual : [...atual, agendamentoId],
+            )
+          }}
+        />
 
         {/* Janela de confirmação antes de cancelar */}
         {paraCancelar && (

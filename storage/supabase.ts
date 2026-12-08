@@ -33,6 +33,7 @@ import type {
 import { DIAS_SEMANA } from '@/models/tipos'
 import {
   type CampoDuplicidadeCadastro,
+  ErroAvaliacaoDuplicada,
   ErroConflitoHorario,
   ErroIntegridadeTenant,
   ErroSlugDuplicado,
@@ -41,6 +42,7 @@ import {
   type FiltroAgendamentosPeriodo,
   type Repositorio,
 } from '@/storage/repositorio'
+import type { AvaliacaoCliente } from '@/utils/avaliacoes'
 import { apenasDigitos } from '@/utils/telefone'
 
 interface LinhaBarbearia {
@@ -305,6 +307,35 @@ function paraExecucaoAutomacao(linha: {
   }
 }
 
+function paraAvaliacao(linha: {
+  id: string
+  agendamento_id: string | null
+  cliente_nome: string
+  telefone: string | null
+  profissional_id: string
+  profissional_nome: string
+  nota: number
+  comentario: string | null
+  data_atendimento: string
+  criado_em: string
+}): AvaliacaoCliente {
+  return {
+    id: linha.id,
+    agendamentoId: linha.agendamento_id ?? undefined,
+    clienteNome: linha.cliente_nome,
+    telefone: linha.telefone ?? undefined,
+    profissionalId: linha.profissional_id,
+    profissionalNome: linha.profissional_nome,
+    nota: Number(linha.nota),
+    comentario: linha.comentario ?? '',
+    dataAtendimento: linha.data_atendimento.slice(0, 10),
+    criadoEm: linha.criado_em,
+  }
+}
+
+const CAMPOS_AVALIACAO =
+  'id, agendamento_id, cliente_nome, telefone, profissional_id, profissional_nome, nota, comentario, data_atendimento, criado_em'
+
 export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
   return {
     async obterBarbeariaPorId(barbeariaId: string) {
@@ -469,17 +500,17 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         .from('configuracao')
         .select('intervalo_minutos, telefone_contato, endereco')
         .eq('barbearia_id', barbeariaId)
-        .single()
-      lancar(error)
-      if (!data) throw new Error('Configuração da barbearia não encontrada no banco.')
+        .maybeSingle()
+      // PGRST116: 0 linhas — barbearia sem config ainda; usa defaults em vez de quebrar a vitrine.
+      if (error && error.code !== 'PGRST116') lancar(error)
       return {
-        intervaloMinutos: Number(data.intervalo_minutos),
+        intervaloMinutos: Number(data?.intervalo_minutos) || 30,
         telefoneContato:
-          typeof data.telefone_contato === 'string' && data.telefone_contato.trim()
+          typeof data?.telefone_contato === 'string' && data.telefone_contato.trim()
             ? data.telefone_contato.trim()
             : TELEFONE_CONTATO_INICIAL,
         endereco:
-          typeof data.endereco === 'string' && data.endereco.trim()
+          typeof data?.endereco === 'string' && data.endereco.trim()
             ? data.endereco.trim()
             : ENDERECO_INICIAL,
       }
@@ -631,6 +662,100 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
         .eq('barbearia_id', barbeariaId)
         .eq('id', id)
       lancar(error)
+    },
+
+    async atualizarContatoCliente(
+      barbeariaId: string,
+      entrada: {
+        telefoneAtual: string
+        telefoneNovo: string
+        clienteNome: string
+      },
+    ) {
+      const telefoneAtual = apenasDigitos(entrada.telefoneAtual)
+      const telefoneNovo = apenasDigitos(entrada.telefoneNovo)
+      const clienteNome = entrada.clienteNome.trim() || 'Cliente'
+
+      const { data, error } = await cliente
+        .from('agendamentos')
+        .update({
+          telefone: telefoneNovo,
+          cliente_nome: clienteNome,
+        })
+        .eq('barbearia_id', barbeariaId)
+        .eq('telefone', telefoneAtual)
+        .select('id')
+      lancar(error)
+      const agendamentosAtualizados = data?.length ?? 0
+
+      if (telefoneAtual === telefoneNovo) {
+        const { error: erroConvite } = await cliente
+          .from('convites_retorno_cliente')
+          .update({
+            cliente_nome: clienteNome,
+            atualizado_em: new Date().toISOString(),
+          })
+          .eq('barbearia_id', barbeariaId)
+          .eq('telefone', telefoneAtual)
+        lancar(erroConvite)
+        return { agendamentosAtualizados }
+      }
+
+      const { data: conviteAntigo, error: erroBusca } = await cliente
+        .from('convites_retorno_cliente')
+        .select(
+          'barbearia_id, telefone, cliente_nome, ultimo_servico, ultima_visita_data, ultimo_envio_em, resposta, respondido_em, opt_out',
+        )
+        .eq('barbearia_id', barbeariaId)
+        .eq('telefone', telefoneAtual)
+        .maybeSingle()
+      lancar(erroBusca)
+
+      if (conviteAntigo) {
+        const agora = new Date().toISOString()
+        const { data: conviteNovo, error: erroNovo } = await cliente
+          .from('convites_retorno_cliente')
+          .select('telefone')
+          .eq('barbearia_id', barbeariaId)
+          .eq('telefone', telefoneNovo)
+          .maybeSingle()
+        lancar(erroNovo)
+
+        if (!conviteNovo) {
+          const { error: erroInsert } = await cliente.from('convites_retorno_cliente').insert({
+            barbearia_id: barbeariaId,
+            telefone: telefoneNovo,
+            cliente_nome: clienteNome,
+            ultimo_servico: conviteAntigo.ultimo_servico,
+            ultima_visita_data: conviteAntigo.ultima_visita_data,
+            ultimo_envio_em: conviteAntigo.ultimo_envio_em,
+            resposta: conviteAntigo.resposta,
+            respondido_em: conviteAntigo.respondido_em,
+            opt_out: conviteAntigo.opt_out,
+            atualizado_em: agora,
+          })
+          lancar(erroInsert)
+        } else {
+          const { error: erroUpdate } = await cliente
+            .from('convites_retorno_cliente')
+            .update({
+              cliente_nome: clienteNome,
+              atualizado_em: agora,
+            })
+            .eq('barbearia_id', barbeariaId)
+            .eq('telefone', telefoneNovo)
+          lancar(erroUpdate)
+        }
+
+        const { error: erroDelete } = await cliente
+          .from('convites_retorno_cliente')
+          .delete()
+          .eq('barbearia_id', barbeariaId)
+          .eq('telefone', telefoneAtual)
+        lancar(erroDelete)
+      }
+
+      return { agendamentosAtualizados }
     },
 
     async obterUsuarioAdminPorEmail(barbeariaId: string, email: string) {
@@ -885,6 +1010,68 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
       lancar(error)
       if (!data) return null
       return paraExecucaoAutomacao(data)
+    },
+
+    async inserirAvaliacao(barbeariaId: string, avaliacao: AvaliacaoCliente) {
+      const { data, error } = await cliente
+        .from('avaliacoes_cliente')
+        .insert({
+          id: avaliacao.id,
+          barbearia_id: barbeariaId,
+          agendamento_id: avaliacao.agendamentoId ?? null,
+          cliente_nome: avaliacao.clienteNome,
+          telefone: avaliacao.telefone ? apenasDigitos(avaliacao.telefone) : null,
+          profissional_id: avaliacao.profissionalId,
+          profissional_nome: avaliacao.profissionalNome,
+          nota: avaliacao.nota,
+          comentario: avaliacao.comentario || '',
+          data_atendimento: avaliacao.dataAtendimento,
+          criado_em: avaliacao.criadoEm,
+        })
+        .select(CAMPOS_AVALIACAO)
+        .maybeSingle()
+      if (error) {
+        if (error.code === '23505') throw new ErroAvaliacaoDuplicada()
+        throw new Error(error.message)
+      }
+      if (!data) throw new Error('Não foi possível registrar a avaliação.')
+      return paraAvaliacao(data)
+    },
+
+    async listarAvaliacoes(barbeariaId: string) {
+      const { data, error } = await cliente
+        .from('avaliacoes_cliente')
+        .select(CAMPOS_AVALIACAO)
+        .eq('barbearia_id', barbeariaId)
+        .order('data_atendimento', { ascending: false })
+        .order('criado_em', { ascending: false })
+      lancar(error)
+      return ((data ?? []) as Parameters<typeof paraAvaliacao>[0][]).map(paraAvaliacao)
+    },
+
+    async obterAvaliacaoPorAgendamento(barbeariaId: string, agendamentoId: string) {
+      const { data, error } = await cliente
+        .from('avaliacoes_cliente')
+        .select(CAMPOS_AVALIACAO)
+        .eq('barbearia_id', barbeariaId)
+        .eq('agendamento_id', agendamentoId)
+        .maybeSingle()
+      lancar(error)
+      return data ? paraAvaliacao(data) : null
+    },
+
+    async listarIdsAgendamentosAvaliados(barbeariaId: string, telefone: string) {
+      const digitos = apenasDigitos(telefone)
+      const { data, error } = await cliente
+        .from('avaliacoes_cliente')
+        .select('agendamento_id')
+        .eq('barbearia_id', barbeariaId)
+        .eq('telefone', digitos)
+        .not('agendamento_id', 'is', null)
+      lancar(error)
+      return (data ?? [])
+        .map((item) => item.agendamento_id as string | null)
+        .filter((id): id is string => Boolean(id))
     },
 
     async verificarNomeNegocioEmUso(entrada: {

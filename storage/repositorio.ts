@@ -15,6 +15,7 @@ import type {
   StatusSolicitacaoCadastro,
   UsuarioAdmin,
 } from '@/models/tipos'
+import type { AvaliacaoCliente } from '@/utils/avaliacoes'
 import type {
   ConfiguracaoInicial,
   DadosEtapaLocalEquipe,
@@ -45,6 +46,14 @@ export class ErroSlugDuplicado extends Error {
   constructor(mensagem = 'Já existe uma barbearia cadastrada com este slug.') {
     super(mensagem)
     this.name = 'ErroSlugDuplicado'
+  }
+}
+
+/** Lançado quando já existe avaliação para o mesmo agendamento. */
+export class ErroAvaliacaoDuplicada extends Error {
+  constructor(mensagem = 'Este atendimento já foi avaliado.') {
+    super(mensagem)
+    this.name = 'ErroAvaliacaoDuplicada'
   }
 }
 
@@ -124,6 +133,18 @@ export interface Repositorio {
   profissionalPossuiAgendamentos(barbeariaId: string, profissionalId: string): Promise<boolean>
   inserirAgendamento(barbeariaId: string, agendamento: Agendamento): Promise<void>
   atualizarStatus(barbeariaId: string, id: string, status: StatusAgendamento): Promise<void>
+  /**
+   * Atualiza nome e/ou telefone do cliente nos agendamentos (e convites de retorno)
+   * desta barbearia. Usado quando o cadastro muda o celular.
+   */
+  atualizarContatoCliente(
+    barbeariaId: string,
+    entrada: {
+      telefoneAtual: string
+      telefoneNovo: string
+      clienteNome: string
+    },
+  ): Promise<{ agendamentosAtualizados: number }>
 
   // Autenticação administrativa individual por barbearia
   obterUsuarioAdminPorEmail(barbeariaId: string, email: string): Promise<UsuarioAdmin | null>
@@ -165,6 +186,18 @@ export interface Repositorio {
   obterExecucaoAutomacaoWhatsapp(
     tipo: TipoAutomacaoWhatsapp,
   ): Promise<ExecucaoAutomacaoWhatsapp | null>
+
+  // Avaliações de atendimento (cliente → painel)
+  inserirAvaliacao(barbeariaId: string, avaliacao: AvaliacaoCliente): Promise<AvaliacaoCliente>
+  listarAvaliacoes(barbeariaId: string): Promise<AvaliacaoCliente[]>
+  obterAvaliacaoPorAgendamento(
+    barbeariaId: string,
+    agendamentoId: string,
+  ): Promise<AvaliacaoCliente | null>
+  listarIdsAgendamentosAvaliados(
+    barbeariaId: string,
+    telefone: string,
+  ): Promise<string[]>
 
   // Solicitações de cadastro (pendentes de aprovação; não ativam barbearia)
   verificarDuplicidadeCadastro(entrada: {
