@@ -62,17 +62,26 @@ export function Cabecalho() {
 
   const slug = extrairSlugDaRota(caminho)
   const rotas = rotasDaBarbearia(slug)
+  const paginaLegal = caminho === '/privacidade' || caminho === '/termos'
 
   return (
     <header className="border-b border-border bg-background/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-3xl items-center justify-center gap-3 px-4 py-3.5">
-        <Link href={rotas.inicio} className="flex items-center gap-3">
+      <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3.5">
+        <Link href={paginaLegal ? '/para-barbearias' : rotas.inicio} className="flex items-center gap-3">
           <img
             src="/brand/barbergold-logo-horizontal.png"
             alt="BarberGold"
             className="h-9 w-auto object-contain"
           />
         </Link>
+        {paginaLegal ? (
+          <Link
+            href="/para-barbearias"
+            className="font-heading inline-flex shrink-0 items-center rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-semibold text-foreground shadow-sm transition hover:border-brand-gold/40 hover:text-brand-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Voltar ao site
+          </Link>
+        ) : null}
       </div>
     </header>
   )

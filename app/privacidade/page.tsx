@@ -3,73 +3,385 @@ import Link from 'next/link'
 
 export const metadata: Metadata = {
   title: 'Política de Privacidade | BarberGold Gestão Inteligente',
-  description: 'Saiba como a BARBERGOLD trata seus dados pessoais na plataforma.',
+  description:
+    'Política de Privacidade da BarberGold: como tratamos dados de clientes, barbeiros e visitantes no site e na plataforma de agendamento.',
 }
 
-const SECOES: { titulo: string; paragrafos?: string[]; itens?: string[]; paragrafosFinais?: string[] }[] = [
+type Bloco =
+  | { tipo: 'p'; texto: string }
+  | { tipo: 'ul'; itens: string[] }
+  | { tipo: 'ol'; itens: string[] }
+  | { tipo: 'nota'; texto: string }
+
+type Secao = {
+  titulo: string
+  blocos: Bloco[]
+}
+
+const DATA_ATUALIZACAO = '07/12/2026'
+
+const WHATSAPP_ENCARREGADO =
+  process.env.NEXT_PUBLIC_BARBERGOLD_WHATSAPP_COMERCIAL?.replace(/\D/g, '') || '5524998179981'
+
+const LINK_WHATSAPP_ENCARREGADO = `https://wa.me/${WHATSAPP_ENCARREGADO}?text=${encodeURIComponent(
+  'Olá! Gostaria de falar com o encarregado de privacidade da BarberGold.',
+)}`
+
+const SECOES: Secao[] = [
   {
-    titulo: '1. Quem é responsável',
-    paragrafos: [
-      'Responsável pela BARBERGOLD: Mauricio de Assis Silva',
-      'CPF: 021.162.977-45',
-      'Endereço: Rua Assembleia de Deus, nº 460, Siderlândia, Volta Redonda/RJ',
-      'Contato para assuntos de privacidade: mauriciosilva213@gmail.com',
-      'Plataforma: [XXXXXXXXXX — inserir endereço eletrônico]',
+    titulo: '1. Identificação, abrangência e atualização',
+    blocos: [
+      {
+        tipo: 'p',
+        texto:
+          'Esta Política de Privacidade descreve como a BarberGold Gestão Inteligente (“BarberGold”, “nós”) trata dados pessoais no site institucional, nas páginas públicas de agendamento das barbearias e no painel administrativo da plataforma.',
+      },
+      {
+        tipo: 'p',
+        texto:
+          'Responsável pela BarberGold: Mauricio de Assis Silva · CPF: 021.162.977-45 · Endereço: Rua Assembleia de Deus, nº 460, Siderlândia, Volta Redonda/RJ · Contato de privacidade: mauriciosilva213@gmail.com.',
+      },
+      {
+        tipo: 'p',
+        texto:
+          'Abrangência: uso do site comercial (incluindo /para-barbearias, /cadastro, /planos e /entrar), páginas de clientes e agendamento (/ e /b/[slug]), painel administrativo da barbearia, recursos de comunicação e o assistente virtual Maria, quando habilitados.',
+      },
+      {
+        tipo: 'p',
+        texto: `Última atualização: ${DATA_ATUALIZACAO}. Endereço eletrônico oficial da política vigente: [PREENCHER — URL pública definitiva, ex.: https://seudominio.com/privacidade].`,
+      },
+      {
+        tipo: 'nota',
+        texto:
+          'Este texto é informativo e não constitui parecer jurídico nem garantia de conformidade. A BarberGold deve validá-lo com assessoria jurídica antes da publicação definitiva.',
+      },
     ],
   },
   {
-    titulo: '2. Quais dados podemos tratar',
-    paragrafos: ['Conforme as funções utilizadas, podemos tratar:'],
-    itens: [
-      'dados de cadastro e contato, como nome, telefone e e-mail;',
-      'informações sobre agendamentos, serviços escolhidos, horários e estabelecimento ou profissional selecionado;',
-      'mensagens e solicitações enviadas à BARBERGOLD;',
-      'dados técnicos de acesso, como endereço IP, tipo de dispositivo, navegador, registros de uso e, se utilizados, cookies.',
-    ],
-    paragrafosFinais: [
-      'Forneça apenas informações necessárias para usar a plataforma. Não envie dados sensíveis em campos de texto livre, salvo quando forem solicitados e houver uma finalidade adequada.',
-    ],
-  },
-  {
-    titulo: '3. Para que usamos os dados',
-    paragrafos: [
-      'Podemos usar os dados para criar e administrar contas, organizar agendamentos, permitir a comunicação entre clientes e estabelecimentos, prestar suporte, manter a segurança, prevenir fraudes, cumprir obrigações legais e melhorar a plataforma.',
-      'Mensagens promocionais serão enviadas quando permitido. Você poderá solicitar que deixemos de enviá-las.',
-    ],
-  },
-  {
-    titulo: '4. Compartilhamento',
-    paragrafos: [
-      'Os dados poderão ser compartilhados, conforme necessário, com o estabelecimento ou profissional relacionado ao agendamento, fornecedores que apoiem a operação da plataforma — como hospedagem, comunicação ou pagamentos, se esses recursos forem utilizados — e autoridades quando exigido por lei.',
-      'Esses terceiros devem tratar os dados de acordo com suas responsabilidades e a legislação aplicável. Sites e serviços externos acessados por links próprios têm políticas de privacidade independentes.',
+    titulo: '2. Quem decide e quem processa os dados',
+    blocos: [
+      {
+        tipo: 'p',
+        texto:
+          'Em regra, a BarberGold atua como controladora dos dados tratados para operar a plataforma (contas administrativas, infraestrutura, suporte, site institucional e assistente virtual da marca).',
+      },
+      {
+        tipo: 'p',
+        texto:
+          'Cada barbearia/estabelecimento que utiliza a plataforma pode ser controladora dos dados dos próprios clientes e da equipe, no contexto de agendamentos, cadastro e atendimento do negócio. A BarberGold pode processar esses dados para viabilizar o serviço contratado.',
+      },
+      {
+        tipo: 'p',
+        texto:
+          'Prestadores que processam dados em nome da BarberGold ou da barbearia (hospedagem, e-mail, mensageria, analytics ou IA) devem ser tratados conforme o papel efetivo no fluxo — controlador, operador ou outro — e não são automaticamente “operadores” só por constarem nesta política.',
+      },
+      {
+        tipo: 'p',
+        texto:
+          'Lista detalhada de prestadores, contratos e papéis jurídicos: [PREENCHER — confirmar papel de cada fornecedor e documentação correspondente].',
+      },
     ],
   },
   {
-    titulo: '5. Cookies e armazenamento',
-    paragrafos: [
-      'A plataforma poderá utilizar cookies ou tecnologias semelhantes para permitir seu funcionamento, lembrar preferências e compreender o uso do serviço. Você pode administrar cookies nas configurações do navegador, embora algumas funções possam ser afetadas.',
-      'Guardamos os dados pelo tempo necessário para as finalidades informadas e para cumprir obrigações legais ou proteger direitos. Depois, eles poderão ser excluídos ou mantidos de forma anonimizada, quando aplicável.',
+    titulo: '3. Quais dados podem ser tratados',
+    blocos: [
+      {
+        tipo: 'p',
+        texto:
+          'Tratamos apenas os dados necessários às finalidades abaixo. As categorias dependem do perfil e dos recursos realmente usados.',
+      },
+      {
+        tipo: 'p',
+        texto: 'Clientes (agendamento e consulta de horários):',
+      },
+      {
+        tipo: 'ul',
+        itens: [
+          'nome e telefone informados no agendamento ou na consulta;',
+          'serviço(s), profissional, data, horário, duração e observações do agendamento;',
+          'status do atendimento (ex.: agendado, concluído, cancelado), quando registrado;',
+          'avaliações de atendimento, se o recurso estiver habilitado e for utilizado;',
+          'foto do cliente, se o estabelecimento ou o próprio cliente cadastrar esse recurso no painel;',
+          'demais dados de cadastro local do cliente no painel (ex.: e-mail, etiquetas, observações), quando preenchidos pela barbearia.',
+        ],
+      },
+      {
+        tipo: 'p',
+        texto: 'Barbeiros, equipe e administradores:',
+      },
+      {
+        tipo: 'ul',
+        itens: [
+          'nome, e-mail, senha (armazenada de forma criptografada/hash) e papel (ex.: dono, gerente);',
+          'dados de profissionais da agenda (nome, status ativo/inativo) e metadados opcionais cadastrados no painel (especialidade, telefone, e-mail, admissão, acesso);',
+          'configurações do negócio (nome, subtítulo, telefone de contato, endereço, expediente, serviços e preços);',
+          'dados de onboarding/cadastro da barbearia (nome do responsável, e-mail, telefone, nome do negócio e demais campos do formulário), quando houver solicitação de cadastro.',
+        ],
+      },
+      {
+        tipo: 'p',
+        texto: 'Visitantes do site e do assistente virtual Maria:',
+      },
+      {
+        tipo: 'ul',
+        itens: [
+          'mensagens digitadas no chat e respostas geradas;',
+          'dados fornecidos no fluxo de qualificação (nome, nome da barbearia, WhatsApp com DDD, cidade e aceite de contato/política), quando o visitante os informar;',
+          'dados técnicos de navegação necessários ao funcionamento do site (ex.: logs de servidor e, em produção, métricas do Vercel Analytics), conforme configuração do ambiente.',
+        ],
+      },
+      {
+        tipo: 'p',
+        texto:
+          'Não solicite dados sensíveis em campos livres. Se algum dado sensível for enviado espontaneamente, a BarberGold e a barbearia devem avaliar a necessidade de exclusão ou tratamento adequado: [PREENCHER — procedimento interno].',
+      },
     ],
   },
   {
-    titulo: '6. Segurança e transferências',
-    paragrafos: [
-      'Adotamos medidas razoáveis para proteger os dados contra acesso, alteração ou divulgação não autorizados. Nenhum sistema é totalmente livre de riscos; se ocorrer um incidente relevante, serão adotadas as providências cabíveis.',
-      'Se fornecedores utilizados pela BARBERGOLD armazenarem ou tratarem dados fora do Brasil, a transferência deverá observar a legislação aplicável.',
+    titulo: '4. Finalidades e hipóteses legais',
+    blocos: [
+      {
+        tipo: 'p',
+        texto:
+          'As hipóteses abaixo são indicações iniciais com base na LGPD. A hipótese definitiva de cada fluxo deve ser confirmada juridicamente ([PREENCHER]). O consentimento não é tratado como base universal.',
+      },
+      {
+        tipo: 'ul',
+        itens: [
+          'Executar agendamentos, consulta de horários e cadastro do cliente na barbearia — execução de contrato ou procedimentos preliminares (art. 7º, V) e/ou legítimo interesse, conforme o caso ([PREENCHER]).',
+          'Administrar contas de donos/gerentes e painel da barbearia — execução de contrato (art. 7º, V).',
+          'Enviar lembretes e comunicações operacionais sobre horários — execução de contrato / legítimo interesse, quando o recurso estiver habilitado ([PREENCHER]).',
+          'Atendimento comercial e contato via WhatsApp a partir do assistente Maria — consentimento, quando a pessoa aceitar receber contato (art. 7º, I), sem prejuízo de outras bases cabíveis.',
+          'Segurança, prevenção a fraude, auditoria mínima e suporte técnico — legítimo interesse (art. 7º, IX) e/ou cumprimento de obrigação legal, quando aplicável ([PREENCHER]).',
+          'Melhoria do site e métricas agregadas (ex.: analytics em produção) — legítimo interesse e/ou consentimento, conforme a tecnologia e o modo de coleta ([PREENCHER]).',
+          'Cumprimento de obrigações legais e resposta a autoridades — art. 7º, II, quando exigido.',
+        ],
+      },
     ],
   },
   {
-    titulo: '7. Seus direitos e contato',
-    paragrafos: [
-      'Você pode solicitar confirmação do tratamento, acesso, correção, atualização, anonimização, bloqueio ou eliminação de dados, além de informações sobre compartilhamento e, quando aplicável, revogar consentimento. Para isso, escreva para mauriciosilva213@gmail.com. Poderemos pedir informações para confirmar sua identidade e atender à solicitação nos termos da lei.',
+    titulo: '5. WhatsApp, lembretes e comunicações',
+    blocos: [
+      {
+        tipo: 'p',
+        texto:
+          'A plataforma possui recursos relacionados a WhatsApp e lembretes de retorno/agendamento. A ativação efetiva depende de configuração da barbearia e de integrações habilitadas no ambiente.',
+      },
+      {
+        tipo: 'ul',
+        itens: [
+          'Lembretes e mensagens operacionais podem usar telefone informado no agendamento ou no cadastro.',
+          'No assistente Maria, o visitante pode informar WhatsApp para contato da equipe comercial BarberGold, após o fluxo de perguntas e o aceite desta política.',
+          'Mensagens promocionais ou de divulgação só devem ser enviadas quando houver base legal adequada e mecanismo de opt-out/controle disponível.',
+        ],
+      },
+      {
+        tipo: 'p',
+        texto:
+          'Como a pessoa controla mensagens de divulgação: [PREENCHER — descrever canal de opt-out, palavras-chave, painel ou contato]. Enquanto isso, o titular pode solicitar interrupção pelo e-mail de privacidade ou pelos canais oficiais da BarberGold/barbearia.',
+      },
+      {
+        tipo: 'p',
+        texto:
+          'Provedor de mensageria utilizado, retenção de logs de envio e papéis jurídicos: [PREENCHER].',
+      },
     ],
   },
   {
-    titulo: '8. Atualizações',
-    paragrafos: [
-      'Esta Política poderá ser atualizada. A versão vigente ficará disponível em [XXXXXXXXXX — inserir endereço eletrônico]. Alterações relevantes poderão ser comunicadas pelos canais da plataforma.',
+    titulo: '6. Assistente virtual com inteligência artificial (Maria)',
+    blocos: [
+      {
+        tipo: 'p',
+        texto:
+          'O assistente virtual Maria é um recurso automatizado disponibilizado no site da BarberGold. Ele se identifica como assistente da equipe BarberGold e pode ajudar com dúvidas sobre a plataforma ou, nas páginas da barbearia, com informações cadastradas (serviços, preços, expediente, endereço e telefone de contato), sem confirmar vagas inventadas nem concluir agendamentos pelo chat.',
+      },
+      {
+        tipo: 'ul',
+        itens: [
+          'Dados que a pessoa pode inserir: mensagens de texto e, no fluxo comercial, nome, nome da barbearia, WhatsApp, cidade e aceite de contato/política.',
+          'Finalidade: atendimento inicial, qualificação de leads e orientação com base em informações autorizadas/cadastradas.',
+          'Quando configurada chave de modelo de linguagem (ex.: OpenAI ou provedor compatível), as mensagens podem ser enviadas a esse fornecedor para gerar a resposta. Sem essa configuração, a plataforma pode responder por regras locais a partir do contexto cadastrado.',
+          'Fornecedor de IA, localização do tratamento, retenção no provedor e eventual uso para melhoria do modelo: [PREENCHER — confirmar contrato, DPA e política do fornecedor].',
+          'Prazo de retenção das conversas na BarberGold: [PREENCHER — hoje o chat no navegador é predominantemente local à sessão; confirmar se há gravação em servidor/banco].',
+          'Atendimento humano: a pessoa pode solicitar falar com a equipe pelos canais oficiais (e-mail/WhatsApp comercial) ou após o fluxo de qualificação.',
+        ],
+      },
+      {
+        tipo: 'nota',
+        texto:
+          'Pendências do assistente: confirmar se leads (nome, barbearia, WhatsApp, cidade, aceite) são persistidos em banco/CRM; quais operadores de IA estão em uso em produção; e se há gravação de histórico no servidor.',
+      },
     ],
   },
+  {
+    titulo: '7. Cookies, armazenamento local e tecnologias semelhantes',
+    blocos: [
+      {
+        tipo: 'p',
+        texto:
+          'O site e o painel utilizam tecnologias de armazenamento no navegador necessárias ao funcionamento, tais como:',
+      },
+      {
+        tipo: 'ul',
+        itens: [
+          'cookies/sessão de autenticação administrativa e de plataforma (proteção da sessão);',
+          'sessionStorage/localStorage para preferências de interface, avisos dispensados, dados operacionais do painel (ex.: estoque, metadados de equipe, perfil de “Meu negócio”, estado do assistente Maria na sessão) e recursos equivalentes;',
+          'Vercel Analytics em ambiente de produção, para métricas de uso do site.',
+        ],
+      },
+      {
+        tipo: 'p',
+        texto:
+          'Controles: o usuário pode limpar dados do navegador, bloquear cookies nas configurações do aparelho/navegador e encerrar sessões fazendo logout. Algumas funções do painel podem deixar de funcionar sem armazenamento local.',
+      },
+      {
+        tipo: 'p',
+        texto:
+          'Banner de cookies / CMP e inventário completo de cookies de terceiros: [PREENCHER — confirmar se haverá banner e lista detalhada].',
+      },
+    ],
+  },
+  {
+    titulo: '8. Compartilhamento com prestadores e transferências',
+    blocos: [
+      {
+        tipo: 'p',
+        texto:
+          'Podemos compartilhar dados com prestadores estritamente necessários à operação, por exemplo:',
+      },
+      {
+        tipo: 'ul',
+        itens: [
+          'hospedagem e banco de dados (ex.: infraestrutura Supabase / provedor de cloud utilizado);',
+          'envio de e-mails transacionais (ex.: Resend ou SMTP configurado);',
+          'hospedagem/front da aplicação (ex.: Vercel) e analytics de produção;',
+          'mensageria WhatsApp, quando a integração estiver ativa;',
+          'fornecedor de IA, quando a chave de modelo estiver configurada;',
+          'processamento de pagamentos Pix/assinatura, quando o fluxo correspondente estiver em uso;',
+          'a barbearia e seus administradores/profissionais, para execução do atendimento agendado.',
+        ],
+      },
+      {
+        tipo: 'p',
+        texto:
+          'Autoridades públicas poderão receber dados quando houver obrigação legal ou ordem válida.',
+      },
+      {
+        tipo: 'p',
+        texto:
+          'Transferência internacional: se algum prestador armazenar ou processar dados fora do Brasil, a BarberGold deverá adotar mecanismo adequado previsto na LGPD. Prestadores com transferência internacional confirmada: [PREENCHER].',
+      },
+    ],
+  },
+  {
+    titulo: '9. Segurança',
+    blocos: [
+      {
+        tipo: 'p',
+        texto:
+          'Adotamos medidas proporcionais ao risco e ao estágio da plataforma, incluindo, quando aplicável: acesso administrativo autenticado, senhas armazenadas com hash, uso de chaves de serviço no servidor (não expostas no navegador), segregação por barbearia (tenant) e comunicação via HTTPS no ambiente publicado.',
+      },
+      {
+        tipo: 'p',
+        texto:
+          'Nenhum sistema é isento de riscos. Controles adicionais (criptografia em repouso, MFA obrigatório, monitoramento 24×7, testes de invasão periódicos, plano formal de resposta a incidentes): [PREENCHER — descrever apenas o que estiver implementado e verificável].',
+      },
+      {
+        tipo: 'p',
+        texto:
+          'Em caso de incidente de segurança relevante, a BarberGold adotará as providências cabíveis, inclusive comunicação quando exigida pela legislação/ANPD: [PREENCHER — procedimento e prazos internos].',
+      },
+    ],
+  },
+  {
+    titulo: '10. Retenção, correção, anonimização e exclusão',
+    blocos: [
+      {
+        tipo: 'p',
+        texto:
+          'Os dados são mantidos pelo tempo necessário às finalidades informadas, à operação do contrato com a barbearia e ao cumprimento de obrigações legais ou defesa de direitos.',
+      },
+      {
+        tipo: 'ul',
+        itens: [
+          'Dados de agendamento e cadastro de clientes: enquanto necessários à agenda e ao histórico do estabelecimento, salvo solicitação lícita de eliminação ou regra contratual diversa ([PREENCHER — prazo operacional]).',
+          'Contas administrativas: enquanto a conta/barbearia estiver ativa e pelo período adicional exigido por lei ou contrato ([PREENCHER]).',
+          'Leads do assistente Maria: [PREENCHER — confirmar se há persistência e por quanto tempo].',
+          'Logs técnicos e analytics: [PREENCHER — prazo do provedor/hospedagem].',
+        ],
+      },
+      {
+        tipo: 'p',
+        texto:
+          'Correção e atualização podem ser solicitadas pelos canais desta política ou, quando disponível, feitas no próprio painel pela barbearia. A eliminação pode encontrar limites legais (ex.: obrigação de guarda, exercício regular de direitos). Dados poderão ser anonimizados quando a anonimização for tecnicamente adequada.',
+      },
+    ],
+  },
+  {
+    titulo: '11. Direitos dos titulares (LGPD)',
+    blocos: [
+      {
+        tipo: 'p',
+        texto:
+          'Nos termos da LGPD, você pode solicitar, entre outros: confirmação da existência de tratamento; acesso; correção de dados incompletos, inexatos ou desatualizados; anonimização, bloqueio ou eliminação de dados desnecessários ou excessivos; portabilidade, quando aplicável; informação sobre compartilhamentos; informação sobre a possibilidade de não consentir e consequências; revogação do consentimento.',
+      },
+      {
+        tipo: 'p',
+        texto:
+          'Canal prático: mauriciosilva213@gmail.com (assunto “Privacidade / LGPD”). Poderemos solicitar dados para confirmar a identidade do solicitante. Alguns pedidos podem ser limitados ou recusados nas hipóteses legais (ex.: guarda obrigatória, segredo de negócio, dados de terceiros).',
+      },
+      {
+        tipo: 'p',
+        texto:
+          'Encarregado (DPO) formalmente designado e canal exclusivo: [PREENCHER — nome/contato do encarregado, se houver].',
+      },
+    ],
+  },
+  {
+    titulo: '12. Crianças e adolescentes',
+    blocos: [
+      {
+        tipo: 'p',
+        texto:
+          'A plataforma é voltada a estabelecimentos de beleza/barbearia e a usuários com capacidade para contratar ou ser representados adequadamente. Não direcionamos o serviço, de forma deliberada, à coleta de dados de crianças.',
+      },
+      {
+        tipo: 'p',
+        texto:
+          'Se um responsável legal utilizar a plataforma para agendar atendimento de menor, deve fornecer apenas dados necessários e garantir a legitimidade do cadastro. Tratamento específico de dados de crianças e adolescentes e fluxos de consentimento parental: [PREENCHER — confirmar se há serviços voltados a menores e a regra operacional].',
+      },
+    ],
+  },
+  {
+    titulo: '13. Alterações, contato e canal de privacidade',
+    blocos: [
+      {
+        tipo: 'p',
+        texto:
+          'Esta Política pode ser atualizada para refletir mudanças legais, operacionais ou de produto. A versão vigente permanece publicada em /privacidade (e na URL definitiva quando preenchida). Alterações relevantes poderão ser comunicadas pelos canais da plataforma, quando adequado.',
+      },
+      {
+        tipo: 'p',
+        texto:
+          'Contato BarberGold / privacidade: mauriciosilva213@gmail.com · WhatsApp comercial: [PREENCHER — número oficial publicado] · Endereço: Rua Assembleia de Deus, nº 460, Siderlândia, Volta Redonda/RJ.',
+      },
+    ],
+  },
+]
+
+const PENDENCIAS = [
+  'URL pública definitiva da política e do site.',
+  'Papel jurídico (controlador/operador) de cada prestador e contratos/DPA.',
+  'Hipótese legal definitiva de cada finalidade (especialmente lembretes, analytics e leads).',
+  'Provedor de WhatsApp/mensageria, opt-out de divulgação e retenção de logs.',
+  'Persistência de conversas/leads do assistente Maria e uso dos dados pelo fornecedor de IA.',
+  'Inventário de cookies/terceiros e eventual banner de consentimento.',
+  'Transferências internacionais confirmadas e mecanismo LGPD adotado.',
+  'Controles de segurança adicionais realmente implementados e plano de incidentes.',
+  'Prazos de retenção operacionais por categoria de dado.',
+  'Designação e contato do encarregado (DPO), se aplicável.',
+  'Política específica para atendimento de menores, se o serviço for oferecido.',
+  'Número oficial de WhatsApp comercial a publicar nesta política.',
 ]
 
 export default function PaginaPoliticaDePrivacidade() {
@@ -78,17 +390,24 @@ export default function PaginaPoliticaDePrivacidade() {
       <article className="flex flex-col">
         <header className="px-4 py-10 sm:px-6 lg:px-8">
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
-            <Link href="/cadastro" className="w-fit text-xs text-brand-gold hover:underline">
-              ← Voltar para o cadastro
-            </Link>
+            <div className="flex flex-wrap gap-3 text-xs">
+              <Link href="/cadastro" className="w-fit text-brand-gold hover:underline">
+                ← Voltar para o cadastro
+              </Link>
+              <Link href="/para-barbearias" className="w-fit text-muted-foreground hover:text-brand-gold hover:underline">
+                Página BarberGold
+              </Link>
+            </div>
             <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               Política de Privacidade
             </h1>
-            <p className="text-xs text-muted-foreground">Atualizada em 04/12/2026</p>
+            <p className="text-xs text-muted-foreground">Atualizada em {DATA_ATUALIZACAO}</p>
             <p className="pt-2 text-sm leading-relaxed text-muted-foreground">
-              A BARBERGOLD respeita a sua privacidade. Esta Política explica quais dados pessoais
-              podem ser tratados quando você usa a plataforma, para que são utilizados e como você
-              pode exercer seus direitos, conforme a Lei Geral de Proteção de Dados Pessoais (LGPD).
+              A BarberGold respeita a sua privacidade. Este documento explica quais dados pessoais
+              podem ser tratados no site e na plataforma de agendamento, para quais finalidades,
+              com quem podem ser compartilhados e como exercer seus direitos, conforme a Lei Geral
+              de Proteção de Dados Pessoais (LGPD) e as orientações da ANPD. Não é parecer jurídico
+              nem garantia de conformidade.
             </p>
           </div>
         </header>
@@ -104,42 +423,135 @@ export default function PaginaPoliticaDePrivacidade() {
                   : 'bg-background px-4 py-8 sm:px-6 lg:px-8'
               }
             >
-              <div className="mx-auto flex w-full max-w-3xl flex-col gap-2.5">
+              <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
                 <h2 className="font-heading text-lg font-semibold text-foreground">
                   {secao.titulo}
                 </h2>
-                {secao.paragrafos?.map((paragrafo) => (
-                  <p key={paragrafo} className="text-sm leading-relaxed text-muted-foreground">
-                    {paragrafo}
-                  </p>
-                ))}
-                {secao.itens ? (
-                  <ul className="ml-5 list-disc space-y-1 text-sm leading-relaxed text-muted-foreground">
-                    {secao.itens.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-                ) : null}
-                {secao.paragrafosFinais?.map((paragrafo) => (
-                  <p key={paragrafo} className="text-sm leading-relaxed text-muted-foreground">
-                    {paragrafo}
-                  </p>
-                ))}
+                {secao.blocos.map((bloco, blocoIndice) => {
+                  if (bloco.tipo === 'p') {
+                    return (
+                      <p
+                        key={`${secao.titulo}-p-${blocoIndice}`}
+                        className="text-sm leading-relaxed text-muted-foreground"
+                      >
+                        {bloco.texto}
+                      </p>
+                    )
+                  }
+                  if (bloco.tipo === 'nota') {
+                    return (
+                      <p
+                        key={`${secao.titulo}-nota-${blocoIndice}`}
+                        className="rounded-lg border border-brand-gold/25 bg-brand-gold/10 px-3 py-2 text-sm leading-relaxed text-foreground"
+                      >
+                        {bloco.texto}
+                      </p>
+                    )
+                  }
+                  if (bloco.tipo === 'ol') {
+                    return (
+                      <ol
+                        key={`${secao.titulo}-ol-${blocoIndice}`}
+                        className="ml-5 list-decimal space-y-1 text-sm leading-relaxed text-muted-foreground"
+                      >
+                        {bloco.itens.map((item) => (
+                          <li key={item}>{item}</li>
+                        ))}
+                      </ol>
+                    )
+                  }
+                  return (
+                    <ul
+                      key={`${secao.titulo}-ul-${blocoIndice}`}
+                      className="ml-5 list-disc space-y-1 text-sm leading-relaxed text-muted-foreground"
+                    >
+                      {bloco.itens.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  )
+                })}
               </div>
             </section>
           )
         })}
 
-        <footer className="border-t border-border px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-3 text-center">
-            <img
-              src="/brand/the-barber-co-logo.jpg"
-              alt="Logo da plataforma"
-              className="h-16 w-16 rounded-full object-cover"
-            />
-            <p className="font-heading text-sm font-semibold tracking-tight text-foreground">
-              BarberGold Gestão Inteligente
+        <section className="border-y border-border/50 bg-card/70 px-4 py-8 sm:px-6 lg:px-8">
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
+            <h2 className="font-heading text-lg font-semibold text-foreground">
+              Informações que a BarberGold precisa confirmar antes de publicar
+            </h2>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Itens marcados com [PREENCHER] e decisões operacionais pendentes:
             </p>
+            <ol className="ml-5 list-decimal space-y-1.5 text-sm leading-relaxed text-muted-foreground">
+              {PENDENCIAS.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <footer className="border-t border-border px-3 py-4 sm:px-4">
+          <div className="flex flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-3 text-left">
+              <img
+                src="/brand/barbergold-icon.png"
+                alt="BarberGold"
+                className="h-16 w-16 shrink-0 rounded-full object-cover"
+              />
+              <div className="flex min-w-0 flex-col gap-1">
+                <p className="font-heading text-sm font-semibold tracking-tight text-foreground">
+                  BarberGold Gestão Inteligente
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Todos os direitos reservados. © 2026 BarberGold.
+                </p>
+              </div>
+            </div>
+
+            <a
+              href={LINK_WHATSAPP_ENCARREGADO}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-heading inline-flex shrink-0 items-center justify-center gap-2 self-center rounded-full bg-brand-gold px-4 py-2.5 text-xs font-bold tracking-wide text-[#111] uppercase shadow-sm transition hover:bg-brand-gold-metallic focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                className="size-4 fill-none stroke-current stroke-2"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M16.72 13.06c-.28-.14-1.64-.81-1.9-.9-.25-.1-.44-.14-.62.14-.18.27-.71.9-.87 1.08-.16.18-.32.2-.6.07-.28-.14-1.17-.43-2.23-1.37-.82-.73-1.38-1.64-1.54-1.92-.16-.27-.02-.42.12-.56.13-.12.28-.32.42-.48.14-.16.18-.27.28-.45.09-.18.05-.34-.02-.48-.07-.14-.62-1.5-.85-2.05-.22-.53-.45-.46-.62-.47h-.53c-.18 0-.48.07-.73.34-.25.27-.96.94-.96 2.3s.98 2.66 1.12 2.84c.14.18 1.93 2.95 4.67 4.14.65.28 1.16.45 1.56.57.65.2 1.25.18 1.72.11.52-.08 1.64-.67 1.87-1.32.23-.65.23-1.2.16-1.32-.07-.11-.25-.18-.53-.32Z"
+                />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M20.52 3.48A11.86 11.86 0 0 0 12.05 1C5.96 1 1.02 5.94 1.02 12.03c0 1.95.51 3.85 1.48 5.53L1 23l5.6-1.47a11.97 11.97 0 0 0 5.45 1.39h.01c6.09 0 11.03-4.94 11.03-11.03 0-2.94-1.15-5.71-3.57-7.41Z"
+                />
+              </svg>
+              Falar com o encarregado
+            </a>
+
+            <nav
+              aria-label="Rodapé"
+              className="flex shrink-0 flex-row items-center justify-end gap-3 text-sm font-medium"
+            >
+              <Link href="/termos" className="text-muted-foreground hover:text-brand-gold hover:underline">
+                Termos de Uso
+              </Link>
+              <span aria-hidden="true" className="font-bold text-muted-foreground/70">
+                ·
+              </span>
+              <Link
+                href="/para-barbearias"
+                className="text-muted-foreground hover:text-brand-gold hover:underline"
+              >
+                Home
+              </Link>
+            </nav>
           </div>
         </footer>
       </article>

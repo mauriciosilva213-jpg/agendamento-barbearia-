@@ -2,6 +2,7 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Inter, Montserrat } from 'next/font/google'
 
+import { AssistenteBarberGold } from '@/components/assistente-barbergold'
 import { Cabecalho } from '@/components/cabecalho'
 import './globals.css'
 
@@ -54,6 +55,7 @@ export default function RootLayout({
       <body className="font-sans antialiased">
         <Cabecalho />
         {children}
+        <AssistenteBarberGold />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
