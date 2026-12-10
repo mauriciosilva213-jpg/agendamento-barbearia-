@@ -128,11 +128,36 @@ export default function PaginaPlanos() {
           })}
         </section>
 
-        <p className="mx-auto max-w-3xl text-center text-xs leading-relaxed text-muted-foreground">
-          <strong className="font-semibold text-foreground">Observação:</strong> as cotas do Pro e
-          Premium contam mensagens automáticas; lembretes manuais não consomem a cota. O Premium
-          inclui painel fiscal e histórico — emissão automática só com integração ativa.
-        </p>
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+          <p className="text-center text-xs leading-relaxed text-muted-foreground sm:text-left">
+            <strong className="font-semibold text-foreground">Observação:</strong> as cotas do Pro e
+            Premium contam mensagens automáticas; lembretes manuais não consomem a cota. O Premium
+            inclui painel fiscal e histórico — emissão automática só com integração ativa.
+          </p>
+
+          <section
+            id="tarifas-whatsapp"
+            aria-labelledby="titulo-tarifas-whatsapp"
+            className="rounded-2xl border border-border bg-surface-subtle/80 px-4 py-5 sm:px-5 sm:py-6"
+          >
+            <h2
+              id="titulo-tarifas-whatsapp"
+              className="font-heading text-sm font-bold tracking-tight text-foreground sm:text-base"
+            >
+              Tarifas do WhatsApp
+            </h2>
+            <p className="mt-3 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              A barbearia deverá conectar sua própria conta do WhatsApp Business Platform (Meta) e
+              cadastrar uma forma de pagamento válida na Meta. As tarifas cobradas pela Meta pelo
+              envio de mensagens são de responsabilidade da barbearia e serão pagas diretamente à
+              Meta, separadamente da assinatura do BarberGold. A cobrança da Meta pode variar
+              conforme a categoria da mensagem, o país do destinatário e as tarifas vigentes. A Meta
+              cobra mensagens entregues de acordo com sua tabela atual. O BarberGold informa a
+              quantidade de mensagens incluída no plano, mas não recebe nem define as tarifas
+              cobradas pela Meta.
+            </p>
+          </section>
+        </div>
 
         <footer className="flex flex-wrap items-center justify-center gap-4 text-xs text-muted-foreground">
           <Link href="/para-barbearias" className="hover:text-foreground hover:underline">
