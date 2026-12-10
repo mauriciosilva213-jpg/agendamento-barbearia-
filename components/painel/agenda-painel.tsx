@@ -20,6 +20,8 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { listarConfirmacoesWhatsappAdmin } from '@/app/acoes'
+import { VendaProdutoDialog } from '@/components/painel/venda-produto-dialog'
 import { Button } from '@/components/ui/button'
 import { classeCampo } from '@/components/ui-app'
 import { chaveStorageDaBarbearia } from '@/lib/tenant'
@@ -31,6 +33,12 @@ import type {
   Profissional,
   StatusAgendamento,
 } from '@/models/tipos'
+import {
+  compartilharTexto,
+  linkWhatsAppComTexto,
+  textoHorariosLivres,
+} from '@/utils/divulgacao'
+import { montarLinhasHorariosLivres } from '@/utils/horarios-livres-divulgacao'
 import {
   dataLocal,
   dataParaDate,
@@ -113,8 +121,18 @@ function statusCorBloco(status: StatusAgendamento): string {
   return 'border-sky-500/40 bg-sky-500/15 text-sky-50'
 }
 
-function casaNoFiltroStatus(item: AgendamentoDetalhado, filtro: FiltroStatusUi): boolean {
+function casaNoFiltroStatus(
+  item: AgendamentoDetalhado,
+  filtro: FiltroStatusUi,
+  confirmadosIds?: Set<string>,
+): boolean {
   if (filtro === 'todos') return true
+  if (filtro === 'a-confirmar') {
+    return item.status === 'Agendado' && !(confirmadosIds?.has(item.id) ?? false)
+  }
+  if (filtro === 'confirmados') {
+    return item.status === 'Agendado' && Boolean(confirmadosIds?.has(item.id))
+  }
   const meta = STATUS_UI.find((s) => s.id === filtro)
   if (!meta?.status) return false
   return item.status === meta.status
@@ -160,6 +178,8 @@ export function AgendaPainel({
   linkAgendamento = '',
   buscaInicial = '',
   barbeariaId = '',
+  barbeariaSlug = '',
+  nomeNegocio = '',
   onConcluir,
   onNovo,
 }: {
@@ -169,6 +189,8 @@ export function AgendaPainel({
   linkAgendamento?: string
   buscaInicial?: string
   barbeariaId?: string
+  barbeariaSlug?: string
+  nomeNegocio?: string
   onConcluir?: (id: string) => void
   onNovo?: (contexto?: { data?: string; horario?: string; profissionalId?: string }) => void
 }) {
@@ -187,7 +209,28 @@ export function AgendaPainel({
   } | null>(null)
   const [bloqueados, setBloqueados] = useState<string[]>([])
   const [avisoSlot, setAvisoSlot] = useState('')
+  const [vendaAberta, setVendaAberta] = useState(false)
+  const [vendaProfissionalId, setVendaProfissionalId] = useState<string | undefined>()
+  const [confirmadosIds, setConfirmadosIds] = useState<Set<string>>(new Set())
   const menuSlotRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!barbeariaSlug) return
+    let cancelado = false
+    void listarConfirmacoesWhatsappAdmin(barbeariaSlug).then((resultado) => {
+      if (cancelado || !resultado.ok) return
+      setConfirmadosIds(
+        new Set(
+          resultado.valor
+            .filter((item) => item.status === 'confirmado')
+            .map((item) => item.agendamentoId),
+        ),
+      )
+    })
+    return () => {
+      cancelado = true
+    }
+  }, [barbeariaSlug, agenda])
 
   const chaveBloqueios = chaveStorageDaBarbearia(CHAVE_HORARIOS_BLOQUEADOS, barbeariaId)
 
@@ -302,7 +345,7 @@ export function AgendaPainel({
       agenda.filter((item) => {
         if (item.data !== diaSelecionado) return false
         if (!idsVisiveis.includes(item.profissionalId)) return false
-        if (!casaNoFiltroStatus(item, statusFiltro)) return false
+        if (!casaNoFiltroStatus(item, statusFiltro, confirmadosIds)) return false
         if (!termo) return true
         const bateNome = item.clienteNome.toLowerCase().includes(termo)
         const bateTel = termoDigitos ? item.telefone.includes(termoDigitos) : false
@@ -310,17 +353,18 @@ export function AgendaPainel({
         const bateServico = item.servicoNome.toLowerCase().includes(termo)
         return bateNome || bateTel || bateCodigo || bateServico
       }),
-    [agenda, diaSelecionado, idsVisiveis, statusFiltro, termo, termoDigitos],
+    [agenda, diaSelecionado, idsVisiveis, statusFiltro, termo, termoDigitos, confirmadosIds],
   )
 
   const contagensStatus = useMemo(() => {
     const base = agenda.filter(
       (item) => item.data === diaSelecionado && idsVisiveis.includes(item.profissionalId),
     )
+    const agendados = base.filter((i) => i.status === 'Agendado')
     const mapa: Record<FiltroStatusUi, number> = {
       todos: base.length,
-      'a-confirmar': 0,
-      confirmados: base.filter((i) => i.status === 'Agendado').length,
+      'a-confirmar': agendados.filter((i) => !confirmadosIds.has(i.id)).length,
+      confirmados: agendados.filter((i) => confirmadosIds.has(i.id)).length,
       'em-andamento': 0,
       contas: 0,
       concluidos: base.filter((i) => i.status === 'Concluído').length,
@@ -328,7 +372,7 @@ export function AgendaPainel({
       cancelados: base.filter((i) => i.status === 'Cancelado').length,
     }
     return mapa
-  }, [agenda, diaSelecionado, idsVisiveis])
+  }, [agenda, diaSelecionado, idsVisiveis, confirmadosIds])
 
   const proximos30 = useMemo(() => {
     const limite = somarDiasIso(hojeIso, 30)
@@ -379,6 +423,36 @@ export function AgendaPainel({
     } catch {
       // ignora
     }
+  }
+
+  async function divulgarHorariosLivres() {
+    if (!linkAgendamento) return
+    const linhas = montarLinhasHorariosLivres({
+      agenda,
+      profissionais,
+      expediente,
+      aPartirDe: diaSelecionado,
+    })
+    const texto = textoHorariosLivres({
+      nomeNegocio,
+      link: linkAgendamento,
+      linhas,
+    })
+    const resultado = await compartilharTexto({
+      titulo: nomeNegocio || 'Horários livres',
+      texto,
+      url: linkAgendamento,
+    })
+    if (resultado === 'falhou') {
+      window.open(linkWhatsAppComTexto(texto), '_blank', 'noopener,noreferrer')
+    }
+    setLinkCopiado(true)
+    setAvisoSlot(
+      linhas.length > 0
+        ? 'Mensagem com horários livres pronta para divulgar.'
+        : 'Sem horários livres próximos — divulgamos o link da agenda.',
+    )
+    window.setTimeout(() => setLinkCopiado(false), 2500)
   }
 
   return (
@@ -482,11 +556,11 @@ export function AgendaPainel({
               variant="outline"
               size="sm"
               className="h-9"
-              onClick={copiarLink}
+              onClick={() => void divulgarHorariosLivres()}
               disabled={!linkAgendamento}
             >
               <Share2 className="h-3.5 w-3.5" />
-              {linkCopiado ? 'Link copiado' : 'Divulgar horários livres'}
+              {linkCopiado ? 'Pronto para divulgar' : 'Divulgar horários livres'}
             </Button>
             <Button
               type="button"
@@ -696,7 +770,12 @@ export function AgendaPainel({
                 </a>
               </>
             ) : null}
-            <Button type="button" size="sm" onClick={copiarLink} disabled={!linkAgendamento}>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => void divulgarHorariosLivres()}
+              disabled={!linkAgendamento}
+            >
               <Share2 className="h-3.5 w-3.5" />
               Divulgar horários livres
             </Button>
@@ -871,7 +950,8 @@ export function AgendaPainel({
                                   role="menuitem"
                                   className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                   onClick={() => {
-                                    setAvisoSlot('Venda de produtos em breve neste atalho.')
+                                    setVendaProfissionalId(profissionalId || undefined)
+                                    setVendaAberta(true)
                                     setSlotMenu(null)
                                   }}
                                 >
@@ -956,6 +1036,15 @@ export function AgendaPainel({
           )}
         </div>
       )}
+
+      <VendaProdutoDialog
+        aberto={vendaAberta}
+        barbeariaId={barbeariaId}
+        profissionais={profissionais}
+        profissionalIdInicial={vendaProfissionalId}
+        onFechar={() => setVendaAberta(false)}
+        onVendido={(mensagem) => setAvisoSlot(mensagem)}
+      />
     </div>
   )
 }

@@ -12,7 +12,7 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 type StatusOferta = 'Disponível' | 'Em desenvolvimento' | 'Planejada'
 
@@ -62,8 +62,9 @@ const OFERTAS_SOLUCOES: OfertaSolucao[] = [
     imagemAlt: 'Cabeleireira realizando escova em cliente em salão de beleza moderno',
     beneficios: [
       { nome: 'Gestão de agenda online', status: 'Disponível' },
-      { nome: 'Pagamento automático de comissões', status: 'Planejada' },
-      { nome: 'Fluxo de caixa automatizado', status: 'Planejada' },
+      { nome: 'Cálculo e repasse de comissões (sem Pix automático)', status: 'Disponível' },
+      { nome: 'Pagamento automático de comissões via Pix/TED', status: 'Planejada' },
+      { nome: 'Fluxo de caixa automatizado', status: 'Disponível' },
     ],
   },
   {
@@ -75,12 +76,13 @@ const OFERTAS_SOLUCOES: OfertaSolucao[] = [
     status: 'Disponível',
     icone: ShieldCheck,
     imagem: '/brand/painel-admin-barbergold.jpg',
-    imagemAlt: 'Gestor operando o painel administrativo BarberGold',
+    imagemAlt: 'Gestora acompanhando a agenda no painel administrativo BarberGold',
     beneficios: [
       { nome: 'Painel administrativo com agenda e status de atendimentos', status: 'Disponível' },
       { nome: 'Cadastro de serviços, preços, durações e expediente semanal', status: 'Disponível' },
       { nome: 'Gestão centralizada de barbearias e auditoria na plataforma', status: 'Disponível' },
-      { nome: 'Relatórios financeiros avançados e fechamento de caixa', status: 'Planejada' },
+      { nome: 'Relatórios financeiros avançados, fechamento de caixa e PDF', status: 'Disponível' },
+      { nome: 'Acessos Gestor, Recepção e Profissional', status: 'Disponível' },
     ],
   },
   {
@@ -96,7 +98,8 @@ const OFERTAS_SOLUCOES: OfertaSolucao[] = [
     beneficios: [
       { nome: 'Cadastro, ativação e organização de profissionais', status: 'Disponível' },
       { nome: 'Agenda individual por profissional sem sobreposição', status: 'Disponível' },
-      { nome: 'Cálculo de comissões e repasses por profissional', status: 'Planejada' },
+      { nome: 'Cálculo de comissões e repasses por profissional', status: 'Disponível' },
+      { nome: 'Acessos separados Gestor / Recepção / Profissional', status: 'Disponível' },
     ],
   },
   {
@@ -116,7 +119,7 @@ const OFERTAS_SOLUCOES: OfertaSolucao[] = [
       },
       {
         nome: 'Divulgue sua página de agendamento nas redes sociais e pelo WhatsApp',
-        status: 'Planejada',
+        status: 'Disponível',
       },
       {
         nome: 'O cliente acessa seus serviços, profissionais e horários disponíveis pela página',
@@ -129,18 +132,21 @@ const OFERTAS_SOLUCOES: OfertaSolucao[] = [
     etapa: 'Atendimento e retenção',
     titulo: 'Lembretes via WhatsApp',
     descricao:
-      'Notificações automáticas para reduzir faltas, com controle de envio por barbearia e proteção contra disparos duplicados.',
-    status: 'Em desenvolvimento',
+      'Notificações automáticas para reduzir faltas, com controle de envio por barbearia. Confirmação na conversa entra em produção quando a Meta API estiver integrada.',
+    status: 'Disponível',
     icone: MessageSquare,
     imagem: '/brand/lembretes-whatsapp-barbergold.jpg',
     imagemAlt: 'Cliente sorridente consultando mensagem de lembrete no celular na cadeira da barbearia',
     beneficios: [
       {
         nome: 'Lembretes automáticos via WhatsApp (ativação controlada por barbearia)',
-        status: 'Em desenvolvimento',
+        status: 'Disponível',
       },
-      { nome: 'Confirmação e remarcação automática por conversa', status: 'Planejada' },
-      { nome: 'Pesquisa de satisfação após o atendimento', status: 'Planejada' },
+      {
+        nome: 'Confirmação e remarcação automática por conversa (quando integrado à Meta)',
+        status: 'Disponível',
+      },
+      { nome: 'Pesquisa de satisfação após o atendimento', status: 'Disponível' },
     ],
   },
   {
@@ -154,12 +160,12 @@ const OFERTAS_SOLUCOES: OfertaSolucao[] = [
     imagem: '/brand/fidelizacao-financeiro-barbergold.jpg',
     imagemAlt: 'Barbeiro analisando painel de fidelidade, assinaturas e indicadores financeiros em tablet',
     beneficios: [
-      { nome: 'Programa de fidelidade e benefícios recorrentes', status: 'Planejada' },
+      { nome: 'Programa de fidelidade e benefícios recorrentes', status: 'Disponível' },
       { nome: 'Clube de assinaturas mensais para clientes da barbearia', status: 'Planejada' },
     ],
   },
   {
-    id: 'barbearia',
+    id: 'segmento-barbearia',
     etapa: 'Segmento',
     titulo: 'Barbearia',
     descricao:
@@ -186,6 +192,21 @@ function classeBadgeStatus(status: StatusOferta): string {
   return 'border-border bg-surface-subtle text-text-subtle'
 }
 
+/** Âncoras do menu → card inicial do carrossel. */
+const ANCORA_PARA_INDICE: Record<string, string> = {
+  // Tela principal / seção soluções: sempre Agendamento online
+  '': 'agendamento-online',
+  topo: 'agendamento-online',
+  planos: 'agendamento-online',
+  solucoes: 'agendamento-online',
+  'agendamento-online': 'agendamento-online',
+  'salao-de-beleza': 'salao-de-beleza',
+  // Trio masculino: gestão de profissionais + página da barbearia + lembretes
+  barbearia: 'gestao-equipe',
+}
+
+const HASHES_SEM_ROLAR_SECAO = new Set(['', 'topo', 'planos'])
+
 export function CarrosselSolucoes() {
   const total = OFERTAS_SOLUCOES.length
   const maxIndiceDesktop = Math.max(0, total - 3)
@@ -197,14 +218,49 @@ export function CarrosselSolucoes() {
     setIndiceDesktop((atual) => Math.max(0, Math.min(maxIndiceDesktop, atual + direcao)))
   }
 
-  function rolarParaCardMobile(indice: number) {
+  function rolarParaCardMobile(indice: number, suave = true) {
     const limitado = Math.max(0, Math.min(total - 1, indice))
     setIndiceMobile(limitado)
     const trilho = trilhoMobileRef.current
-    if (!trilho) return
-    const larguraCard = trilho.clientWidth
-    trilho.scrollTo({ left: limitado * larguraCard, behavior: 'smooth' })
+    if (!trilho || trilho.clientWidth === 0) return
+    trilho.scrollTo({
+      left: limitado * trilho.clientWidth,
+      behavior: suave ? 'smooth' : 'auto',
+    })
   }
+
+  function irParaOferta(idOferta: string, rolarSecao = true) {
+    const indice = OFERTAS_SOLUCOES.findIndex((oferta) => oferta.id === idOferta)
+    if (indice < 0) return
+    // Desktop: primeiro card = início do carrossel (Agendamento + próximos)
+    setIndiceDesktop(indice === 0 ? 0 : Math.min(maxIndiceDesktop, indice))
+    if (rolarSecao) {
+      document.getElementById('solucoes')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+    window.requestAnimationFrame(() => {
+      rolarParaCardMobile(indice, rolarSecao)
+      // Garante o snap no mobile após o layout estabilizar
+      window.setTimeout(() => rolarParaCardMobile(indice, false), 50)
+    })
+  }
+
+  function aplicarAncora() {
+    if (typeof window === 'undefined') return
+    const hash = window.location.hash.replace(/^#/, '')
+    const idOferta = ANCORA_PARA_INDICE[hash] ?? hash
+    const ofertaValida = OFERTAS_SOLUCOES.some((oferta) => oferta.id === idOferta)
+    // Qualquer âncora fora do carrossel (ou vazia) volta ao Agendamento online
+    const destino = ofertaValida ? idOferta : 'agendamento-online'
+    const rolarSecao = !HASHES_SEM_ROLAR_SECAO.has(hash)
+    irParaOferta(destino, rolarSecao)
+  }
+
+  useEffect(() => {
+    aplicarAncora()
+    window.addEventListener('hashchange', aplicarAncora)
+    return () => window.removeEventListener('hashchange', aplicarAncora)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- âncora só na montagem/hash
+  }, [])
 
   function aoRolarMobile() {
     const trilho = trilhoMobileRef.current
@@ -288,7 +344,11 @@ export function CarrosselSolucoes() {
           aria-label="Carrossel de soluções BarberGold"
         >
           {OFERTAS_SOLUCOES.map((oferta) => (
-            <div key={oferta.id} className="w-full shrink-0 snap-center">
+            <div
+              key={oferta.id}
+              id={oferta.id}
+              className="w-full shrink-0 snap-center scroll-mt-28"
+            >
               <CardSolucao oferta={oferta} />
             </div>
           ))}

@@ -1,12 +1,14 @@
 'use client'
 
 import { ChevronLeft, ChevronRight, Info } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { FinanceiroAbasRapidas } from '@/components/painel/financeiro-abas-rapidas'
 import type { AbaGestaoFinanceiro } from '@/components/painel/casca-admin'
 import { cn } from '@/lib/utils'
 import type { AgendamentoDetalhado } from '@/models/tipos'
+import { EVENTO_CAIXA_FLUXO, resumoFluxoCaixa } from '@/utils/caixa-fluxo'
+import { receitaProdutosNoPeriodo } from '@/utils/estoque'
 import { dataLocal, dataParaDate, formatarPreco } from '@/utils/tempo'
 
 function somarDias(dataIso: string, dias: number): string {
@@ -58,11 +60,13 @@ function formatarFaixaResumo(inicio: string, fim: string): string {
 
 export function SemanaNegocio({
   agenda,
+  barbeariaId,
   onAba,
   gestaoEquipeComissao = true,
   onRecursoBloqueado,
 }: {
   agenda: AgendamentoDetalhado[]
+  barbeariaId: string
   onAba?: (aba: AbaGestaoFinanceiro) => void
   gestaoEquipeComissao?: boolean
   onRecursoBloqueado?: () => void
@@ -70,10 +74,21 @@ export function SemanaNegocio({
   const hoje = dataLocal()
   const [inicio, setInicio] = useState(() => inicioSemana(hoje))
   const [mostrarSobrou, setMostrarSobrou] = useState(false)
+  const [tickFluxo, setTickFluxo] = useState(0)
 
   const fim = useMemo(() => somarDias(inicio, 6), [inicio])
   const semanaAtualInicio = inicioSemana(hoje)
   const ehEstaSemana = inicio === semanaAtualInicio
+
+  useEffect(() => {
+    function sincronizar(event: Event) {
+      const detalhe = (event as CustomEvent<{ barbeariaId?: string }>).detail
+      if (detalhe?.barbeariaId && detalhe.barbeariaId !== barbeariaId) return
+      setTickFluxo((n) => n + 1)
+    }
+    window.addEventListener(EVENTO_CAIXA_FLUXO, sincronizar)
+    return () => window.removeEventListener(EVENTO_CAIXA_FLUXO, sincronizar)
+  }, [barbeariaId])
 
   const itensNaSemana = useMemo(
     () =>
@@ -103,10 +118,21 @@ export function SemanaNegocio({
     [agendados],
   )
 
-  const entrou = totalFeito
-  const aPagarEquipe = 0
-  const despesas = 0
-  const sobrou = entrou - aPagarEquipe - despesas
+  const fluxo = useMemo(() => {
+    void tickFluxo
+    return resumoFluxoCaixa({
+      barbeariaId,
+      agenda,
+      inicio,
+      fim,
+      receitaProdutos: receitaProdutosNoPeriodo(barbeariaId, inicio, fim),
+    })
+  }, [agenda, barbeariaId, fim, inicio, tickFluxo])
+
+  const entrou = fluxo.entrouNoCaixa
+  const aPagarEquipe = fluxo.aPagarEquipe
+  const despesas = fluxo.despesas
+  const sobrou = fluxo.sobrou
 
   function semanaAnterior() {
     setInicio((atual) => somarDias(atual, -7))
@@ -253,7 +279,7 @@ export function SemanaNegocio({
                 <dd className="font-semibold text-foreground">{formatarPreco(aPagarEquipe)}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">− Despesas</dt>
+                <dt className="text-muted-foreground">− Despesas e sangrias</dt>
                 <dd className="font-semibold text-foreground">{formatarPreco(despesas)}</dd>
               </div>
               <div className="flex items-center justify-between gap-3 border-t border-border pt-3">

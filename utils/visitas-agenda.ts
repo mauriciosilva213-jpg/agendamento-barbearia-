@@ -7,6 +7,7 @@ const CHAVE_AGENDA_ATIVA = 'barbergold-agenda-online-ativa'
 export type VisitaAgenda = {
   data: string
   criadoEm: string
+  origem?: string
 }
 
 function lerJson<T>(chave: string, fallback: T): T {
@@ -28,20 +29,52 @@ function gravarJson(chave: string, valor: unknown) {
   }
 }
 
-export function registrarVisitaAgenda(barbeariaId: string) {
+export function registrarVisitaAgenda(barbeariaId: string, origem?: string) {
   const chave = chaveStorageDaBarbearia(CHAVE_VISITAS, barbeariaId)
   const lista = lerJson<VisitaAgenda[]>(chave, [])
   const agora = new Date()
-  lista.push({ data: dataLocal(agora), criadoEm: agora.toISOString() })
-  // Mantém no máximo 180 dias de histórico leve.
+  lista.push({
+    data: dataLocal(agora),
+    criadoEm: agora.toISOString(),
+    origem,
+  })
   const corte = new Date(agora)
   corte.setDate(corte.getDate() - 180)
   const filtrada = lista.filter((item) => new Date(item.criadoEm).getTime() >= corte.getTime())
   gravarJson(chave, filtrada)
+
+  if (typeof window !== 'undefined') {
+    void fetch('/api/divulgacao/visita', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ barbeariaId, origem }),
+      keepalive: true,
+    }).catch(() => {
+      // mantém o registro local se a API falhar
+    })
+  }
 }
 
 export function lerVisitasAgenda(barbeariaId: string): VisitaAgenda[] {
   return lerJson<VisitaAgenda[]>(chaveStorageDaBarbearia(CHAVE_VISITAS, barbeariaId), [])
+}
+
+export async function sincronizarVisitasAgenda(barbeariaId: string): Promise<VisitaAgenda[]> {
+  try {
+    const resposta = await fetch(
+      `/api/divulgacao/visitas?barbeariaId=${encodeURIComponent(barbeariaId)}`,
+      { cache: 'no-store' },
+    )
+    if (!resposta.ok) return lerVisitasAgenda(barbeariaId)
+    const dados = (await resposta.json()) as { ok?: boolean; visitas?: VisitaAgenda[] }
+    if (dados.ok && Array.isArray(dados.visitas)) {
+      gravarJson(chaveStorageDaBarbearia(CHAVE_VISITAS, barbeariaId), dados.visitas)
+      return dados.visitas
+    }
+  } catch {
+    // fallback local
+  }
+  return lerVisitasAgenda(barbeariaId)
 }
 
 export function agendaOnlineAtiva(barbeariaId: string): boolean {
@@ -56,6 +89,44 @@ export function agendaOnlineAtiva(barbeariaId: string): boolean {
 }
 
 export function definirAgendaOnlineAtiva(barbeariaId: string, ativa: boolean) {
+  try {
+    window.localStorage.setItem(
+      chaveStorageDaBarbearia(CHAVE_AGENDA_ATIVA, barbeariaId),
+      ativa ? '1' : '0',
+    )
+  } catch {
+    // ignora
+  }
+  if (typeof window !== 'undefined') {
+    void fetch('/api/divulgacao/agenda-ativa', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ barbeariaId, ativa }),
+    }).catch(() => {
+      // estado local permanece
+    })
+  }
+}
+
+export async function carregarAgendaOnlineAtiva(barbeariaId: string): Promise<boolean> {
+  try {
+    const resposta = await fetch(
+      `/api/divulgacao/agenda-ativa?barbeariaId=${encodeURIComponent(barbeariaId)}`,
+      { cache: 'no-store' },
+    )
+    if (!resposta.ok) return agendaOnlineAtiva(barbeariaId)
+    const dados = (await resposta.json()) as { ok?: boolean; ativa?: boolean }
+    if (dados.ok && typeof dados.ativa === 'boolean') {
+      definirAgendaOnlineAtivaLocal(barbeariaId, dados.ativa)
+      return dados.ativa
+    }
+  } catch {
+    // fallback
+  }
+  return agendaOnlineAtiva(barbeariaId)
+}
+
+function definirAgendaOnlineAtivaLocal(barbeariaId: string, ativa: boolean) {
   try {
     window.localStorage.setItem(
       chaveStorageDaBarbearia(CHAVE_AGENDA_ATIVA, barbeariaId),

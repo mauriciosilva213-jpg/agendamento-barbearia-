@@ -3,15 +3,23 @@
  * com cálculo CRC-16/CCITT-FALSE (polinômio 0x1021, inicial 0xFFFF).
  */
 
+import { PLANOS_ASSINATURA, obterDefinicaoPlano } from '@/utils/planos-assinatura'
+
 export const VALOR_SUGERIDO_PLANO: Record<string, number> = {
-  'Gold Start': 49.9,
-  'Gold Pro': 89.9,
-  'Gold Premium': 149.9,
+  ...Object.fromEntries(
+    PLANOS_ASSINATURA.map((plano) => [plano.nome, plano.precoMensalCheio]),
+  ),
+  // Legado de nomes
+  'Gold Starter': 29.9,
+  Essencial: 79.9,
+  Profissional: 99.9,
 }
 
 export function obterValorPlano(plano?: string | null): number | undefined {
   if (!plano) return undefined
-  return VALOR_SUGERIDO_PLANO[plano]
+  const porNome = VALOR_SUGERIDO_PLANO[plano]
+  if (typeof porNome === 'number') return porNome
+  return obterDefinicaoPlano(plano)?.precoMensalCheio
 }
 
 function limparTextoEmv(texto: string, max: number): string {

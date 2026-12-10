@@ -3,6 +3,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 
 import { processarRespostaConviteRetorno } from '@/services/convites-retorno'
+import { processarRespostaAgendamentoWhatsapp } from '@/services/respostas-agendamento-whatsapp'
 import { enviarMensagemWhatsapp } from '@/services/whatsapp'
 import { apenasDigitos } from '@/utils/telefone'
 
@@ -74,12 +75,27 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true, ignorado: true })
   }
 
+  const agenda = await processarRespostaAgendamentoWhatsapp(extraido)
+  if (agenda.reconhecido && agenda.reply) {
+    await enviarMensagemWhatsapp({
+      telefone: extraido.telefone,
+      mensagem: agenda.reply,
+    })
+    return NextResponse.json({
+      ok: true,
+      tipo: 'agendamento',
+      intencao: agenda.intencao,
+      barbeariaId: agenda.barbeariaId,
+      agendamentoId: agenda.agendamentoId,
+    })
+  }
+
   const resultado = await processarRespostaConviteRetorno(extraido)
   if (!resultado.ok || !resultado.resposta) {
     return NextResponse.json({
       ok: true,
       reconhecido: false,
-      mensagem: resultado.mensagem,
+      mensagem: resultado.mensagem ?? agenda.mensagem,
       resposta: resultado.resposta,
     })
   }
@@ -96,6 +112,7 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({
     ok: true,
+    tipo: 'convite-retorno',
     resposta: resultado.resposta,
     barbeariaId: resultado.convite?.barbeariaId,
   })

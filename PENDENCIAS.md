@@ -2,6 +2,7 @@
 
 ## Documentos legais (Termos de Uso e Política de Privacidade)
 
+- [x] Rotina técnica de retenção de 30 dias (cron `/api/cron/retencao-lgpd` + limpeza local no painel de clientes).
 - [ ] **Endereço eletrônico da plataforma**: ainda não definido. Substituir os placeholders abaixo pelo endereço real quando existir.
   - `app/termos/page.tsx`: seção 6 (`[endereço eletrônico da plataforma]`) e rodapé.
   - `app/privacidade/page.tsx`: seção 1 (`[XXXXXXXXXX — inserir endereço eletrônico]`) e seção 8.

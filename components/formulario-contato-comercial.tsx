@@ -4,10 +4,16 @@ import Link from 'next/link'
 import { Check, X } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 
+import { SAUDACAO_FORMULARIO } from '@/constants/assistente-maria'
 import { cn } from '@/lib/utils'
 import { apenasDigitos, formatarTelefone } from '@/utils/telefone'
 
 type Props = {
+  nomeInicial?: string
+  barbeariaInicial?: string
+  whatsappInicial?: string
+  cidadeInicial?: string
+  aceitouInicial?: boolean
   onFechar?: () => void
   className?: string
 }
@@ -68,18 +74,14 @@ function capitalizarCidade(valor: string): string {
     .join(' ')
 }
 
-/** Nome próprio: só letras/acentos, com pelo menos nome e sobrenome. */
+/** Nome próprio: letras/acentos; sobrenome recomendado, mas aceita nome simples pós-chat. */
 function validarNomeProprio(valor: string): string | null {
   const nome = valor.trim().replace(/\s+/g, ' ')
   if (!nome) return 'Informe seu nome próprio.'
-  if (nome.length < 3 || nome.length > 60) return 'Informe um nome próprio válido.'
-  if (!/^[\p{L}]+(?:[ '\-][\p{L}]+)+$/u.test(nome)) {
-    return 'Use nome e sobrenome, sem números ou símbolos.'
+  if (nome.length < 2 || nome.length > 60) return 'Informe um nome próprio válido.'
+  if (!/^[\p{L}]+(?:[ '\-][\p{L}]+)*$/u.test(nome)) {
+    return 'Use apenas letras no nome, sem números.'
   }
-  const partes = nome.split(/[ '\-]/).filter(Boolean)
-  const principais = partes.filter((p) => !PARTICULAS_NOME.has(p.toLocaleLowerCase('pt-BR')))
-  if (principais.length < 2) return 'Informe nome e sobrenome.'
-  if (principais.some((p) => p.length < 2)) return 'Informe um nome próprio válido.'
   return null
 }
 
@@ -105,15 +107,22 @@ function validarCidade(valor: string): string | null {
   return null
 }
 
-export function FormularioContatoComercial({ onFechar, className }: Props) {
+export function FormularioContatoComercial({
+  nomeInicial,
+  barbeariaInicial,
+  whatsappInicial,
+  cidadeInicial,
+  aceitouInicial = false,
+  onFechar,
+  className,
+}: Props) {
   const id = useId()
-  const [nome, setNome] = useState('')
-  const [barbearia, setBarbearia] = useState('')
-  const [whatsapp, setWhatsapp] = useState('')
-  const [cidade, setCidade] = useState('')
-  const [aceitou, setAceitou] = useState(false)
+  const [nome, setNome] = useState(nomeInicial?.trim() ?? '')
+  const [barbearia, setBarbearia] = useState(barbeariaInicial?.trim() ?? '')
+  const [whatsapp, setWhatsapp] = useState(whatsappInicial?.trim() ?? '')
+  const [cidade, setCidade] = useState(cidadeInicial?.trim() ?? '')
+  const [aceitou, setAceitou] = useState(aceitouInicial)
   const [erros, setErros] = useState<ErrosCampo>({})
-  const [enviado, setEnviado] = useState(false)
 
   function enviar(event: FormEvent) {
     event.preventDefault()
@@ -146,8 +155,9 @@ export function FormularioContatoComercial({ onFechar, className }: Props) {
     ].filter(Boolean)
 
     const url = `https://wa.me/${destino}?text=${encodeURIComponent(linhas.join('\n'))}`
-    setEnviado(true)
     window.open(url, '_blank', 'noopener,noreferrer')
+    // Volta a Maria ao estágio inicial (só o botão flutuante)
+    window.setTimeout(() => onFechar?.(), 300)
   }
 
   return (
@@ -164,17 +174,16 @@ export function FormularioContatoComercial({ onFechar, className }: Props) {
       <div className="flex items-start justify-between gap-2 px-5 pt-4 pb-1">
         <div className="min-w-0 flex-1">
           <p className="font-heading text-[11px] font-bold tracking-[0.14em] text-[#EBA33C] uppercase">
-            Fale com um especialista
+            {SAUDACAO_FORMULARIO.eyebrow}
           </p>
           <h2
             id={`${id}-titulo`}
             className="font-heading mt-1.5 text-[1.25rem] leading-snug font-bold tracking-tight text-[#111]"
           >
-            Quer ver a BarberGold na sua barbearia?
+            {SAUDACAO_FORMULARIO.titulo}
           </h2>
           <p className="mt-1.5 text-[13px] leading-relaxed text-[#5c5c5c]">
-            Preencha seus dados e a gente te chama no WhatsApp para tirar suas dúvidas e mostrar o
-            sistema funcionando.
+            {SAUDACAO_FORMULARIO.descricao}
           </p>
         </div>
         {onFechar ? (
@@ -190,7 +199,7 @@ export function FormularioContatoComercial({ onFechar, className }: Props) {
       </div>
 
       <ul className="flex flex-col gap-1 px-5 pt-2.5 pb-3">
-        {['Sem compromisso', 'Leva menos de 1 minuto'].map((item) => (
+        {SAUDACAO_FORMULARIO.beneficios.map((item) => (
           <li key={item} className="flex items-center gap-2 text-sm text-[#222]">
             <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">
               <Check className="h-3 w-3" strokeWidth={3} />
@@ -202,117 +211,100 @@ export function FormularioContatoComercial({ onFechar, className }: Props) {
 
       <div className="mx-5 border-t border-[#e8e8e8]" />
 
-      {enviado ? (
-        <div className="px-5 py-6">
-          <p className="font-heading text-base font-semibold text-[#111]">Pronto!</p>
-          <p className="mt-1.5 text-sm leading-relaxed text-[#5c5c5c]">
-            Abrimos o WhatsApp com seus dados. Se a janela não abriu, use o botão abaixo.
-          </p>
-          <a
-            href={`https://wa.me/${numeroComercial()}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-heading mt-4 inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#EBA33C] text-sm font-bold text-[#111] transition hover:bg-[#C58A2B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
-          >
-            Abrir WhatsApp
-          </a>
-        </div>
-      ) : (
-        <form onSubmit={enviar} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-3.5" noValidate>
-          <Campo
-            id={`${id}-nome`}
-            label="Nome"
-            obrigatorio
-            value={nome}
-            erro={erros.nome}
-            onChange={(valor) => {
-              setNome(valor)
-              if (erros.nome) setErros((atual) => ({ ...atual, nome: undefined }))
-            }}
-            onBlur={() => setNome((atual) => (atual.trim() ? capitalizarNomeProprio(atual) : atual))}
-            placeholder="Ex.: João Silva"
-            autoComplete="name"
-            autoCapitalize="words"
-          />
-          <Campo
-            id={`${id}-barbearia`}
-            label="Nome da barbearia"
-            value={barbearia}
-            onChange={setBarbearia}
-            placeholder="Ex.: Barbearia do João"
-            autoComplete="organization"
-          />
-          <Campo
-            id={`${id}-whatsapp`}
-            label="Celular / WhatsApp"
-            obrigatorio
-            value={whatsapp}
-            erro={erros.whatsapp}
-            onChange={(valor) => {
-              setWhatsapp(formatarCelularDigitando(valor))
-              if (erros.whatsapp) setErros((atual) => ({ ...atual, whatsapp: undefined }))
-            }}
-            placeholder="(11) 98888-7777"
-            inputMode="tel"
-            autoComplete="tel"
-          />
-          <Campo
-            id={`${id}-cidade`}
-            label="Cidade"
-            obrigatorio
-            value={cidade}
-            erro={erros.cidade}
-            onChange={(valor) => {
-              setCidade(valor)
-              if (erros.cidade) setErros((atual) => ({ ...atual, cidade: undefined }))
-            }}
-            onBlur={() => setCidade((atual) => (atual.trim() ? capitalizarCidade(atual) : atual))}
-            placeholder="Ex.: São Paulo"
-            autoComplete="address-level2"
-            autoCapitalize="words"
-          />
+      <form onSubmit={enviar} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-3.5" noValidate>
+        <Campo
+          id={`${id}-nome`}
+          label="Nome"
+          obrigatorio
+          value={nome}
+          erro={erros.nome}
+          onChange={(valor) => {
+            setNome(valor)
+            if (erros.nome) setErros((atual) => ({ ...atual, nome: undefined }))
+          }}
+          onBlur={() => setNome((atual) => (atual.trim() ? capitalizarNomeProprio(atual) : atual))}
+          placeholder="Ex.: João Silva"
+          autoComplete="name"
+          autoCapitalize="words"
+        />
+        <Campo
+          id={`${id}-barbearia`}
+          label="Nome da barbearia"
+          value={barbearia}
+          onChange={setBarbearia}
+          placeholder="Ex.: Barbearia do João"
+          autoComplete="organization"
+        />
+        <Campo
+          id={`${id}-whatsapp`}
+          label="Celular / WhatsApp"
+          obrigatorio
+          value={whatsapp}
+          erro={erros.whatsapp}
+          onChange={(valor) => {
+            setWhatsapp(formatarCelularDigitando(valor))
+            if (erros.whatsapp) setErros((atual) => ({ ...atual, whatsapp: undefined }))
+          }}
+          placeholder="(11) 98888-7777"
+          inputMode="tel"
+          autoComplete="tel"
+        />
+        <Campo
+          id={`${id}-cidade`}
+          label="Cidade"
+          obrigatorio
+          value={cidade}
+          erro={erros.cidade}
+          onChange={(valor) => {
+            setCidade(valor)
+            if (erros.cidade) setErros((atual) => ({ ...atual, cidade: undefined }))
+          }}
+          onBlur={() => setCidade((atual) => (atual.trim() ? capitalizarCidade(atual) : atual))}
+          placeholder="Ex.: São Paulo"
+          autoComplete="address-level2"
+          autoCapitalize="words"
+        />
 
-          <label className="flex items-start gap-2.5 pt-1 text-sm leading-snug text-[#333]">
-            <input
-              type="checkbox"
-              checked={aceitou}
-              onChange={(event) => {
-                setAceitou(event.target.checked)
-                if (erros.aceite) setErros((atual) => ({ ...atual, aceite: undefined }))
-              }}
-              className="mt-0.5 size-4 shrink-0 rounded border-[#ccc] accent-[#EBA33C]"
-            />
-            <span>
-              Aceito receber contato e concordo com a{' '}
-              <Link
-                href="/privacidade"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-semibold text-[#EBA33C] underline underline-offset-2"
-              >
-                Política de Privacidade
-              </Link>
-              .{' '}
-              <span className="text-red-500" aria-hidden="true">
-                *
-              </span>
+        <label className="flex items-start gap-2.5 pt-1 text-sm leading-snug text-[#333]">
+          <input
+            type="checkbox"
+            checked={aceitou}
+            onChange={(event) => {
+              setAceitou(event.target.checked)
+              if (erros.aceite) setErros((atual) => ({ ...atual, aceite: undefined }))
+            }}
+            className="mt-0.5 size-4 shrink-0 rounded border-[#ccc] accent-[#EBA33C]"
+          />
+          <span>
+            Aceito receber contato e concordo com a{' '}
+            <Link
+              href="/privacidade"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-[#EBA33C] underline underline-offset-2"
+            >
+              Política de Privacidade
+            </Link>
+            .{' '}
+            <span className="text-red-500" aria-hidden="true">
+              *
             </span>
-          </label>
+          </span>
+        </label>
 
-          {erros.aceite ? (
-            <p className="text-xs text-red-600" role="alert">
-              {erros.aceite}
-            </p>
-          ) : null}
+        {erros.aceite ? (
+          <p className="text-xs text-red-600" role="alert">
+            {erros.aceite}
+          </p>
+        ) : null}
 
-          <button
-            type="submit"
-            className="font-heading mt-1 inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#EBA33C] text-sm font-bold text-[#111] shadow-sm transition hover:bg-[#C58A2B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
-          >
-            Quero ser contatado
-          </button>
-        </form>
-      )}
+        <button
+          type="submit"
+          className="font-heading mt-1 inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#EBA33C] text-sm font-bold text-[#111] shadow-sm transition hover:bg-[#C58A2B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
+        >
+          Quero ser contatado
+        </button>
+      </form>
     </section>
   )
 }

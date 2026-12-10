@@ -8,7 +8,7 @@ import {
   Search,
   Settings2,
   Sparkles,
-  Star,
+  Trash2,
   UserPlus,
   Users,
 } from 'lucide-react'
@@ -16,30 +16,31 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { classeCampo } from '@/components/ui-app'
-import { chaveStorageDaBarbearia } from '@/lib/tenant'
 import { cn } from '@/lib/utils'
 import type { AgendamentoDetalhado } from '@/models/tipos'
+import {
+  configFidelidadePadrao,
+  criarIdFidelidade,
+  lerConfigFidelidade,
+  lerNiveisFidelidade,
+  lerRecompensasFidelidade,
+  lerResgatesFidelidade,
+  montarContasFidelidade,
+  niveisFidelidadePadrao,
+  resgatarRecompensaFidelidade,
+  salvarConfigFidelidade,
+  salvarNiveisFidelidade,
+  salvarRecompensasFidelidade,
+  type ConfigFidelidade,
+  type ModoPontuacao,
+  type NivelFidelidade,
+  type RecompensaFidelidade,
+  type ResgateFidelidade,
+} from '@/utils/fidelidade'
 import { formatarTelefone } from '@/utils/telefone'
+import { formatarPreco } from '@/utils/tempo'
 
 type AbaFidelidade = 'clientes' | 'recompensas' | 'niveis' | 'resgates'
-type ModoPontuacao = 'valor' | 'visita'
-
-interface ContaFidelidade {
-  id: string
-  nome: string
-  telefone: string
-  email: string
-  pontos: number
-  tier: string
-}
-
-interface RecompensaFidelidade {
-  id: string
-  nome: string
-  descricao: string
-  pontos: number
-  criadoEm: string
-}
 
 const ABAS: { id: AbaFidelidade; rotulo: string }[] = [
   { id: 'clientes', rotulo: 'Clientes' },
@@ -47,29 +48,6 @@ const ABAS: { id: AbaFidelidade; rotulo: string }[] = [
   { id: 'niveis', rotulo: 'Níveis' },
   { id: 'resgates', rotulo: 'Resgates' },
 ]
-
-const CHAVE_PROGRAMA = 'barbergold-fidelidade-programa'
-const CHAVE_RECOMPENSAS = 'barbergold-fidelidade-recompensas'
-
-interface ConfigFidelidade {
-  ativo: boolean
-  modoPontuacao: ModoPontuacao
-  pontosPorReal: number
-  expiracaoDias: string
-  pontosClube: boolean
-  indicacao: boolean
-}
-
-function configPadrao(): ConfigFidelidade {
-  return {
-    ativo: false,
-    modoPontuacao: 'valor',
-    pontosPorReal: 1,
-    expiracaoDias: '',
-    pontosClube: true,
-    indicacao: false,
-  }
-}
 
 function MetricCard({
   titulo,
@@ -136,59 +114,6 @@ function SwitchToggle({
   )
 }
 
-function lerConfig(barbeariaId: string): ConfigFidelidade {
-  const padrao = configPadrao()
-  if (typeof window === 'undefined') return padrao
-  try {
-    const bruto = window.localStorage.getItem(chaveStorageDaBarbearia(CHAVE_PROGRAMA, barbeariaId))
-    if (!bruto) return padrao
-    if (bruto === '1' || bruto === '0') {
-      return { ...padrao, ativo: bruto === '1' }
-    }
-    const parsed = JSON.parse(bruto) as Partial<ConfigFidelidade>
-    return {
-      ativo: parsed.ativo === true,
-      modoPontuacao: parsed.modoPontuacao === 'visita' ? 'visita' : 'valor',
-      pontosPorReal: Math.max(0, Number(parsed.pontosPorReal) || 1),
-      expiracaoDias: parsed.expiracaoDias ?? '',
-      pontosClube: parsed.pontosClube !== false,
-      indicacao: parsed.indicacao === true,
-    }
-  } catch {
-    return padrao
-  }
-}
-
-function salvarConfig(barbeariaId: string, config: ConfigFidelidade) {
-  if (typeof window === 'undefined') return
-  window.localStorage.setItem(
-    chaveStorageDaBarbearia(CHAVE_PROGRAMA, barbeariaId),
-    JSON.stringify(config),
-  )
-}
-
-function lerRecompensas(barbeariaId: string): RecompensaFidelidade[] {
-  if (typeof window === 'undefined') return []
-  try {
-    const bruto = window.localStorage.getItem(
-      chaveStorageDaBarbearia(CHAVE_RECOMPENSAS, barbeariaId),
-    )
-    if (!bruto) return []
-    const parsed = JSON.parse(bruto) as RecompensaFidelidade[]
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
-}
-
-function salvarRecompensas(barbeariaId: string, itens: RecompensaFidelidade[]) {
-  if (typeof window === 'undefined') return
-  window.localStorage.setItem(
-    chaveStorageDaBarbearia(CHAVE_RECOMPENSAS, barbeariaId),
-    JSON.stringify(itens),
-  )
-}
-
 export function FidelidadePainel({
   barbeariaId,
   agenda = [],
@@ -198,45 +123,44 @@ export function FidelidadePainel({
 }) {
   const baseId = useId()
   const [aba, setAba] = useState<AbaFidelidade>('clientes')
-  const [config, setConfig] = useState<ConfigFidelidade>(configPadrao)
+  const [config, setConfig] = useState<ConfigFidelidade>(configFidelidadePadrao)
   const [busca, setBusca] = useState('')
   const [recompensas, setRecompensas] = useState<RecompensaFidelidade[]>([])
+  const [niveis, setNiveis] = useState<NivelFidelidade[]>(niveisFidelidadePadrao)
+  const [resgates, setResgates] = useState<ResgateFidelidade[]>([])
   const [criando, setCriando] = useState(false)
+  const [resgatandoTelefone, setResgatandoTelefone] = useState<string | null>(null)
+  const [recompensaResgateId, setRecompensaResgateId] = useState('')
   const [nome, setNome] = useState('')
   const [descricao, setDescricao] = useState('')
   const [pontos, setPontos] = useState('10')
+  const [descontoReais, setDescontoReais] = useState('')
   const [aviso, setAviso] = useState('')
   const [avisoConfig, setAvisoConfig] = useState('')
 
   const ativo = config.ativo
 
+  function recarregar() {
+    setConfig(lerConfigFidelidade(barbeariaId))
+    setRecompensas(lerRecompensasFidelidade(barbeariaId))
+    setNiveis(lerNiveisFidelidade(barbeariaId))
+    setResgates(lerResgatesFidelidade(barbeariaId))
+  }
+
   useEffect(() => {
-    setConfig(lerConfig(barbeariaId))
-    setRecompensas(lerRecompensas(barbeariaId))
+    recarregar()
   }, [barbeariaId])
 
-  const contas = useMemo<ContaFidelidade[]>(() => {
-    const mapa = new Map<string, ContaFidelidade>()
-    for (const item of agenda) {
-      if (item.status !== 'Concluído') continue
-      const telefone = item.telefone.replace(/\D/g, '')
-      if (!telefone) continue
-      const atual = mapa.get(telefone)
-      if (atual) {
-        atual.pontos += 1
-      } else {
-        mapa.set(telefone, {
-          id: telefone,
-          nome: item.clienteNome,
-          telefone: item.telefone,
-          email: '',
-          pontos: 1,
-          tier: 'Bronze',
-        })
-      }
-    }
-    return Array.from(mapa.values()).sort((a, b) => b.pontos - a.pontos || a.nome.localeCompare(b.nome))
-  }, [agenda])
+  const contas = useMemo(
+    () =>
+      montarContasFidelidade({
+        agenda,
+        config,
+        resgates,
+        niveis,
+      }),
+    [agenda, config, resgates, niveis],
+  )
 
   const contasFiltradas = useMemo(() => {
     const termo = busca.trim().toLowerCase()
@@ -244,14 +168,13 @@ export function FidelidadePainel({
     return contas.filter(
       (item) =>
         item.nome.toLowerCase().includes(termo) ||
-        item.telefone.replace(/\D/g, '').includes(termo.replace(/\D/g, '')) ||
-        item.email.toLowerCase().includes(termo),
+        item.telefone.replace(/\D/g, '').includes(termo.replace(/\D/g, '')),
     )
   }, [contas, busca])
 
-  const pontosEmitidos = contas.reduce((acc, item) => acc + item.pontos, 0)
-  const pontosResgatados = 0
-  const totalResgates = 0
+  const pontosEmitidos = contas.reduce((acc, item) => acc + item.pontosGanhos, 0)
+  const pontosResgatados = contas.reduce((acc, item) => acc + item.pontosResgatados, 0)
+  const totalResgates = resgates.length
   const pctResgatado =
     pontosEmitidos > 0 ? Math.round((pontosResgatados / pontosEmitidos) * 100) : 0
 
@@ -261,11 +184,13 @@ export function FidelidadePainel({
   }
 
   function alternarPrograma() {
-    atualizarConfig({ ativo: !config.ativo })
+    const proxima = { ...config, ativo: !config.ativo }
+    setConfig(proxima)
+    salvarConfigFidelidade(barbeariaId, proxima)
   }
 
   function salvarConfiguracoes() {
-    salvarConfig(barbeariaId, config)
+    salvarConfigFidelidade(barbeariaId, config)
     setAvisoConfig('Configurações salvas.')
   }
 
@@ -275,6 +200,7 @@ export function FidelidadePainel({
     setNome('')
     setDescricao('')
     setPontos('10')
+    setDescontoReais('')
     setAviso('')
   }
 
@@ -286,16 +212,59 @@ export function FidelidadePainel({
       return
     }
     const nova: RecompensaFidelidade = {
-      id: `rec-${Date.now().toString(36)}`,
+      id: criarIdFidelidade('rec'),
       nome: nomeLimpo,
       descricao: descricao.trim(),
       pontos: pts,
+      descontoReais: descontoReais ? Math.max(0, Number(descontoReais.replace(',', '.')) || 0) : 0,
       criadoEm: new Date().toISOString(),
     }
     const proximas = [nova, ...recompensas]
     setRecompensas(proximas)
-    salvarRecompensas(barbeariaId, proximas)
+    salvarRecompensasFidelidade(barbeariaId, proximas)
     setCriando(false)
+  }
+
+  function excluirRecompensa(id: string) {
+    const proximas = recompensas.filter((item) => item.id !== id)
+    setRecompensas(proximas)
+    salvarRecompensasFidelidade(barbeariaId, proximas)
+  }
+
+  function salvarNiveis() {
+    const limpos = [...niveis]
+      .map((item) => ({
+        ...item,
+        nome: item.nome.trim() || 'Nível',
+        pontosMinimos: Math.max(0, Math.round(item.pontosMinimos) || 0),
+      }))
+      .sort((a, b) => a.pontosMinimos - b.pontosMinimos)
+    setNiveis(limpos)
+    salvarNiveisFidelidade(barbeariaId, limpos)
+    setAvisoConfig('Níveis salvos.')
+  }
+
+  function confirmarResgate(telefone: string, clienteNome: string, pontosDisponiveis: number) {
+    const recompensa = recompensas.find((item) => item.id === recompensaResgateId)
+    if (!recompensa) {
+      setAviso('Escolha uma recompensa.')
+      return
+    }
+    const resultado = resgatarRecompensaFidelidade(barbeariaId, {
+      telefone,
+      clienteNome,
+      recompensa,
+      pontosDisponiveis,
+      origem: 'painel',
+    })
+    if (!resultado.ok) {
+      setAviso(resultado.mensagem)
+      return
+    }
+    setResgates(lerResgatesFidelidade(barbeariaId))
+    setResgatandoTelefone(null)
+    setRecompensaResgateId('')
+    setAviso(`Resgate registrado: ${recompensa.nome}.`)
   }
 
   return (
@@ -313,9 +282,7 @@ export function FidelidadePainel({
             <span
               className={cn(
                 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
-                ativo
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'bg-muted text-muted-foreground',
+                ativo ? 'bg-emerald-50 text-emerald-700' : 'bg-muted text-muted-foreground',
               )}
             >
               <span
@@ -328,7 +295,8 @@ export function FidelidadePainel({
             </span>
           </div>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Acompanhe pontos, recompensas e a fidelidade dos seus clientes.
+            Pontos por atendimento concluído, recompensas, níveis e resgate no painel ou no
+            Terminal.
           </p>
         </div>
         <Button type="button" variant={ativo ? 'outline' : 'default'} onClick={alternarPrograma}>
@@ -336,18 +304,29 @@ export function FidelidadePainel({
         </Button>
       </header>
 
+      {aviso ? (
+        <p
+          role="status"
+          className="rounded-xl border border-border bg-surface-subtle px-3 py-2 text-sm text-foreground"
+        >
+          {aviso}
+        </p>
+      ) : null}
+
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard
           titulo="Contas ativas"
           valor={String(contas.length)}
-          detalhe={`de ${contas.length} total`}
+          detalhe="clientes com histórico"
           tom="verde"
           icone={<Users className="h-4 w-4" aria-hidden="true" />}
         />
         <MetricCard
           titulo="Pontos emitidos"
           valor={String(pontosEmitidos)}
-          detalhe="pontos totais"
+          detalhe={
+            config.modoPontuacao === 'visita' ? '1 por visita (modo atual)' : 'conforme valor gasto'
+          }
           tom="azul"
           icone={<Sparkles className="h-4 w-4" aria-hidden="true" />}
         />
@@ -366,7 +345,7 @@ export function FidelidadePainel({
         <MetricCard
           titulo="Resgates"
           valor={String(totalResgates)}
-          detalhe="—"
+          detalhe="histórico registrado"
           tom="laranja"
           icone={<Gift className="h-4 w-4" aria-hidden="true" />}
         />
@@ -412,11 +391,11 @@ export function FidelidadePainel({
             Contas de fidelidade
           </h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            Saldo de pontos e tier de cada cliente.
+            Saldo atual = pontos ganhos − resgates.
           </p>
 
           <label className="relative mt-4 block">
-            <span className="sr-only">Buscar por nome, telefone ou email</span>
+            <span className="sr-only">Buscar por nome ou telefone</span>
             <Search
               className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
@@ -425,10 +404,16 @@ export function FidelidadePainel({
               type="search"
               value={busca}
               onChange={(event) => setBusca(event.target.value)}
-              placeholder="Buscar por nome, telefone ou email..."
+              placeholder="Buscar por nome ou telefone..."
               className={cn(classeCampo, 'pl-9')}
             />
           </label>
+
+          {!ativo ? (
+            <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              Ative o programa para começar a emitir pontos nos atendimentos concluídos.
+            </p>
+          ) : null}
 
           {contasFiltradas.length === 0 ? (
             <div className="mt-4 flex min-h-[12rem] flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface-subtle px-4 py-10 text-center">
@@ -439,7 +424,7 @@ export function FidelidadePainel({
                 Nenhuma conta de fidelidade
               </p>
               <p className="mt-1 max-w-md text-sm text-muted-foreground">
-                Contas serão criadas automaticamente quando clientes completarem agendamentos.
+                Contas aparecem quando houver atendimentos concluídos.
               </p>
             </div>
           ) : (
@@ -447,17 +432,73 @@ export function FidelidadePainel({
               {contasFiltradas.map((conta) => (
                 <li
                   key={conta.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-subtle px-4 py-3"
+                  className="rounded-xl border border-border bg-surface-subtle px-4 py-3"
                 >
-                  <div>
-                    <p className="font-heading text-sm font-semibold text-foreground">{conta.nome}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {formatarTelefone(conta.telefone)} · {conta.tier}
-                    </p>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="font-heading text-sm font-semibold text-foreground">
+                        {conta.nome}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {formatarTelefone(conta.telefone)} · {conta.tier} · {conta.visitas}{' '}
+                        {conta.visitas === 1 ? 'visita' : 'visitas'}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-semibold text-brand-gold">
+                        {conta.pontos} {conta.pontos === 1 ? 'ponto' : 'pontos'}
+                      </p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={!ativo || recompensas.length === 0 || conta.pontos <= 0}
+                        onClick={() => {
+                          setResgatandoTelefone(conta.telefone)
+                          setRecompensaResgateId(recompensas[0]?.id ?? '')
+                          setAviso('')
+                        }}
+                      >
+                        Resgatar
+                      </Button>
+                    </div>
                   </div>
-                  <p className="text-sm font-semibold text-brand-gold">
-                    {conta.pontos} {conta.pontos === 1 ? 'ponto' : 'pontos'}
-                  </p>
+
+                  {resgatandoTelefone === conta.telefone ? (
+                    <div className="mt-3 grid gap-2 border-t border-border/70 pt-3 sm:grid-cols-[1fr_auto_auto]">
+                      <select
+                        className={classeCampo}
+                        value={recompensaResgateId}
+                        onChange={(event) => setRecompensaResgateId(event.target.value)}
+                      >
+                        {recompensas.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.nome} · {item.pontos} pts
+                            {item.descontoReais
+                              ? ` · ${formatarPreco(item.descontoReais)}`
+                              : ''}
+                          </option>
+                        ))}
+                      </select>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() =>
+                          confirmarResgate(conta.telefone, conta.nome, conta.pontos)
+                        }
+                      >
+                        Confirmar
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setResgatandoTelefone(null)}
+                      >
+                        Cancelar
+                      </Button>
+                    </div>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -476,7 +517,7 @@ export function FidelidadePainel({
             <div>
               <h3 className="font-heading text-base font-semibold text-foreground">Recompensas</h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                Benefícios que o cliente pode resgatar com pontos.
+                Defina o benefício e, se quiser, um desconto em R$ para o Terminal.
               </p>
             </div>
             <Button type="button" size="sm" onClick={abrirRecompensa}>
@@ -493,12 +534,27 @@ export function FidelidadePainel({
             <ul className="mt-4 grid gap-3 sm:grid-cols-2">
               {recompensas.map((item) => (
                 <li key={item.id} className="rounded-xl border border-border bg-surface-subtle p-4">
-                  <h4 className="font-heading text-sm font-semibold text-foreground">{item.nome}</h4>
+                  <div className="flex items-start justify-between gap-2">
+                    <h4 className="font-heading text-sm font-semibold text-foreground">
+                      {item.nome}
+                    </h4>
+                    <button
+                      type="button"
+                      className="rounded-md p-1 text-muted-foreground hover:text-destructive"
+                      aria-label={`Excluir ${item.nome}`}
+                      onClick={() => excluirRecompensa(item.id)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                   {item.descricao ? (
                     <p className="mt-1 text-sm text-muted-foreground">{item.descricao}</p>
                   ) : null}
                   <p className="mt-2 text-sm font-semibold text-brand-gold">
                     {item.pontos} {item.pontos === 1 ? 'ponto' : 'pontos'}
+                    {item.descontoReais
+                      ? ` · desconto ${formatarPreco(item.descontoReais)}`
+                      : ''}
                   </p>
                 </li>
               ))}
@@ -512,12 +568,56 @@ export function FidelidadePainel({
           id={`${baseId}-painel-niveis`}
           role="tabpanel"
           aria-labelledby={`${baseId}-aba-niveis`}
-          className="rounded-xl border border-border bg-card px-4 py-10 text-center"
+          className="rounded-xl border border-border bg-card p-4 sm:p-5"
         >
-          <h3 className="font-heading text-base font-semibold text-foreground">Níveis</h3>
-          <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-            Defina tiers como Bronze, Prata e Ouro conforme o saldo de pontos dos clientes.
-          </p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="font-heading text-base font-semibold text-foreground">Níveis</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                O tier do cliente sobe conforme o saldo atual de pontos.
+              </p>
+            </div>
+            <Button type="button" size="sm" onClick={salvarNiveis}>
+              <Save className="h-4 w-4" />
+              Salvar níveis
+            </Button>
+          </div>
+          <ul className="mt-4 flex flex-col gap-2">
+            {niveis.map((nivel, indice) => (
+              <li
+                key={nivel.id}
+                className="grid gap-2 rounded-xl border border-border bg-surface-subtle p-3 sm:grid-cols-[1fr_8rem]"
+              >
+                <input
+                  className={classeCampo}
+                  value={nivel.nome}
+                  onChange={(event) =>
+                    setNiveis((atual) =>
+                      atual.map((item, i) =>
+                        i === indice ? { ...item, nome: event.target.value } : item,
+                      ),
+                    )
+                  }
+                />
+                <input
+                  className={classeCampo}
+                  type="number"
+                  min={0}
+                  value={nivel.pontosMinimos}
+                  onChange={(event) =>
+                    setNiveis((atual) =>
+                      atual.map((item, i) =>
+                        i === indice
+                          ? { ...item, pontosMinimos: Number(event.target.value) || 0 }
+                          : item,
+                      ),
+                    )
+                  }
+                  aria-label={`Pontos mínimos de ${nivel.nome}`}
+                />
+              </li>
+            ))}
+          </ul>
         </section>
       ) : null}
 
@@ -526,12 +626,34 @@ export function FidelidadePainel({
           id={`${baseId}-painel-resgates`}
           role="tabpanel"
           aria-labelledby={`${baseId}-aba-resgates`}
-          className="rounded-xl border border-border bg-card px-4 py-10 text-center"
+          className="rounded-xl border border-border bg-card p-4 sm:p-5"
         >
           <h3 className="font-heading text-base font-semibold text-foreground">Resgates</h3>
-          <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-            Quando houver resgates, o histórico aparece aqui.
-          </p>
+          {resgates.length === 0 ? (
+            <p className="mt-4 text-sm text-muted-foreground">
+              Quando houver resgates no painel ou no Terminal, o histórico aparece aqui.
+            </p>
+          ) : (
+            <ul className="mt-4 flex flex-col gap-2">
+              {resgates.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-subtle px-4 py-3 text-sm"
+                >
+                  <div>
+                    <p className="font-medium text-foreground">
+                      {item.clienteNome} · {item.recompensaNome}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatarTelefone(item.telefone)} · {item.origem} ·{' '}
+                      {new Date(item.criadoEm).toLocaleString('pt-BR')}
+                    </p>
+                  </div>
+                  <p className="font-semibold text-brand-gold">−{item.pontos} pts</p>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       ) : null}
 
@@ -544,44 +666,16 @@ export function FidelidadePainel({
             <h3 className="mt-1 font-heading text-xl font-bold tracking-tight text-foreground">
               Regras do programa
             </h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Como pontos são calculados, expirados e promovidos.
-            </p>
           </div>
           <span className="inline-flex size-9 items-center justify-center rounded-lg bg-brand-gold/15 text-brand-gold">
             <Settings2 className="h-4 w-4" aria-hidden="true" />
           </span>
         </header>
 
-        <article className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
-          <div className="flex min-w-0 items-start gap-3">
-            <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-gold/15 text-brand-gold">
-              <Star className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-foreground">
-                Ativar programa de fidelidade
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Quando ativado, clientes acumulam pontos em cada agendamento concluído.
-              </p>
-            </div>
-          </div>
-          <SwitchToggle
-            checked={config.ativo}
-            onChange={alternarPrograma}
-            label="Ativar programa de fidelidade"
-          />
-        </article>
-
         <article className="rounded-xl border border-border bg-card p-4 sm:p-5">
           <h4 className="font-heading text-base font-semibold text-foreground">
             Regras de pontuação
           </h4>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Defina como os pontos são calculados e quanto tempo duram.
-          </p>
-
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor={`${baseId}-modo`} className="text-sm font-medium">
@@ -598,9 +692,6 @@ export function FidelidadePainel({
                 <option value="valor">Por valor gasto (R$)</option>
                 <option value="visita">Por visita concluída</option>
               </select>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Define como os pontos são calculados.
-              </p>
             </div>
             <div>
               <label htmlFor={`${baseId}-pontos-real`} className="text-sm font-medium">
@@ -613,15 +704,13 @@ export function FidelidadePainel({
                 value={String(config.pontosPorReal)}
                 onChange={(event) =>
                   atualizarConfig({
-                    pontosPorReal: Math.max(0, Number(event.target.value.replace(',', '.')) || 0),
+                    pontosPorReal: Math.max(
+                      0,
+                      Number(event.target.value.replace(',', '.')) || 0,
+                    ),
                   })
                 }
               />
-              <p className="mt-1 text-xs text-muted-foreground">
-                {config.modoPontuacao === 'valor'
-                  ? 'Ex: 1 = cliente ganha 1 ponto por real gasto.'
-                  : 'Ex: 10 = cliente ganha 10 pontos por visita concluída.'}
-              </p>
             </div>
           </div>
 
@@ -637,25 +726,21 @@ export function FidelidadePainel({
               onChange={(event) => atualizarConfig({ expiracaoDias: event.target.value })}
               placeholder="Sem expiração"
             />
-            <p className="mt-1 text-xs text-muted-foreground">
-              Deixe em branco para pontos que não expiram.
-            </p>
           </div>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-subtle px-3 py-3">
             <div className="min-w-0">
               <p className="text-sm font-semibold text-foreground">
-                Assinantes do clube acumulam pontos em franquia coberta
+                Assinantes do clube acumulam pontos
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Mesmo em serviços cobertos pelo clube, o cliente ganha pontos sobre o preço de
-                tabela.
+                Preferência guardada para quando o clube estiver ativo.
               </p>
             </div>
             <SwitchToggle
               checked={config.pontosClube}
               onChange={() => atualizarConfig({ pontosClube: !config.pontosClube })}
-              label="Assinantes do clube acumulam pontos em franquia coberta"
+              label="Assinantes do clube acumulam pontos"
             />
           </div>
         </article>
@@ -668,8 +753,7 @@ export function FidelidadePainel({
             <div className="min-w-0">
               <p className="text-sm font-semibold text-foreground">Programa de indicação</p>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Clientes podem indicar amigos e ambos ganham pontos quando o indicado completa o
-                primeiro agendamento.
+                Preferência salva para a próxima etapa de indicação.
               </p>
             </div>
           </div>
@@ -711,47 +795,43 @@ export function FidelidadePainel({
               Nova recompensa
             </h3>
             <div className="mt-4 flex flex-col gap-3">
-              <div>
-                <label htmlFor={`${baseId}-nome`} className="text-sm font-medium">
-                  Nome
-                </label>
+              <label className="flex flex-col gap-1 text-sm">
+                Nome
                 <input
-                  id={`${baseId}-nome`}
-                  className={cn(classeCampo, 'mt-1')}
+                  className={classeCampo}
                   value={nome}
                   onChange={(event) => setNome(event.target.value)}
                   placeholder="Ex.: Corte grátis"
                 />
-              </div>
-              <div>
-                <label htmlFor={`${baseId}-desc`} className="text-sm font-medium">
-                  Descrição
-                </label>
+              </label>
+              <label className="flex flex-col gap-1 text-sm">
+                Descrição
                 <input
-                  id={`${baseId}-desc`}
-                  className={cn(classeCampo, 'mt-1')}
+                  className={classeCampo}
                   value={descricao}
                   onChange={(event) => setDescricao(event.target.value)}
                   placeholder="Opcional"
                 />
-              </div>
-              <div>
-                <label htmlFor={`${baseId}-pontos`} className="text-sm font-medium">
-                  Pontos para resgate
-                </label>
+              </label>
+              <label className="flex flex-col gap-1 text-sm">
+                Pontos para resgate
                 <input
-                  id={`${baseId}-pontos`}
-                  className={cn(classeCampo, 'mt-1')}
+                  className={classeCampo}
                   inputMode="numeric"
                   value={pontos}
                   onChange={(event) => setPontos(event.target.value)}
                 />
-              </div>
-              {aviso ? (
-                <p role="alert" className="text-sm text-destructive">
-                  {aviso}
-                </p>
-              ) : null}
+              </label>
+              <label className="flex flex-col gap-1 text-sm">
+                Desconto no Terminal (R$)
+                <input
+                  className={classeCampo}
+                  inputMode="decimal"
+                  value={descontoReais}
+                  onChange={(event) => setDescontoReais(event.target.value)}
+                  placeholder="0"
+                />
+              </label>
             </div>
             <div className="mt-5 flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => setCriando(false)}>

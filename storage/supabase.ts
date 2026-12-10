@@ -102,7 +102,11 @@ interface LinhaUsuarioAdmin {
   senha_hash: string
   papel: PapelAdmin
   ativo: boolean
+  profissional_id?: string | null
 }
+
+const COLUNAS_USUARIO_ADMIN =
+  'id, barbearia_id, email, nome, senha_hash, papel, ativo, profissional_id'
 
 const COLUNAS_BARBEARIA =
   'id, slug, nome, subtitulo, logo_url, ficticia, notificacoes_ativas, ativa'
@@ -176,6 +180,7 @@ function paraUsuarioAdmin(linha: LinhaUsuarioAdmin): UsuarioAdmin {
     senhaHash: linha.senha_hash,
     papel: linha.papel,
     ativo: linha.ativo,
+    profissionalId: linha.profissional_id ?? null,
   }
 }
 
@@ -758,11 +763,98 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
       return { agendamentosAtualizados }
     },
 
+    async excluirAgendamentosAnterioresA(barbeariaId: string, dataLimite: string) {
+      const { data, error } = await cliente
+        .from('agendamentos')
+        .delete()
+        .eq('barbearia_id', barbeariaId)
+        .lt('data', dataLimite)
+        .select('id')
+      lancar(error)
+      return { excluidos: data?.length ?? 0 }
+    },
+
+    async anonimizarAvaliacoesAnterioresA(barbeariaId: string, dataLimite: string) {
+      const { data: candidatas, error: erroBusca } = await cliente
+        .from('avaliacoes_cliente')
+        .select('id, cliente_nome, telefone, comentario')
+        .eq('barbearia_id', barbeariaId)
+        .lt('data_atendimento', dataLimite)
+      lancar(erroBusca)
+
+      const ids = (candidatas ?? [])
+        .filter((item) => {
+          const telefone = item.telefone as string | null
+          const nome = String(item.cliente_nome ?? '')
+          const comentario = String(item.comentario ?? '')
+          return Boolean(telefone) || nome !== 'Cliente' || comentario.trim().length > 0
+        })
+        .map((item) => item.id as string)
+
+      if (ids.length === 0) return { anonimizadas: 0 }
+
+      const { data, error } = await cliente
+        .from('avaliacoes_cliente')
+        .update({
+          cliente_nome: 'Cliente',
+          telefone: null,
+          comentario: '',
+        })
+        .eq('barbearia_id', barbeariaId)
+        .in('id', ids)
+        .select('id')
+      lancar(error)
+      return { anonimizadas: data?.length ?? 0 }
+    },
+
+    async excluirConvitesRetornoVencidos(barbeariaId: string, dataLimite: string) {
+      const { data: convites, error: erroConvites } = await cliente
+        .from('convites_retorno_cliente')
+        .select('telefone, ultima_visita_data')
+        .eq('barbearia_id', barbeariaId)
+      lancar(erroConvites)
+
+      const candidatos = (convites ?? []).filter((item) => {
+        const visita = item.ultima_visita_data as string | null
+        return !visita || visita < dataLimite
+      })
+      if (candidatos.length === 0) return { excluidos: 0 }
+
+      const { data: ativos, error: erroAtivos } = await cliente
+        .from('agendamentos')
+        .select('telefone')
+        .eq('barbearia_id', barbeariaId)
+        .in(
+          'telefone',
+          candidatos.map((item) => item.telefone as string),
+        )
+      lancar(erroAtivos)
+
+      const telefonesComAgenda = new Set(
+        (ativos ?? []).map((item) => apenasDigitos(String(item.telefone ?? ''))),
+      )
+
+      let excluidos = 0
+      for (const item of candidatos) {
+        const telefone = apenasDigitos(String(item.telefone ?? ''))
+        if (!telefone || telefonesComAgenda.has(telefone)) continue
+        const { error } = await cliente
+          .from('convites_retorno_cliente')
+          .delete()
+          .eq('barbearia_id', barbeariaId)
+          .eq('telefone', telefone)
+        lancar(error)
+        excluidos += 1
+      }
+
+      return { excluidos }
+    },
+
     async obterUsuarioAdminPorEmail(barbeariaId: string, email: string) {
       const normalizado = email.trim().toLowerCase()
       const { data, error } = await cliente
         .from('usuarios_admin')
-        .select('id, barbearia_id, email, nome, senha_hash, papel, ativo')
+        .select(COLUNAS_USUARIO_ADMIN)
         .eq('barbearia_id', barbeariaId)
         .ilike('email', normalizado)
         .maybeSingle()
@@ -773,7 +865,7 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
     async obterUsuarioAdminPorId(barbeariaId: string, usuarioId: string) {
       const { data, error } = await cliente
         .from('usuarios_admin')
-        .select('id, barbearia_id, email, nome, senha_hash, papel, ativo')
+        .select(COLUNAS_USUARIO_ADMIN)
         .eq('barbearia_id', barbeariaId)
         .eq('id', usuarioId)
         .maybeSingle()
@@ -784,11 +876,30 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
     async listarUsuariosAdmin(barbeariaId: string) {
       const { data, error } = await cliente
         .from('usuarios_admin')
-        .select('id, barbearia_id, email, nome, senha_hash, papel, ativo')
+        .select(COLUNAS_USUARIO_ADMIN)
         .eq('barbearia_id', barbeariaId)
         .order('email')
       lancar(error)
       return ((data ?? []) as LinhaUsuarioAdmin[]).map(paraUsuarioAdmin)
+    },
+
+    async criarUsuarioAdmin(barbeariaId: string, usuario: UsuarioAdmin) {
+      const { error } = await cliente.from('usuarios_admin').insert({
+        id: usuario.id,
+        barbearia_id: barbeariaId,
+        email: usuario.email.trim().toLowerCase(),
+        nome: usuario.nome.trim(),
+        senha_hash: usuario.senhaHash,
+        papel: usuario.papel,
+        ativo: usuario.ativo,
+        profissional_id: usuario.profissionalId ?? null,
+      })
+      if (error) {
+        if (error.code === '23505') {
+          throw new Error('Já existe um usuário com este e-mail nesta barbearia.')
+        }
+        throw new Error(error.message)
+      }
     },
 
     async atualizarSenhaUsuarioAdmin(barbeariaId: string, usuarioId: string, senhaHash: string) {

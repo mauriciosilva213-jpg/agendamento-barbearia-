@@ -5,9 +5,13 @@ import {
   ExternalLink,
   ImageIcon,
   Link2,
+  AlertTriangle,
+  Clock,
+  MapPin,
   Palette,
   Plus,
   Save,
+  Smartphone,
   Store,
   Upload,
   X,
@@ -22,10 +26,13 @@ import {
   CORES_MARCA,
   gravarPerfilMeuNegocio,
   lerPerfilMeuNegocio,
+  montarEnderecoCompleto,
   REDES_SOCIAIS,
+  type EnderecoLocalNegocio,
   type PerfilPublicoNegocio,
   type RedeSocialTipo,
 } from '@/utils/meu-negocio'
+import { apenasDigitos, formatarTelefone } from '@/utils/telefone'
 
 type AbaMeuNegocio = 'marca' | 'local' | 'funcionamento' | 'fotos'
 
@@ -58,8 +65,8 @@ export function MeuNegocioPainel({
   endereco: string
   onTelefoneChange: (valor: string) => void
   onEnderecoChange: (valor: string) => void
-  onSalvarTelefone: () => Promise<void>
-  onSalvarEndereco: () => Promise<void>
+  onSalvarTelefone: (telefone?: string) => Promise<void>
+  onSalvarEndereco: (endereco?: string) => Promise<void>
   conteudoFuncionamento: ReactNode
   temServicoAtivo?: boolean
 }) {
@@ -79,6 +86,18 @@ export function MeuNegocioPainel({
     const carregado = lerPerfilMeuNegocio(barbeariaId, nomeNegocio)
     if (!carregado.nome.trim()) carregado.nome = nomeNegocio
     setPerfil(carregado)
+    if (carregado.redes.length > 0 || carregado.nome.trim()) {
+      void fetch('/api/divulgacao/perfil-publico', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          barbeariaId,
+          perfil: { nome: carregado.nome, redes: carregado.redes },
+        }),
+      }).catch(() => {
+        // sync opcional
+      })
+    }
   }, [barbeariaId, nomeNegocio])
 
   const corValida = useMemo(() => {
@@ -88,6 +107,92 @@ export function MeuNegocioPainel({
 
   function atualizar<K extends keyof PerfilPublicoNegocio>(campo: K, valor: PerfilPublicoNegocio[K]) {
     setPerfil((atual) => ({ ...atual, [campo]: valor }))
+  }
+
+  function atualizarLocal<K extends keyof EnderecoLocalNegocio>(
+    campo: K,
+    valor: EnderecoLocalNegocio[K],
+  ) {
+    setPerfil((atual) => ({
+      ...atual,
+      local: { ...atual.local, [campo]: valor },
+    }))
+  }
+
+  function formatarCepDigitando(valor: string) {
+    const digitos = apenasDigitos(valor).slice(0, 8)
+    if (digitos.length <= 5) return digitos
+    return `${digitos.slice(0, 5)}-${digitos.slice(5)}`
+  }
+
+  async function buscarCep() {
+    const cep = apenasDigitos(perfil.local.cep)
+    if (cep.length !== 8) return
+    try {
+      const resposta = await fetch(`https://viacep.com.br/ws/${cep}/json/`)
+      if (!resposta.ok) return
+      const dados = (await resposta.json()) as {
+        erro?: boolean
+        logradouro?: string
+        bairro?: string
+        localidade?: string
+        uf?: string
+      }
+      if (dados.erro) {
+        setAviso('CEP não encontrado.')
+        return
+      }
+      setPerfil((atual) => ({
+        ...atual,
+        local: {
+          ...atual.local,
+          rua: dados.logradouro?.trim() || atual.local.rua,
+          bairro: dados.bairro?.trim() || atual.local.bairro,
+          cidade: dados.localidade?.trim() || atual.local.cidade,
+          uf: dados.uf?.trim() || atual.local.uf,
+        },
+      }))
+    } catch {
+      setAviso('Não foi possível consultar o CEP agora.')
+    }
+  }
+
+  async function salvarLocal() {
+    const enderecoMontado = montarEnderecoCompleto(perfil.local)
+    if (!enderecoMontado.trim()) {
+      setAviso('Preencha ao menos rua, número e cidade do endereço.')
+      return
+    }
+    if (!telefoneContato.trim()) {
+      setAviso('Informe o telefone de contato.')
+      return
+    }
+    gravarPerfilMeuNegocio(barbeariaId, perfil)
+    onEnderecoChange(enderecoMontado)
+    onTelefoneChange(telefoneContato)
+    try {
+      await onSalvarTelefone(telefoneContato)
+      await onSalvarEndereco(enderecoMontado)
+      setAviso('Endereço e contato salvos.')
+    } catch {
+      setAviso('Não foi possível salvar endereço e contato.')
+    }
+  }
+
+  function sincronizarPerfilPublico(proximo: PerfilPublicoNegocio) {
+    void fetch('/api/divulgacao/perfil-publico', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        barbeariaId,
+        perfil: {
+          nome: proximo.nome,
+          redes: proximo.redes,
+        },
+      }),
+    }).catch(() => {
+      // perfil local permanece
+    })
   }
 
   function salvarPerfil() {
@@ -100,6 +205,7 @@ export function MeuNegocioPainel({
     }
     setPerfil(proximo)
     gravarPerfilMeuNegocio(barbeariaId, proximo)
+    sincronizarPerfilPublico(proximo)
     setAviso('Perfil público salvo.')
   }
 
@@ -185,6 +291,7 @@ export function MeuNegocioPainel({
     }
     setPerfil(proximo)
     gravarPerfilMeuNegocio(barbeariaId, proximo)
+    sincronizarPerfilPublico(proximo)
     setRedeValor('')
     setRedeRotulo('')
     setAviso('Rede social adicionada.')
@@ -194,6 +301,7 @@ export function MeuNegocioPainel({
     const proximo = { ...perfil, redes: perfil.redes.filter((item) => item.id !== id) }
     setPerfil(proximo)
     gravarPerfilMeuNegocio(barbeariaId, proximo)
+    sincronizarPerfilPublico(proximo)
   }
 
   function alternarComodidade(nome: string) {
@@ -545,85 +653,406 @@ export function MeuNegocioPainel({
       ) : null}
 
       {aba === 'local' ? (
-        <div className="flex flex-col gap-4">
-          <form
-            className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:p-5"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void onSalvarTelefone()
-            }}
-          >
-            <h3 className="font-heading text-base font-semibold text-foreground">
-              Telefone de contato
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              Número exibido na tela inicial. Apenas o administrador pode alterar este contato.
-            </p>
-            <label className="flex flex-col gap-1 text-sm" htmlFor={`${idBase}-tel`}>
-              Telefone de contato
-              <input
-                id={`${idBase}-tel`}
-                className={classeCampo}
-                type="tel"
-                value={telefoneContato}
-                onChange={(event) => onTelefoneChange(event.target.value)}
-                placeholder="+55 24 99841-9361"
-                required
-              />
-            </label>
-            <div>
-              <Button type="submit">Salvar contato</Button>
+        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
+          <div className="flex items-start gap-3">
+            <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-brand-gold/30 bg-brand-gold/15 text-brand-gold">
+              <MapPin className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h3 className="font-heading text-lg font-semibold text-foreground">
+                Endereço e contato
+              </h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Aparece no link de agendamento, nas mensagens e na nota fiscal.
+              </p>
             </div>
-          </form>
+          </div>
 
           <form
-            className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:p-5"
+            className="mt-6 flex flex-col gap-4"
             onSubmit={(event) => {
               event.preventDefault()
-              void onSalvarEndereco()
+              void salvarLocal()
             }}
           >
-            <h3 className="font-heading text-base font-semibold text-foreground">Endereço</h3>
-            <p className="text-sm text-muted-foreground">
-              Localização exibida na tela de agendamento e usada no link do Google Maps.
-            </p>
-            <label className="flex flex-col gap-1 text-sm" htmlFor={`${idBase}-end`}>
-              Endereço
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="flex flex-col gap-1.5 text-sm" htmlFor={`${idBase}-cep`}>
+                <span className="font-medium text-foreground">CEP</span>
+                <input
+                  id={`${idBase}-cep`}
+                  className={classeCampo}
+                  inputMode="numeric"
+                  autoComplete="postal-code"
+                  placeholder="00000-000"
+                  value={perfil.local.cep}
+                  onChange={(event) => atualizarLocal('cep', formatarCepDigitando(event.target.value))}
+                  onBlur={() => void buscarCep()}
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm sm:col-span-2" htmlFor={`${idBase}-rua`}>
+                <span className="font-medium text-foreground">Rua</span>
+                <input
+                  id={`${idBase}-rua`}
+                  className={classeCampo}
+                  autoComplete="address-line1"
+                  value={perfil.local.rua}
+                  onChange={(event) => atualizarLocal('rua', event.target.value)}
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm" htmlFor={`${idBase}-numero`}>
+                <span className="font-medium text-foreground">Número</span>
+                <input
+                  id={`${idBase}-numero`}
+                  className={classeCampo}
+                  autoComplete="address-line2"
+                  value={perfil.local.numero}
+                  onChange={(event) => atualizarLocal('numero', event.target.value)}
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm" htmlFor={`${idBase}-complemento`}>
+                <span className="font-medium text-foreground">Complemento</span>
+                <input
+                  id={`${idBase}-complemento`}
+                  className={classeCampo}
+                  placeholder="Sala, loja, andar"
+                  value={perfil.local.complemento}
+                  onChange={(event) => atualizarLocal('complemento', event.target.value)}
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm" htmlFor={`${idBase}-bairro`}>
+                <span className="font-medium text-foreground">Bairro</span>
+                <input
+                  id={`${idBase}-bairro`}
+                  className={classeCampo}
+                  value={perfil.local.bairro}
+                  onChange={(event) => atualizarLocal('bairro', event.target.value)}
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm" htmlFor={`${idBase}-cidade`}>
+                <span className="font-medium text-foreground">Cidade</span>
+                <input
+                  id={`${idBase}-cidade`}
+                  className={classeCampo}
+                  autoComplete="address-level2"
+                  value={perfil.local.cidade}
+                  onChange={(event) => atualizarLocal('cidade', event.target.value)}
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm" htmlFor={`${idBase}-uf`}>
+                <span className="font-medium text-foreground">UF</span>
+                <input
+                  id={`${idBase}-uf`}
+                  className={classeCampo}
+                  maxLength={2}
+                  autoComplete="address-level1"
+                  value={perfil.local.uf}
+                  onChange={(event) =>
+                    atualizarLocal('uf', event.target.value.replace(/[^a-zA-Z]/g, '').toUpperCase())
+                  }
+                />
+              </label>
+            </div>
+
+            <label className="flex flex-col gap-1.5 text-sm" htmlFor={`${idBase}-maps`}>
+              <span className="font-medium text-foreground">Link do Google Maps</span>
               <input
-                id={`${idBase}-end`}
+                id={`${idBase}-maps`}
                 className={classeCampo}
-                type="text"
-                value={endereco}
-                onChange={(event) => onEnderecoChange(event.target.value)}
-                placeholder="Rua, número, bairro, cidade, estado, CEP"
-                required
+                type="url"
+                inputMode="url"
+                placeholder="https://maps.app.goo.gl/..."
+                value={perfil.local.linkMaps}
+                onChange={(event) => atualizarLocal('linkMaps', event.target.value)}
               />
+              <span className="text-[13px] leading-relaxed text-muted-foreground">
+                Com o link, o bot manda o pino do mapa no WhatsApp junto do endereço. No Google Maps,
+                abra o seu negócio, toque em Compartilhar e copie o link.
+              </span>
             </label>
-            <div className="flex flex-wrap items-center gap-3">
-              <Button type="submit">Salvar endereço</Button>
-              {endereco.trim() ? (
+
+            <label className="flex flex-col gap-1.5 text-sm" htmlFor={`${idBase}-tel`}>
+              <span className="font-medium text-foreground">Telefone</span>
+              <div className="flex overflow-hidden rounded-lg border border-border bg-background focus-within:ring-2 focus-within:ring-ring">
+                <span className="inline-flex shrink-0 items-center gap-1.5 border-r border-border bg-surface-subtle px-3 text-sm font-semibold text-muted-foreground">
+                  BR +55
+                </span>
+                <input
+                  id={`${idBase}-tel`}
+                  className="min-w-0 flex-1 border-0 bg-transparent px-3 py-2 text-sm text-foreground outline-none"
+                  type="tel"
+                  autoComplete="tel-national"
+                  value={telefoneContato}
+                  onChange={(event) =>
+                    onTelefoneChange(formatarTelefone(event.target.value))
+                  }
+                  placeholder="(24) 99999-9999"
+                  required
+                />
+              </div>
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-sm" htmlFor={`${idBase}-google`}>
+              <span className="font-medium text-foreground">Link do Google</span>
+              <input
+                id={`${idBase}-google`}
+                className={classeCampo}
+                type="url"
+                inputMode="url"
+                placeholder="https://g.page/..."
+                value={perfil.local.linkGoogle}
+                onChange={(event) => atualizarLocal('linkGoogle', event.target.value)}
+              />
+              <span className="text-[13px] leading-relaxed text-muted-foreground">
+                Link do seu perfil no Google. Vai no pedido de avaliação depois do atendimento.
+              </span>
+            </label>
+
+            {endereco.trim() && !perfil.local.rua.trim() ? (
+              <p className="rounded-lg border border-border bg-surface-subtle px-3 py-2 text-[13px] text-muted-foreground">
+                Endereço atual salvo: <span className="text-foreground">{endereco}</span>. Preencha
+                os campos acima para organizar e atualizar.
+              </p>
+            ) : null}
+
+            <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+              {(perfil.local.linkMaps.trim() || montarEnderecoCompleto(perfil.local) || endereco.trim()) ? (
                 <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(endereco.trim())}`}
+                  href={
+                    perfil.local.linkMaps.trim() ||
+                    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                      montarEnderecoCompleto(perfil.local) || endereco.trim(),
+                    )}`
+                  }
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="text-sm font-semibold text-brand-gold underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Testar no Google Maps
                 </a>
               ) : null}
+              <Button type="submit">
+                <Save className="h-4 w-4" />
+                Salvar
+              </Button>
             </div>
           </form>
-        </div>
+        </section>
       ) : null}
 
       {aba === 'funcionamento' ? (
-        <section className="rounded-xl border border-border bg-card p-4 sm:p-5">
-          <h3 className="font-heading text-base font-semibold text-foreground">Funcionamento</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Horários de atendimento exibidos na agenda e no link público.
-          </p>
-          <div className="mt-4">{conteudoFuncionamento}</div>
-        </section>
+        <div className="flex flex-col gap-4">
+          <div className="flex items-start gap-2.5 rounded-xl border border-border bg-surface-subtle px-3.5 py-3 text-sm text-muted-foreground">
+            <Clock className="mt-0.5 h-4 w-4 shrink-0 text-brand-gold" aria-hidden="true" />
+            <p>
+              O horário de cada profissional, dentro do funcionamento, fica em{' '}
+              <strong className="font-semibold text-foreground">Expediente</strong>.
+            </p>
+          </div>
+
+          <section className="rounded-xl border border-border bg-card p-4 sm:p-5">
+            <h3 className="font-heading text-base font-semibold text-foreground">Funcionamento</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Horários de atendimento exibidos na agenda e no link público.
+            </p>
+            <div className="mt-4">{conteudoFuncionamento}</div>
+          </section>
+
+          <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex items-start gap-3">
+                <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-brand-gold/30 bg-brand-gold/15 text-brand-gold">
+                  <Smartphone className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="font-heading text-lg font-semibold text-foreground">
+                    Fila pelo WhatsApp
+                  </h3>
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                    O cliente entra na fila de chegada pelo WhatsApp e recebe um aviso quando a vez
+                    estiver perto.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                className="shrink-0 self-start"
+                onClick={() => {
+                  const remotos = Math.min(
+                    20,
+                    Math.max(1, Number(perfil.filaWhatsapp.remotosMaximos) || 2),
+                  )
+                  const proximo = {
+                    ...perfil,
+                    filaWhatsapp: {
+                      ...perfil.filaWhatsapp,
+                      remotosMaximos: remotos,
+                      ativa:
+                        perfil.filaWhatsapp.diasOrdemChegada.length > 0
+                          ? perfil.filaWhatsapp.ativa
+                          : false,
+                    },
+                  }
+                  setPerfil(proximo)
+                  gravarPerfilMeuNegocio(barbeariaId, proximo)
+                  setAviso('Configuração da fila pelo WhatsApp salva.')
+                }}
+              >
+                <Save className="h-4 w-4" />
+                Salvar
+              </Button>
+            </div>
+
+            <div className="mt-5 flex flex-col gap-4">
+              <div>
+                <p className="text-sm font-medium text-foreground">
+                  Dias por ordem de chegada
+                </p>
+                <p className="mt-1 text-[13px] text-muted-foreground">
+                  Marque os dias em que o atendimento segue a fila, sem horário marcado.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {(
+                    [
+                      ['seg', 'Seg'],
+                      ['ter', 'Ter'],
+                      ['qua', 'Qua'],
+                      ['qui', 'Qui'],
+                      ['sex', 'Sex'],
+                      ['sab', 'Sáb'],
+                      ['dom', 'Dom'],
+                    ] as const
+                  ).map(([id, rotulo]) => {
+                    const ativo = perfil.filaWhatsapp.diasOrdemChegada.includes(id)
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={ativo}
+                        onClick={() => {
+                          const dias = ativo
+                            ? perfil.filaWhatsapp.diasOrdemChegada.filter((d) => d !== id)
+                            : [...perfil.filaWhatsapp.diasOrdemChegada, id]
+                          atualizar('filaWhatsapp', {
+                            ...perfil.filaWhatsapp,
+                            diasOrdemChegada: dias,
+                            ativa: dias.length === 0 ? false : perfil.filaWhatsapp.ativa,
+                          })
+                        }}
+                        className={cn(
+                          'rounded-lg border px-3 py-1.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                          ativo
+                            ? 'border-brand-gold bg-brand-gold/15 text-brand-gold'
+                            : 'border-border bg-surface-subtle text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        {rotulo}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={perfil.filaWhatsapp.ativa}
+                  aria-disabled={perfil.filaWhatsapp.diasOrdemChegada.length === 0}
+                  disabled={perfil.filaWhatsapp.diasOrdemChegada.length === 0}
+                  onClick={() => {
+                    if (perfil.filaWhatsapp.diasOrdemChegada.length === 0) return
+                    atualizar('filaWhatsapp', {
+                      ...perfil.filaWhatsapp,
+                      ativa: !perfil.filaWhatsapp.ativa,
+                    })
+                  }}
+                  className={cn(
+                    'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
+                    perfil.filaWhatsapp.ativa
+                      ? 'border-brand-gold/50 bg-brand-gold'
+                      : 'border-border bg-muted',
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'inline-block size-5 rounded-full bg-background shadow transition',
+                      perfil.filaWhatsapp.ativa ? 'translate-x-6' : 'translate-x-1',
+                    )}
+                  />
+                </button>
+                <span className="text-sm font-medium text-foreground">
+                  Fila remota pelo WhatsApp
+                </span>
+              </div>
+
+              {perfil.filaWhatsapp.diasOrdemChegada.length === 0 ? (
+                <div
+                  role="status"
+                  className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-sm text-amber-100/90"
+                >
+                  <AlertTriangle
+                    className="mt-0.5 h-4 w-4 shrink-0 text-amber-400"
+                    aria-hidden="true"
+                  />
+                  <p>
+                    Para ligar, deixe pelo menos um dia por ordem de chegada no Funcionamento, acima.
+                  </p>
+                </div>
+              ) : null}
+
+              <label className="flex max-w-xs flex-col gap-1.5 text-sm">
+                <span className="font-medium text-foreground">
+                  Remotos esperando ao mesmo tempo
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  max={20}
+                  className={cn(classeCampo, 'w-24')}
+                  value={perfil.filaWhatsapp.remotosMaximos}
+                  onChange={(event) =>
+                    atualizar('filaWhatsapp', {
+                      ...perfil.filaWhatsapp,
+                      remotosMaximos: Number(event.target.value) || 1,
+                    })
+                  }
+                />
+                <span className="text-[13px] leading-relaxed text-muted-foreground">
+                  Com esse número esperando, a entrada pelo WhatsApp fecha até alguém sair. De 1 a
+                  20.
+                </span>
+              </label>
+            </div>
+
+            <div className="mt-6 border-t border-border pt-5">
+              <h4 className="font-heading text-sm font-semibold text-foreground">Como funciona</h4>
+              <ul className="mt-3 flex flex-col gap-2.5 text-sm leading-relaxed text-muted-foreground">
+                <li className="flex gap-2">
+                  <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-brand-gold" />
+                  Quando faltar ~15 min para a vez, o cliente recebe um aviso para vir.
+                </li>
+                <li className="flex gap-2">
+                  <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-brand-gold" />
+                  Quem não responde ao aviso em 10 min sai da fila.
+                </li>
+                <li className="flex gap-2">
+                  <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-brand-gold" />
+                  Quem disse que está a caminho e não chega em 10 min na frente da fila sai da fila.
+                </li>
+                <li className="flex gap-2">
+                  <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-brand-gold" />
+                  Ninguém leva falta sozinho: só conta a falta que a equipe marca em &quot;Não
+                  apareceu?&quot;, na agenda.
+                </li>
+                <li className="flex gap-2">
+                  <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-brand-gold" />
+                  60 min depois da hora de fechar, quem não chegou sai da fila.
+                </li>
+              </ul>
+            </div>
+          </section>
+        </div>
       ) : null}
 
       {aba === 'fotos' ? (

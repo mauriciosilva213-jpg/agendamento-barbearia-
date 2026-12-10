@@ -41,7 +41,7 @@ const CHAVE_LEMBRETES_MANUAIS = 'barbergold-lembretes-manuais'
 
 export const TEXTOS_PADRAO_LEMBRETE: TextosLembreteManual = {
   confirmacao:
-    'Olá, {{nome}}! Você tem um horário marcado para {{data}} às {{hora}}.\n_{{servico}} — {{empresa}}_\nPodemos confirmar o seu horário?\nObrigado, {{empresa}}!',
+    'Olá, {{nome}}! Você tem um horário marcado para {{data}} às {{hora}}.\n_{{servico}} — {{empresa}}_\nResponda CONFIRMO para manter, CANCELAR para desmarcar ou REMARCAR para pedir outro horário.\nObrigado, {{empresa}}!',
   aproximando:
     '{{saudacao}}, {{nome}}! Seu horário com {{profissional}} está chegando: {{data}} às {{hora}}.\n_{{servico}} — {{empresa}}_\nTe esperamos!',
   faltou:

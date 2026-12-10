@@ -163,6 +163,7 @@ export function FormularioClienteBalcao({
   const [recebeEmailAgendamento, setRecebeEmailAgendamento] = useState(true)
   const [recebeSmsMarketing, setRecebeSmsMarketing] = useState(false)
   const [recebeEmailMarketing, setRecebeEmailMarketing] = useState(false)
+  const [recebeWhatsappNovidades, setRecebeWhatsappNovidades] = useState(false)
   const [mostrarEndereco, setMostrarEndereco] = useState(false)
   const [endereco, setEndereco] = useState('')
   const [aviso, setAviso] = useState('')
@@ -208,6 +209,7 @@ export function FormularioClienteBalcao({
     setRecebeEmailAgendamento(meta.recebeEmailAgendamento ?? true)
     setRecebeSmsMarketing(meta.recebeSmsMarketing ?? false)
     setRecebeEmailMarketing(meta.recebeEmailMarketing ?? false)
+    setRecebeWhatsappNovidades(meta.recebeWhatsappNovidades ?? false)
     setMostrarEndereco(Boolean(linhaEndereco))
     setEndereco(linhaEndereco ? linhaEndereco.replace(/^Endereço:\s*/, '') : '')
     setAviso('')
@@ -302,6 +304,7 @@ export function FormularioClienteBalcao({
       recebeEmailAgendamento,
       recebeSmsMarketing,
       recebeEmailMarketing,
+      recebeWhatsappNovidades,
       ativo: clienteEdicao?.ativo ?? true,
       bloqueado: clienteEdicao?.bloqueado,
     }
@@ -638,6 +641,15 @@ export function FormularioClienteBalcao({
                   onChange={(event) => setRecebeEmailMarketing(event.target.checked)}
                 />
                 Cliente recebe e-mail marketing
+              </label>
+              <label className="flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4 rounded border-input"
+                  checked={recebeWhatsappNovidades}
+                  onChange={(event) => setRecebeWhatsappNovidades(event.target.checked)}
+                />
+                Cliente recebe novidades pelo WhatsApp
               </label>
             </div>
           </CampoLinha>

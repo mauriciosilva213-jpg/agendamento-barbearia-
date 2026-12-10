@@ -108,6 +108,7 @@ export async function obterSessaoAdmin(barbeariaId: string): Promise<UsuarioAdmi
     email: usuario.email,
     nome: usuario.nome,
     papel: usuario.papel,
+    profissionalId: usuario.profissionalId ?? null,
   }
 }
 

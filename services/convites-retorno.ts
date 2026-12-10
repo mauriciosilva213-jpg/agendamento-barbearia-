@@ -190,9 +190,12 @@ export async function obterStatusAutomacaoWhatsapp(
       ? brutoLembrete
       : 24
 
+  const barbearia = await repositorio.obterBarbeariaPorId(barbeariaId)
+
   return {
     whatsappConfigurado: whatsappConfigurado(),
     cronSecretConfigurado: Boolean(process.env.CRON_SECRET?.trim()),
+    notificacoesBarbeariaAtivas: Boolean(barbearia?.notificacoesAtivas),
     intervaloConviteDias: obterIntervaloDias(),
     antecedenciaLembreteHoras,
     ultimoLembreteCron,

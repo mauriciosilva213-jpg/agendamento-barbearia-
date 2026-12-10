@@ -1,15 +1,20 @@
 'use client'
 
-import { Star } from 'lucide-react'
+import { Sparkles, Star } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
 import { listarAvaliacoesAdmin } from '@/app/acoes'
+import { Button } from '@/components/ui/button'
 import { classeCampo } from '@/components/ui-app'
 import { cn } from '@/lib/utils'
 import type { AgendamentoDetalhado, BarbeariaPublica, Profissional } from '@/models/tipos'
 import {
+  EVENTO_AVALIACOES_ALTERADAS,
   filtrarAvaliacoes,
   inicioDoMesAtual,
+  lerAvaliacoesLocais,
+  mesclarAvaliacoes,
+  simularPesquisasSatisfacao,
   type AvaliacaoCliente,
 } from '@/utils/avaliacoes'
 import { dataLocal, formatarDataCurta } from '@/utils/tempo'
@@ -73,12 +78,30 @@ export function AvaliacoesClientes({
 }) {
   const hoje = dataLocal()
 
-  const [avaliacoes, setAvaliacoes] = useState<AvaliacaoCliente[]>([])
+  const [avaliacoesServidor, setAvaliacoesServidor] = useState<AvaliacaoCliente[]>([])
+  const [avaliacoesLocais, setAvaliacoesLocais] = useState<AvaliacaoCliente[]>([])
   const [carregando, setCarregando] = useState(true)
   const [erroCarga, setErroCarga] = useState('')
+  const [avisoLocal, setAvisoLocal] = useState('')
   const [profissionalId, setProfissionalId] = useState('todos')
   const [de, setDe] = useState(() => inicioDoMesAtual())
   const [ate, setAte] = useState(hoje)
+
+  const avaliacoes = useMemo(
+    () => mesclarAvaliacoes(avaliacoesServidor, avaliacoesLocais),
+    [avaliacoesServidor, avaliacoesLocais],
+  )
+
+  useEffect(() => {
+    setAvaliacoesLocais(lerAvaliacoesLocais(barbearia.id))
+    function sincronizar(event: Event) {
+      const detalhe = (event as CustomEvent<{ barbeariaId?: string }>).detail
+      if (detalhe?.barbeariaId && detalhe.barbeariaId !== barbearia.id) return
+      setAvaliacoesLocais(lerAvaliacoesLocais(barbearia.id))
+    }
+    window.addEventListener(EVENTO_AVALIACOES_ALTERADAS, sincronizar)
+    return () => window.removeEventListener(EVENTO_AVALIACOES_ALTERADAS, sincronizar)
+  }, [barbearia.id])
 
   useEffect(() => {
     let ativo = true
@@ -89,15 +112,15 @@ export function AvaliacoesClientes({
         if (!ativo) return
         if (!resultado.ok) {
           setErroCarga(resultado.mensagem)
-          setAvaliacoes([])
+          setAvaliacoesServidor([])
           return
         }
-        setAvaliacoes(resultado.valor)
+        setAvaliacoesServidor(resultado.valor)
       })
       .catch(() => {
         if (!ativo) return
         setErroCarga('Não foi possível carregar as avaliações.')
-        setAvaliacoes([])
+        setAvaliacoesServidor([])
       })
       .finally(() => {
         if (ativo) setCarregando(false)
@@ -106,6 +129,14 @@ export function AvaliacoesClientes({
       ativo = false
     }
   }, [barbearia.slug])
+
+  function simularFicticios() {
+    const resultado = simularPesquisasSatisfacao(barbearia.id, agenda, 3)
+    setAvaliacoesLocais(lerAvaliacoesLocais(barbearia.id))
+    setAvisoLocal(
+      `${resultado.enviadas} avaliação(ões) fictícia(s) gerada(s) via pesquisa WhatsApp.`,
+    )
+  }
 
   const profissionaisFiltro = useMemo(
     () => montarProfissionaisFiltro(profissionais, agenda, avaliacoes),
@@ -128,15 +159,29 @@ export function AvaliacoesClientes({
         <p className="text-xs font-medium text-muted-foreground">
           Clientes <span className="mx-1 text-muted-foreground/60">/</span> Avaliações
         </p>
-        <div className="mt-3 min-w-0">
-          <h2 className="font-heading text-lg font-bold tracking-tight text-foreground">
-            Avaliações
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Notas e comentários que os clientes enviam em Meus horários depois do atendimento
-            concluído.
-          </p>
+        <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <h2 className="font-heading text-lg font-bold tracking-tight text-foreground">
+              Avaliações
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Notas de Meus horários e respostas simuladas da pesquisa WhatsApp.
+            </p>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={simularFicticios}>
+            <Sparkles className="h-4 w-4" />
+            Simular fictícios
+          </Button>
         </div>
+
+        {avisoLocal ? (
+          <p
+            role="status"
+            className="mt-3 rounded-lg border border-border bg-surface-subtle px-3 py-2 text-sm text-foreground"
+          >
+            {avisoLocal}
+          </p>
+        ) : null}
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label className="flex flex-col gap-1 text-sm">
@@ -204,8 +249,8 @@ export function AvaliacoesClientes({
             Nenhuma avaliação nesse período
           </h3>
           <p className="mt-2 max-w-md text-sm text-muted-foreground">
-            O cliente avalia em Meus horários após o status Concluído. Troque as datas ou o
-            profissional se precisar.
+            O cliente avalia em Meus horários ou pela pesquisa WhatsApp. Use “Simular fictícios”
+            para testar o fluxo.
           </p>
         </section>
       ) : (
@@ -232,6 +277,11 @@ export function AvaliacoesClientes({
                     <EstrelasNota nota={avaliacao.nota} />
                     <span>{avaliacao.nota}/5</span>
                   </span>
+                  {avaliacao.ficticio || avaliacao.origem === 'simulacao' ? (
+                    <span className="rounded-full border border-border bg-surface-subtle px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                      simulação
+                    </span>
+                  ) : null}
                 </div>
                 {avaliacao.comentario ? (
                   <p className="mt-2 text-sm text-foreground">{avaliacao.comentario}</p>
@@ -242,6 +292,9 @@ export function AvaliacoesClientes({
                   {avaliacao.profissionalNome}
                   {' · '}
                   Atendimento em {formatarDataCurta(avaliacao.dataAtendimento)}
+                  {avaliacao.origem === 'whatsapp' || avaliacao.origem === 'simulacao'
+                    ? ' · pesquisa WhatsApp'
+                    : ''}
                 </p>
               </div>
             </article>

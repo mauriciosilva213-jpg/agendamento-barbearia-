@@ -10,19 +10,39 @@ import {
   Lock,
   LockOpen,
   Plus,
+  Sparkles,
+  Trash2,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { VendaProdutoDialog } from '@/components/painel/venda-produto-dialog'
 import { Button } from '@/components/ui/button'
 import type { AbaGestaoFinanceiro } from '@/components/painel/casca-admin'
 import { FinanceiroAbasRapidas } from '@/components/painel/financeiro-abas-rapidas'
+import { classeCampo } from '@/components/ui-app'
 import { cn } from '@/lib/utils'
-import type { AgendamentoDetalhado } from '@/models/tipos'
+import type { AgendamentoDetalhado, Profissional } from '@/models/tipos'
 import {
   EVENTO_CAIXA_ALTERADO,
   gravarCaixaAberto,
   lerCaixaAberto,
 } from '@/utils/caixa-dia'
+import {
+  EVENTO_CAIXA_FLUXO,
+  criarMovimentoCaixa,
+  removerMovimentoCaixa,
+  resumoFluxoCaixa,
+  rotuloTipoMovimento,
+  simularValoresFicticiosCaixa,
+  type MovimentoCaixa,
+  type TipoMovimentoCaixa,
+} from '@/utils/caixa-fluxo'
+import { vendasNoPeriodo, type VendaProduto } from '@/utils/estoque'
+import {
+  pagamentosNoDia,
+  rotuloFormaPagamentoTerminal,
+  type PagamentoTerminal,
+} from '@/utils/pagamentos-terminal'
 import { gerarPlanilhaCsv } from '@/utils/relatorio-financeiro'
 import { dataLocal, dataParaDate, formatarPreco } from '@/utils/tempo'
 
@@ -49,12 +69,14 @@ function formatarDataLonga(dataIso: string): string {
 export function CaixaDoDia({
   agenda,
   barbeariaId,
+  profissionais = [],
   onAba,
   gestaoEquipeComissao = true,
   onRecursoBloqueado,
 }: {
   agenda: AgendamentoDetalhado[]
   barbeariaId: string
+  profissionais?: Profissional[]
   onAba?: (aba: AbaGestaoFinanceiro) => void
   gestaoEquipeComissao?: boolean
   onRecursoBloqueado?: () => void
@@ -63,7 +85,27 @@ export function CaixaDoDia({
   const [diaSelecionado, setDiaSelecionado] = useState(hoje)
   const [caixaAberto, setCaixaAberto] = useState(false)
   const [avisoAcao, setAvisoAcao] = useState('')
+  const [vendaAberta, setVendaAberta] = useState(false)
+  const [painelMovimento, setPainelMovimento] = useState(false)
+  const [tipoMovimento, setTipoMovimento] = useState<TipoMovimentoCaixa>('suprimento')
+  const [valorMovimento, setValorMovimento] = useState('50')
+  const [descricaoMovimento, setDescricaoMovimento] = useState('')
+  const [vendasDia, setVendasDia] = useState<VendaProduto[]>([])
+  const [pagamentosDia, setPagamentosDia] = useState<PagamentoTerminal[]>([])
+  const [movimentosDia, setMovimentosDia] = useState<MovimentoCaixa[]>([])
+  const [tickFluxo, setTickFluxo] = useState(0)
   const inputDataRef = useRef<HTMLInputElement>(null)
+
+  function recarregarDia(dataIso = diaSelecionado) {
+    setVendasDia(vendasNoPeriodo(barbeariaId, dataIso, dataIso))
+    setPagamentosDia(pagamentosNoDia(barbeariaId, dataIso))
+    setTickFluxo((n) => n + 1)
+  }
+
+  useEffect(() => {
+    recarregarDia(diaSelecionado)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega só quando muda dia/tenant
+  }, [barbeariaId, diaSelecionado])
 
   useEffect(() => {
     setCaixaAberto(lerCaixaAberto(barbeariaId, diaSelecionado))
@@ -75,9 +117,15 @@ export function CaixaDoDia({
       if (detalhe?.barbeariaId && detalhe.barbeariaId !== barbeariaId) return
       if (detalhe?.dataIso && detalhe.dataIso !== diaSelecionado) return
       setCaixaAberto(lerCaixaAberto(barbeariaId, diaSelecionado))
+      recarregarDia(diaSelecionado)
     }
     window.addEventListener(EVENTO_CAIXA_ALTERADO, sincronizar)
-    return () => window.removeEventListener(EVENTO_CAIXA_ALTERADO, sincronizar)
+    window.addEventListener(EVENTO_CAIXA_FLUXO, sincronizar)
+    return () => {
+      window.removeEventListener(EVENTO_CAIXA_ALTERADO, sincronizar)
+      window.removeEventListener(EVENTO_CAIXA_FLUXO, sincronizar)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [barbeariaId, diaSelecionado])
 
   const concluidosNoDia = useMemo(
@@ -96,15 +144,67 @@ export function CaixaDoDia({
     [agenda, diaSelecionado],
   )
 
-  const totalFeito = useMemo(
-    () => concluidosNoDia.reduce((soma, item) => soma + Number(item.preco || 0), 0),
-    [concluidosNoDia],
+  const totalProdutos = useMemo(
+    () => vendasDia.reduce((soma, item) => soma + Number(item.valorTotal || 0), 0),
+    [vendasDia],
   )
 
-  const entrouNoCaixa = totalFeito
-  const aPagarEquipe = 0
-  const despesas = 0
-  const sobrou = entrouNoCaixa - aPagarEquipe - despesas
+  const fluxo = useMemo(
+    () =>
+      resumoFluxoCaixa({
+        barbeariaId,
+        agenda,
+        inicio: diaSelecionado,
+        fim: diaSelecionado,
+        receitaProdutos: totalProdutos,
+      }),
+    [agenda, barbeariaId, diaSelecionado, totalProdutos, tickFluxo],
+  )
+
+  useEffect(() => {
+    setMovimentosDia(fluxo.movimentos)
+  }, [fluxo.movimentos])
+
+  const totalServicos = fluxo.totalServicos
+  const totalFeito = totalServicos + totalProdutos
+  const entrouNoCaixa = fluxo.entrouNoCaixa
+  const aPagarEquipe = fluxo.aPagarEquipe
+  const despesas = fluxo.despesas
+  const sobrou = fluxo.sobrou
+
+  function registrarMovimento() {
+    const valor = Number(String(valorMovimento).replace(',', '.'))
+    if (!Number.isFinite(valor) || valor <= 0) {
+      setAvisoAcao('Informe um valor válido para a movimentação.')
+      return
+    }
+    criarMovimentoCaixa(barbeariaId, {
+      data: diaSelecionado,
+      tipo: tipoMovimento,
+      valor,
+      descricao: descricaoMovimento,
+    })
+    setDescricaoMovimento('')
+    setPainelMovimento(false)
+    setAvisoAcao(`${rotuloTipoMovimento(tipoMovimento)} de ${formatarPreco(valor)} registrado.`)
+    recarregarDia(diaSelecionado)
+  }
+
+  function simularFicticios() {
+    const pacote = simularValoresFicticiosCaixa(barbeariaId, diaSelecionado)
+    gravarCaixaAberto(barbeariaId, true, diaSelecionado)
+    setCaixaAberto(true)
+    setAvisoAcao(
+      `Simulação pronta: troco R$ 150, sangria R$ 80, despesa R$ 45,90 e comissão ${pacote.comissaoPadrao}%.`,
+    )
+    recarregarDia(diaSelecionado)
+  }
+
+  function apagarMovimento(id: string) {
+    removerMovimentoCaixa(barbeariaId, id)
+    setAvisoAcao('Movimentação removida.')
+    recarregarDia(diaSelecionado)
+  }
 
   const faixaDatas = useMemo(() => {
     const datas = agenda
@@ -220,7 +320,7 @@ export function CaixaDoDia({
               variant="outline"
               size="sm"
               onClick={exportarDia}
-              disabled={concluidosNoDia.length === 0}
+              disabled={concluidosNoDia.length === 0 && vendasDia.length === 0}
             >
               <Download className="h-4 w-4" />
               Exportar
@@ -229,25 +329,62 @@ export function CaixaDoDia({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() =>
-                setAvisoAcao('Movimentação manual do caixa entra na próxima etapa desta conta.')
-              }
+              onClick={() => setPainelMovimento((aberto) => !aberto)}
             >
               Movimentar caixa
               <ChevronDown className="h-4 w-4" />
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={() =>
-                setAvisoAcao('Nova venda avulsa entra na próxima etapa desta conta.')
-              }
-            >
+            <Button type="button" variant="outline" size="sm" onClick={simularFicticios}>
+              <Sparkles className="h-4 w-4" />
+              Simular fictícios
+            </Button>
+            <Button type="button" size="sm" onClick={() => setVendaAberta(true)}>
               <Plus className="h-4 w-4" />
               Nova venda
             </Button>
           </div>
         </div>
+
+        {painelMovimento ? (
+          <div className="mt-3 grid gap-3 rounded-lg border border-border bg-surface-subtle p-3 sm:grid-cols-[1fr_1fr_1.4fr_auto]">
+            <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
+              Tipo
+              <select
+                className={classeCampo}
+                value={tipoMovimento}
+                onChange={(event) => setTipoMovimento(event.target.value as TipoMovimentoCaixa)}
+              >
+                <option value="suprimento">Suprimento (+)</option>
+                <option value="sangria">Sangria (−)</option>
+                <option value="ajuste">Ajuste (+)</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
+              Valor
+              <input
+                className={classeCampo}
+                inputMode="decimal"
+                value={valorMovimento}
+                onChange={(event) => setValorMovimento(event.target.value)}
+                placeholder="0,00"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
+              Descrição
+              <input
+                className={classeCampo}
+                value={descricaoMovimento}
+                onChange={(event) => setDescricaoMovimento(event.target.value)}
+                placeholder="Ex.: troco, cofre, correção"
+              />
+            </label>
+            <div className="flex items-end">
+              <Button type="button" size="sm" className="w-full sm:w-auto" onClick={registrarMovimento}>
+                Lançar
+              </Button>
+            </div>
+          </div>
+        ) : null}
 
         {avisoAcao ? (
           <p
@@ -288,18 +425,32 @@ export function CaixaDoDia({
             <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {concluidosNoDia.length === 0
+            {concluidosNoDia.length === 0 && vendasDia.length === 0
               ? ehHoje
                 ? 'Nenhum atendimento concluído nem venda hoje.'
                 : 'Nenhum atendimento concluído nem venda neste dia.'
-              : `${concluidosNoDia.length} ${
-                  concluidosNoDia.length === 1
-                    ? 'atendimento concluído'
-                    : 'atendimentos concluídos'
-                } · ${agendadosNoDia.length} ainda na agenda`}
+              : [
+                  concluidosNoDia.length > 0
+                    ? `${concluidosNoDia.length} ${
+                        concluidosNoDia.length === 1
+                          ? 'atendimento concluído'
+                          : 'atendimentos concluídos'
+                      }`
+                    : null,
+                  vendasDia.length > 0
+                    ? `${vendasDia.length} ${
+                        vendasDia.length === 1 ? 'venda de produto' : 'vendas de produto'
+                      }`
+                    : null,
+                  `${agendadosNoDia.length} ainda na agenda`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
           </p>
 
-          {concluidosNoDia.length === 0 && agendadosNoDia.length === 0 ? (
+          {concluidosNoDia.length === 0 &&
+          agendadosNoDia.length === 0 &&
+          vendasDia.length === 0 ? (
             <div className="mt-5 flex items-center gap-3 rounded-xl border border-border bg-surface-subtle px-4 py-3 text-sm text-muted-foreground">
               <CalendarDays className="h-5 w-5 shrink-0" aria-hidden="true" />
               Nenhum atendimento neste dia.
@@ -321,6 +472,24 @@ export function CaixaDoDia({
                   </div>
                   <p className="shrink-0 font-semibold text-foreground">
                     {formatarPreco(Number(item.preco || 0))}
+                  </p>
+                </li>
+              ))}
+              {vendasDia.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-background/40 px-3 py-2 text-sm"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-foreground">
+                      Produto · {item.produtoNome} × {item.quantidade}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {item.profissionalNome || 'Balcão'} · venda
+                    </p>
+                  </div>
+                  <p className="shrink-0 font-semibold text-foreground">
+                    {formatarPreco(Number(item.valorTotal || 0))}
                   </p>
                 </li>
               ))}
@@ -354,6 +523,27 @@ export function CaixaDoDia({
           <dl className="mt-4 flex flex-col gap-3 text-sm">
             <div className="flex items-center justify-between gap-3">
               <dt className="inline-flex items-center gap-1.5 text-muted-foreground">
+                Serviços
+                <Info className="h-3.5 w-3.5" aria-hidden="true" />
+              </dt>
+              <dd className="font-semibold text-foreground">{formatarPreco(totalServicos)}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="inline-flex items-center gap-1.5 text-muted-foreground">
+                Produtos
+                <Info className="h-3.5 w-3.5" aria-hidden="true" />
+              </dt>
+              <dd className="font-semibold text-foreground">{formatarPreco(totalProdutos)}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="inline-flex items-center gap-1.5 text-muted-foreground">
+                Suprimentos / ajustes
+                <Info className="h-3.5 w-3.5" aria-hidden="true" />
+              </dt>
+              <dd className="font-semibold text-foreground">{formatarPreco(fluxo.suprimentos)}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="inline-flex items-center gap-1.5 text-muted-foreground">
                 Entrou no caixa
                 <Info className="h-3.5 w-3.5" aria-hidden="true" />
               </dt>
@@ -368,7 +558,7 @@ export function CaixaDoDia({
             </div>
             <div className="flex items-center justify-between gap-3">
               <dt className="inline-flex items-center gap-1.5 text-muted-foreground">
-                <span className="text-muted-foreground/70">−</span> Despesas
+                <span className="text-muted-foreground/70">−</span> Despesas e sangrias
                 <Info className="h-3.5 w-3.5" aria-hidden="true" />
               </dt>
               <dd className="font-semibold text-foreground">{formatarPreco(despesas)}</dd>
@@ -402,7 +592,7 @@ export function CaixaDoDia({
 
       <section className="rounded-xl border border-border bg-card p-4">
         <h3 className="font-heading text-sm font-semibold text-foreground">Lançamentos do dia</h3>
-        {concluidosNoDia.length === 0 ? (
+        {concluidosNoDia.length === 0 && vendasDia.length === 0 && movimentosDia.length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">
             Nenhuma entrada ou saída em {formatarDataLonga(diaSelecionado)}.
           </p>
@@ -426,14 +616,109 @@ export function CaixaDoDia({
                 </p>
               </li>
             ))}
+            {vendasDia.map((item) => (
+              <li
+                key={`venda-${item.id}`}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-background/40 px-3 py-2.5 text-sm"
+              >
+                <div className="min-w-0">
+                  <p className="font-medium text-foreground">
+                    Entrada · {item.produtoNome} × {item.quantidade}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Produto · {item.profissionalNome || 'Balcão'}
+                  </p>
+                </div>
+                <p className="font-semibold text-emerald-400">
+                  + {formatarPreco(Number(item.valorTotal || 0))}
+                </p>
+              </li>
+            ))}
+            {movimentosDia.map((item) => (
+              <li
+                key={`mov-${item.id}`}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-background/40 px-3 py-2.5 text-sm"
+              >
+                <div className="min-w-0">
+                  <p className="font-medium text-foreground">
+                    {rotuloTipoMovimento(item.tipo)}
+                    {item.ficticio ? ' · simulação' : ''}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{item.descricao}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <p
+                    className={cn(
+                      'font-semibold',
+                      item.tipo === 'sangria' ? 'text-rose-400' : 'text-emerald-400',
+                    )}
+                  >
+                    {item.tipo === 'sangria' ? '−' : '+'} {formatarPreco(item.valor)}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="Remover movimentação"
+                    onClick={() => apagarMovimento(item.id)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </li>
+            ))}
           </ul>
         )}
       </section>
 
+      {pagamentosDia.length > 0 ? (
+        <section className="rounded-xl border border-border bg-card p-4">
+          <h3 className="font-heading text-sm font-semibold text-foreground">
+            Pagamentos no terminal
+          </h3>
+          <ul className="mt-3 flex flex-col gap-2">
+            {pagamentosDia.map((item) => (
+              <li
+                key={`pag-${item.id}`}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-background/40 px-3 py-2.5 text-sm"
+              >
+                <div className="min-w-0">
+                  <p className="font-medium text-foreground">
+                    {item.clienteNome} · {rotuloFormaPagamentoTerminal(item.formaPagamento)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {item.itensResumo}
+                    {item.descontoVoucher > 0
+                      ? ` · vale −${formatarPreco(item.descontoVoucher)}`
+                      : ''}
+                  </p>
+                </div>
+                <p className="font-semibold text-foreground">
+                  {formatarPreco(Number(item.valorCobrado || 0))}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
         <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
-        Conferência: sem pendências.
+        {aPagarEquipe > 0 || despesas > 0 || movimentosDia.length > 0
+          ? `Conferência: comissão ${formatarPreco(aPagarEquipe)} · saídas ${formatarPreco(despesas)} · sobrou ${formatarPreco(sobrou)}.`
+          : 'Conferência: use “Simular fictícios” para montar um dia de exemplo.'}
       </div>
+
+      <VendaProdutoDialog
+        aberto={vendaAberta}
+        barbeariaId={barbeariaId}
+        profissionais={profissionais}
+        onFechar={() => setVendaAberta(false)}
+        onVendido={(mensagem) => {
+          setAvisoAcao(mensagem)
+          setVendasDia(vendasNoPeriodo(barbeariaId, diaSelecionado, diaSelecionado))
+        }}
+      />
     </div>
   )
 }

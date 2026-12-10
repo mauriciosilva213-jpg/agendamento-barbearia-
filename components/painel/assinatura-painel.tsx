@@ -393,8 +393,29 @@ export function AssinaturaPainel({
 
             {quantidadeProfissionais <= 1 && planoSugerido === 'starter' && !pago ? (
               <p className="mt-3 rounded-lg border border-border bg-surface-subtle px-3 py-2 text-sm text-muted-foreground">
-                Com 1 profissional no cadastro, o <strong className="text-foreground">Starter</strong>{' '}
-                cobre o seu uso atual. Gestão de equipe e comissão entram a partir do Essencial.
+                Com 1 profissional, o <strong className="text-foreground">Gold Start</strong> (R$
+                29,90) cobre agenda, página personalizada, clientes básicos, caixa do dia e
+                lembretes manuais.
+              </p>
+            ) : null}
+            {quantidadeProfissionais > 1 &&
+            quantidadeProfissionais <= 3 &&
+            planoSugerido === 'essencial' &&
+            !pago ? (
+              <p className="mt-3 rounded-lg border border-border bg-surface-subtle px-3 py-2 text-sm text-muted-foreground">
+                Com até 3 profissionais, o <strong className="text-foreground">Gold Pro</strong>{' '}
+                (R$ 79,90) cobre equipe, comissões, financeiro completo, estoque e até 400
+                mensagens automáticas de WhatsApp por mês.
+              </p>
+            ) : null}
+            {quantidadeProfissionais > 3 &&
+            quantidadeProfissionais <= 5 &&
+            planoSugerido === 'profissional' &&
+            !pago ? (
+              <p className="mt-3 rounded-lg border border-border bg-surface-subtle px-3 py-2 text-sm text-muted-foreground">
+                Com até 5 profissionais, o <strong className="text-foreground">Gold Premium</strong>{' '}
+                (R$ 99,90) amplia marketing, fidelidade, painel fiscal e até 800 mensagens
+                automáticas de WhatsApp por mês.
               </p>
             ) : null}
 
@@ -432,16 +453,22 @@ export function AssinaturaPainel({
                               </span>
                             ) : null}
                             {item.destaque ? (
-                              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold tracking-wide text-primary uppercase">
-                                Mais escolhido
+                              <span className="rounded-full bg-brand-gold px-2 py-0.5 text-[10px] font-bold tracking-wide text-primary-foreground uppercase">
+                                Sugestão
                               </span>
                             ) : null}
                           </div>
                           <p className="mt-1 text-sm text-muted-foreground">{item.publico}</p>
                           <p className="mt-1 text-xs text-muted-foreground">
-                            {item.profissionais} profissional
-                            {item.profissionais === 1 ? '' : 'is'} · {item.unidades} unidade
-                            {item.unidades === 1 ? '' : 's'} · notas fiscais ilimitadas
+                            {item.profissionais === 1
+                              ? '1 profissional'
+                              : `Até ${item.profissionais} profissionais`}{' '}
+                            · {item.unidades} unidade
+                            {item.unidades === 1 ? '' : 's'}
+                            {item.notasFiscais ? ' · painel fiscal' : ''}
+                            {item.maxMensagensWhatsapp > 0
+                              ? ` · até ${item.maxMensagensWhatsapp} msgs WhatsApp/mês`
+                              : ' · lembretes manuais'}
                           </p>
                         </div>
                         <div className="text-right">
@@ -475,7 +502,7 @@ export function AssinaturaPainel({
                           {!item.gestaoEquipeComissao ? (
                             <p className="mt-3 text-xs text-muted-foreground">
                               Sem gestão de equipe e comissão neste plano — disponível a partir do
-                              Essencial.
+                              Gold Pro.
                             </p>
                           ) : null}
                           <p className="mt-3 text-xs text-muted-foreground">

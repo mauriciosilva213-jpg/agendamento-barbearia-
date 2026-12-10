@@ -2,44 +2,34 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 
 import {
+  Check,
   ChevronDown,
   Palette,
   Sparkles,
 } from 'lucide-react'
 
 import { CarrosselSolucoes } from '@/components/carrossel-solucoes'
+import { PLANOS_ASSINATURA } from '@/utils/planos-assinatura'
+import { formatarPreco } from '@/utils/tempo'
 
 export const metadata: Metadata = {
   title: 'BarberGold para Barbearias | Gestão Inteligente',
   description:
-    'Plataforma de agendamento e gestão inteligente para barbearias, preservando a identidade própria de cada estabelecimento.',
+    'Gold Start R$ 29,90, Gold Pro R$ 79,90 e Gold Premium R$ 99,90. Gestão que acompanha o ritmo da sua barbearia.',
 }
 
-interface PlanoSugerido {
-  nome: string
-  preco: string
-  publico: string
-  destaque?: boolean
-}
+const PLANOS_COMERCIAIS = PLANOS_ASSINATURA.filter((plano) =>
+  plano.id === 'starter' || plano.id === 'essencial' || plano.id === 'profissional',
+)
 
-const PLANOS_SUGERIDOS: PlanoSugerido[] = [
-  {
-    nome: 'Gold Start',
-    preco: 'R$ 49,90',
-    publico: 'Pequenas barbearias',
-  },
-  {
-    nome: 'Gold Pro',
-    preco: 'R$ 89,90',
-    publico: 'Barbearias em crescimento',
-    destaque: true,
-  },
-  {
-    nome: 'Gold Premium',
-    preco: 'R$ 149,90',
-    publico: 'Operações completas e alto volume',
-  },
-]
+const WHATSAPP_COMERCIAL =
+  process.env.NEXT_PUBLIC_BARBERGOLD_WHATSAPP_COMERCIAL?.replace(/\D/g, '') || '5524998179981'
+
+function linkInteressePlano(nomePlano: string) {
+  return `https://wa.me/${WHATSAPP_COMERCIAL}?text=${encodeURIComponent(
+    `Olá! Tenho interesse no plano ${nomePlano} da BarberGold.`,
+  )}`
+}
 
 export default function PaginaComercialBarberGold() {
   return (
@@ -80,19 +70,19 @@ export default function PaginaComercialBarberGold() {
               >
                 <div className="rounded-xl border border-border bg-card p-1.5 shadow-lg shadow-black/20">
                   <a
-                    href="#solucoes"
+                    href="#salao-de-beleza"
                     role="menuitem"
                     className="font-heading block rounded-lg px-3.5 py-2.5 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-surface-elevated hover:text-foreground"
                   >
                     Salão de beleza
                   </a>
-                  <Link
-                    href="/para-barbearias"
+                  <a
+                    href="#barbearia"
                     role="menuitem"
                     className="font-heading block rounded-lg px-3.5 py-2.5 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-surface-elevated hover:text-foreground"
                   >
                     Barbearia
-                  </Link>
+                  </a>
                 </div>
               </div>
             </div>
@@ -114,21 +104,21 @@ export default function PaginaComercialBarberGold() {
               >
                 <div className="rounded-xl border border-border bg-card p-1.5 shadow-lg shadow-black/20">
                   <a
-                    href="#solucoes"
+                    href="#agendamento-online"
                     role="menuitem"
                     className="font-heading block rounded-lg px-3.5 py-2.5 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-surface-elevated hover:text-foreground"
                   >
                     O essencial para o seu sucesso
                   </a>
                   <a
-                    href="#solucoes"
+                    href="#agendamento-online"
                     role="menuitem"
                     className="font-heading block rounded-lg px-3.5 py-2.5 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-surface-elevated hover:text-foreground"
                   >
                     Bora simplificar as finanças
                   </a>
                   <a
-                    href="#solucoes"
+                    href="#agendamento-online"
                     role="menuitem"
                     className="font-heading block rounded-lg px-3.5 py-2.5 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-surface-elevated hover:text-foreground"
                   >
@@ -168,7 +158,7 @@ export default function PaginaComercialBarberGold() {
               >
                 <div className="rounded-xl border border-border bg-card p-1.5 shadow-lg shadow-black/20">
                   <Link
-                    href="/para-barbearias"
+                    href="/quem-somos"
                     role="menuitem"
                     className="font-heading block rounded-lg px-3.5 py-2.5 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-surface-elevated hover:text-foreground"
                   >
@@ -225,7 +215,7 @@ export default function PaginaComercialBarberGold() {
                 href="#planos"
                 className="font-heading inline-flex items-center justify-center rounded-full border border-border bg-surface-subtle px-6 py-3 text-sm font-semibold text-foreground transition hover:border-brand-gold/35 hover:bg-surface-elevated"
               >
-                Conhecer planos sugeridos
+                Conhecer planos
               </a>
             </div>
           </div>
@@ -300,62 +290,108 @@ export default function PaginaComercialBarberGold() {
           </ul>
         </section>
 
-        {/* Planos sugeridos */}
-        <section id="planos" className="flex flex-col gap-6">
-          <div className="flex flex-col gap-2">
-            <h2 className="font-heading text-[clamp(1.5rem,2.6vw,2.125rem)] leading-tight font-bold text-foreground">
-              Planos sugeridos
+        {/* Planos BarberGold */}
+        <section id="planos" aria-labelledby="titulo-planos" className="flex flex-col gap-6">
+          <div className="flex flex-col gap-3">
+            <p className="text-xs font-semibold tracking-wider text-brand-gold uppercase">
+              BarberGold · planos
+            </p>
+            <h2
+              id="titulo-planos"
+              className="font-heading text-[clamp(1.5rem,2.6vw,2.125rem)] leading-tight font-bold text-foreground"
+            >
+              Gestão que acompanha o ritmo da sua barbearia
             </h2>
-            <p className="text-[clamp(1rem,1.4vw,1.125rem)] leading-relaxed text-muted-foreground">
-              Faixas comerciais de referência. A distribuição detalhada de recursos e limites por
-              plano está pendente de definição e a contratação online ainda não está habilitada.
+            <p className="max-w-3xl text-[clamp(0.95rem,1.3vw,1.0625rem)] leading-relaxed text-muted-foreground">
+              Comece com o essencial e avance quando sua operação crescer. Todos os planos ajudam
+              você a organizar a agenda e atender melhor; os níveis superiores ampliam equipe,
+              automações e gestão.
             </p>
           </div>
 
           <div className="grid gap-4 md:grid-cols-3">
-            {PLANOS_SUGERIDOS.map((plano) => (
-              <article
-                key={plano.nome}
-                className={`flex flex-col justify-between gap-5 rounded-2xl border p-6 shadow-sm ${
-                  plano.destaque
-                    ? 'border-brand-gold/40 bg-gradient-to-b from-surface-elevated/75 to-card'
-                    : 'border-border bg-card'
-                }`}
-              >
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-heading text-[clamp(1.25rem,1.6vw,1.375rem)] leading-snug font-bold text-foreground">
-                      {plano.nome}
-                    </h3>
-                    {plano.destaque ? (
-                      <span className="font-heading rounded-full bg-brand-gold px-2.5 py-0.5 text-[13px] font-bold text-primary-foreground">
-                        Sugestão
+            {PLANOS_COMERCIAIS.map((plano) => {
+              const destaque = Boolean(plano.destaque)
+              return (
+                <article
+                  key={plano.id}
+                  className={`flex flex-col justify-between gap-5 rounded-2xl border p-6 shadow-sm ${
+                    destaque
+                      ? 'border-brand-gold/50 bg-gradient-to-b from-surface-elevated/80 to-card ring-1 ring-brand-gold/25'
+                      : 'border-border bg-card'
+                  }`}
+                >
+                  <div className="flex flex-col gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-heading text-[clamp(1.25rem,1.6vw,1.375rem)] leading-snug font-bold text-foreground">
+                        {plano.nome}
+                      </h3>
+                      {plano.tag ? (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide uppercase ${
+                            destaque
+                              ? 'bg-brand-gold text-primary-foreground'
+                              : 'bg-brand-gold/15 text-brand-gold'
+                          }`}
+                        >
+                          {plano.tag}
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="text-sm text-muted-foreground">{plano.publico}</p>
+                    <div className="mt-2 flex items-baseline gap-1">
+                      <span
+                        className={`font-heading text-3xl font-extrabold ${
+                          destaque ? 'text-brand-gold' : 'text-foreground'
+                        }`}
+                      >
+                        {formatarPreco(plano.precoMensalCheio)}
                       </span>
-                    ) : null}
+                      <span className="text-sm text-text-subtle">/mês</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {plano.profissionais === 1
+                        ? '1 profissional'
+                        : `Até ${plano.profissionais} profissionais`}
+                    </p>
+                    <ul className="mt-3 flex flex-col gap-2">
+                      {plano.beneficios.map((beneficio) => (
+                        <li
+                          key={beneficio}
+                          className="flex items-start gap-2 text-sm text-foreground"
+                        >
+                          <Check
+                            className="mt-0.5 h-4 w-4 shrink-0 text-brand-gold"
+                            aria-hidden="true"
+                          />
+                          <span>{beneficio}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                  <p className="text-sm text-muted-foreground">{plano.publico}</p>
-                  <div className="mt-2 flex items-baseline gap-1">
-                    <span
-                      className={`font-heading text-3xl font-extrabold ${
-                        plano.destaque ? 'text-brand-gold' : 'text-foreground'
-                      }`}
-                    >
-                      {plano.preco}
-                    </span>
-                    <span className="text-sm text-text-subtle">/mês</span>
-                  </div>
-                </div>
 
-                <div className="rounded-xl border border-dashed border-border bg-surface-subtle p-3.5 text-[13px] leading-relaxed text-muted-foreground">
-                  <strong className="font-heading block text-sm text-foreground/90">
-                    Itens incluídos: pendente de definição
-                  </strong>
-                  Os limites e funcionalidades específicos de cada faixa serão fechados antes da
-                  abertura de cobrança.
-                </div>
-              </article>
-            ))}
+                  <a
+                    href={linkInteressePlano(plano.nome)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`font-heading inline-flex h-11 w-full items-center justify-center rounded-full px-5 text-xs font-bold tracking-wide uppercase transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold ${
+                      destaque
+                        ? 'bg-gradient-to-r from-brand-gold to-brand-gold-metallic text-primary-foreground shadow-sm hover:brightness-105'
+                        : 'border border-border bg-surface-subtle text-foreground hover:border-brand-gold/40 hover:bg-surface-elevated'
+                    }`}
+                  >
+                    Tenho interesse
+                  </a>
+                </article>
+              )
+            })}
           </div>
+          <p className="max-w-3xl text-xs leading-relaxed text-muted-foreground">
+            <strong className="font-semibold text-foreground">Observação:</strong> as cotas do Pro e
+            Premium contam mensagens automáticas enviadas pelo sistema; lembretes manuais não
+            consomem a cota. O Premium inclui painel fiscal e histórico — emissão automática só
+            quando a integração estiver ativa.
+          </p>
         </section>
       </main>
 

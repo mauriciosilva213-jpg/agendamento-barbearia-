@@ -10,62 +10,95 @@ export interface DefinicaoPlano {
   nome: string
   precoMensalCheio: number
   publico: string
+  /** Selo comercial no card (ex.: Comece aqui). */
+  tag?: string
   profissionais: number
   unidades: number
   gestaoEquipeComissao: boolean
+  /** Cadastro fiscal, checklist e histórico de notas no painel. */
+  notasFiscais: boolean
+  /** Estoque e venda de produtos. */
+  estoque: boolean
+  /** Pacotes, vouchers, cupons, campanhas, fidelidade, Instagram e integrações. */
+  marketingAvancado: boolean
+  /** Cota mensal de mensagens automáticas WhatsApp (0 = só manuais). */
+  maxMensagensWhatsapp: number
   destaque?: boolean
   beneficios: string[]
 }
 
+/**
+ * Ordem comercial: Gold Start → Gold Pro → Gold Premium → Empresarial
+ */
 export const PLANOS_ASSINATURA: DefinicaoPlano[] = [
   {
     id: 'starter',
-    nome: 'Starter',
-    precoMensalCheio: 59,
-    publico: 'Para quem está começando',
+    nome: 'Gold Start',
+    precoMensalCheio: 29.9,
+    publico: 'Para profissionais autônomos e barbearias pequenas',
+    tag: 'Comece aqui',
     profissionais: 1,
     unidades: 1,
     gestaoEquipeComissao: false,
+    notasFiscais: false,
+    estoque: false,
+    marketingAvancado: false,
+    maxMensagensWhatsapp: 0,
     beneficios: [
-      'Agenda online',
-      'Controle financeiro',
-      'Notas fiscais ilimitadas',
-      'Mensagens automáticas',
+      'Agendamentos ilimitados com bloqueio de conflitos',
+      'Página de agendamento personalizada',
+      'Cadastro de serviços, preços, duração e expediente',
+      'Agenda, status dos atendimentos e reagendamento',
+      'Cadastro e histórico básico de clientes',
+      'Caixa do dia e fechamento financeiro',
+      'Lembretes manuais para os clientes',
     ],
   },
   {
     id: 'essencial',
-    nome: 'Essencial',
-    precoMensalCheio: 99,
-    publico: 'Para equipes pequenas',
-    profissionais: 5,
+    nome: 'Gold Pro',
+    precoMensalCheio: 79.9,
+    publico: 'Para barbearias em crescimento e equipes',
+    tag: 'Mais escolhido',
+    profissionais: 3,
     unidades: 1,
     gestaoEquipeComissao: true,
+    notasFiscais: false,
+    estoque: true,
+    marketingAvancado: false,
+    maxMensagensWhatsapp: 400,
+    destaque: true,
     beneficios: [
-      'Agenda online',
-      'Controle financeiro',
-      'Notas fiscais ilimitadas',
-      'Gestão de equipe e comissão',
-      'Mensagens automáticas ilimitadas',
+      'Tudo do Gold Start',
+      'Acessos para gestor, recepção e profissionais',
+      'Agenda individual por profissional',
+      'Comissões, acertos e repasses da equipe',
+      'Financeiro completo: contas, movimentações, saldos e relatórios em PDF',
+      'Estoque e venda de produtos',
+      'Até 400 mensagens automáticas pelo WhatsApp por mês',
+      'Clientes: aniversários, retornos, avaliações e clientes inativos',
     ],
   },
   {
     id: 'profissional',
-    nome: 'Profissional',
-    precoMensalCheio: 179,
-    publico: 'Para crescer com previsibilidade',
-    profissionais: 8,
+    nome: 'Gold Premium',
+    precoMensalCheio: 99.9,
+    publico: 'Para operações maiores e foco em fidelização',
+    tag: 'Gestão avançada',
+    profissionais: 5,
     unidades: 1,
     gestaoEquipeComissao: true,
-    destaque: true,
+    notasFiscais: true,
+    estoque: true,
+    marketingAvancado: true,
+    maxMensagensWhatsapp: 800,
     beneficios: [
-      'Agenda online',
-      'Controle financeiro',
-      'Mensagens automáticas ilimitadas',
-      'Sinal via Mercado Pago',
-      'Gestão de equipe e comissão',
-      'Bot WhatsApp com IA',
-      'Suporte prioritário',
+      'Tudo do Gold Pro',
+      'Marketing avançado: pacotes, vale-presentes, cupons e promoções',
+      'Campanhas e programa de fidelidade',
+      'Até 800 mensagens automáticas pelo WhatsApp por mês',
+      'Painel fiscal, checklist e histórico de notas',
+      'Configurações e integrações avançadas',
     ],
   },
   {
@@ -76,8 +109,12 @@ export const PLANOS_ASSINATURA: DefinicaoPlano[] = [
     profissionais: 20,
     unidades: 3,
     gestaoEquipeComissao: true,
+    notasFiscais: true,
+    estoque: true,
+    marketingAvancado: true,
+    maxMensagensWhatsapp: 2000,
     beneficios: [
-      'Tudo do Profissional',
+      'Tudo do Gold Premium',
       'Até 3 unidades',
       'Até 20 profissionais',
       'Suporte dedicado',
@@ -94,6 +131,18 @@ export const ABAS_GESTAO_EQUIPE_COMISSAO = [
 
 export type AbaGestaoEquipeComissao = (typeof ABAS_GESTAO_EQUIPE_COMISSAO)[number]
 
+export const SECOES_MARKETING_AVANCADO = [
+  'pacotes',
+  'vouchers',
+  'clube',
+  'fidelidade',
+  'cupons',
+  'promocoes',
+  'campanhas',
+  'instagram',
+  'integracoes',
+] as const
+
 export interface EntitlementsPlano {
   planoId: IdPlanoAssinatura | null
   planoNome: string | null
@@ -101,11 +150,16 @@ export interface EntitlementsPlano {
   emTeste: boolean
   maxProfissionais: number
   gestaoEquipeComissao: boolean
+  notasFiscais: boolean
+  estoque: boolean
+  marketingAvancado: boolean
+  maxMensagensWhatsapp: number
 }
 
 export function normalizarIdPlano(valor?: string | null): IdPlanoAssinatura | null {
   if (!valor) return null
   const id = valor.trim().toLowerCase()
+  if (id === 'basico') return 'starter'
   return PLANOS_ASSINATURA.some((plano) => plano.id === id)
     ? (id as IdPlanoAssinatura)
     : null
@@ -123,8 +177,8 @@ export function sugerirPlanoPorQuantidadeProfissionais(
 ): IdPlanoAssinatura {
   const qtd = Math.max(0, Math.floor(quantidade))
   if (qtd <= 1) return 'starter'
-  if (qtd <= 5) return 'essencial'
-  if (qtd <= 8) return 'profissional'
+  if (qtd <= 3) return 'essencial'
+  if (qtd <= 5) return 'profissional'
   return 'empresarial'
 }
 
@@ -136,8 +190,8 @@ export function obterEntitlementsPlano(
   if (assinatura) {
     const plano =
       obterDefinicaoPlano(assinatura.planoId) ??
-      obterDefinicaoPlano('profissional') ??
-      PLANOS_ASSINATURA[2]
+      obterDefinicaoPlano('essencial') ??
+      PLANOS_ASSINATURA[1]
     return {
       planoId: plano.id,
       planoNome: plano.nome,
@@ -145,6 +199,10 @@ export function obterEntitlementsPlano(
       emTeste: false,
       maxProfissionais: plano.profissionais,
       gestaoEquipeComissao: plano.gestaoEquipeComissao,
+      notasFiscais: plano.notasFiscais,
+      estoque: plano.estoque,
+      marketingAvancado: plano.marketingAvancado,
+      maxMensagensWhatsapp: plano.maxMensagensWhatsapp,
     }
   }
 
@@ -157,6 +215,10 @@ export function obterEntitlementsPlano(
       emTeste: true,
       maxProfissionais: Number.POSITIVE_INFINITY,
       gestaoEquipeComissao: true,
+      notasFiscais: true,
+      estoque: true,
+      marketingAvancado: true,
+      maxMensagensWhatsapp: Number.POSITIVE_INFINITY,
     }
   }
 
@@ -167,11 +229,19 @@ export function obterEntitlementsPlano(
     emTeste: false,
     maxProfissionais: 0,
     gestaoEquipeComissao: false,
+    notasFiscais: false,
+    estoque: false,
+    marketingAvancado: false,
+    maxMensagensWhatsapp: 0,
   }
 }
 
 export function abaExigeGestaoEquipe(aba: string): boolean {
   return (ABAS_GESTAO_EQUIPE_COMISSAO as readonly string[]).includes(aba)
+}
+
+export function secaoExigeMarketingAvancado(secao: string): boolean {
+  return (SECOES_MARKETING_AVANCADO as readonly string[]).includes(secao)
 }
 
 export function mensagemLimiteProfissionais(

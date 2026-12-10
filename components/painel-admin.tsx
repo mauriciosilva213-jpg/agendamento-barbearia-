@@ -52,9 +52,14 @@ import { AssinaturaPainel } from '@/components/painel/assinatura-painel'
 import { FormularioAgendamento } from '@/components/painel/formulario-agendamento'
 import { acessoPainelBloqueadoPorTeste } from '@/utils/assinatura-teste'
 import {
+  podeAcessarSecao,
+  secaoPadraoParaPapel,
+} from '@/utils/permissoes-painel'
+import {
   abaExigeGestaoEquipe,
   mensagemLimiteProfissionais,
   obterEntitlementsPlano,
+  secaoExigeMarketingAvancado,
 } from '@/utils/planos-assinatura'
 import { AniversariosClientes } from '@/components/painel/aniversarios-clientes'
 import { AvaliacoesClientes } from '@/components/painel/avaliacoes-clientes'
@@ -72,6 +77,9 @@ import { SemanaNegocio } from '@/components/painel/semana-negocio'
 import { AjudaPainel } from '@/components/painel/ajuda-painel'
 import { EquipePainel } from '@/components/painel/equipe-painel'
 import { EstoquePainel } from '@/components/painel/estoque-painel'
+import { RelatoriosPainel } from '@/components/painel/relatorios-painel'
+import { NotasFiscaisPainel } from '@/components/painel/notas-fiscais-painel'
+import { TerminalAtendimento } from '@/components/painel/terminal-atendimento'
 import { MeuNegocioPainel } from '@/components/painel/meu-negocio-painel'
 import { ListagemClientes } from '@/components/painel/listagem-clientes'
 import { RetornosClientes } from '@/components/painel/retornos-clientes'
@@ -229,14 +237,9 @@ export function PainelAdmin({
     if (!entrou || !configInicialCarregada) return false
     return acessoPainelBloqueadoPorTeste(barbearia.id, configInicial?.criadoEm ?? null)
   }, [assinaturaTick, barbearia.id, configInicial?.criadoEm, configInicialCarregada, entrou])
-  const [entitlements, setEntitlements] = useState(() => ({
-    planoId: null as ReturnType<typeof obterEntitlementsPlano>['planoId'],
-    planoNome: null as string | null,
-    pago: false,
-    emTeste: true,
-    maxProfissionais: Number.POSITIVE_INFINITY,
-    gestaoEquipeComissao: true,
-  }))
+  const [entitlements, setEntitlements] = useState(() =>
+    obterEntitlementsPlano(barbearia.id, null),
+  )
 
   useEffect(() => {
     setEntitlements(obterEntitlementsPlano(barbearia.id, configInicial?.criadoEm ?? null))
@@ -281,11 +284,28 @@ export function PainelAdmin({
   }, [bloqueadoPorAssinatura, secao])
 
   useEffect(() => {
+    if (!usuario) return
+    if (!podeAcessarSecao(usuario.papel, secao)) {
+      setSecao(secaoPadraoParaPapel(usuario.papel))
+    }
+  }, [secao, usuario])
+
+  useEffect(() => {
     if (entitlements.gestaoEquipeComissao) return
     if (secao === 'financeiro' && abaExigeGestaoEquipe(abaFinanceiro)) {
       setAbaFinanceiro('caixa-do-dia')
     }
   }, [abaFinanceiro, entitlements.gestaoEquipeComissao, secao])
+
+  useEffect(() => {
+    if (secao === 'estoque' && !entitlements.estoque) {
+      setSecao('assinatura')
+      return
+    }
+    if (secaoExigeMarketingAvancado(secao) && !entitlements.marketingAvancado) {
+      setSecao('assinatura')
+    }
+  }, [entitlements.estoque, entitlements.marketingAvancado, secao])
 
   function dispensarAviso(id: string) {
     setAvisosDispensados((atual) => {
@@ -327,6 +347,11 @@ export function PainelAdmin({
     setTelefoneContato(resultado.valor.telefoneContato)
     setEndereco(resultado.valor.endereco)
     setUsuario(resultado.valor.usuario)
+    setSecao((atual) =>
+      podeAcessarSecao(resultado.valor.usuario.papel, atual)
+        ? atual
+        : secaoPadraoParaPapel(resultado.valor.usuario.papel),
+    )
     setErro('')
     setCargaOk(true)
     return true
@@ -409,8 +434,16 @@ export function PainelAdmin({
   function escolherResultado(item: ResultadoBusca) {
     setBusca('')
     if (item.tipo === 'agendamento') {
+      if (usuario && !podeAcessarSecao(usuario.papel, 'agenda')) {
+        setErro('Seu acesso não inclui a agenda.')
+        return
+      }
       setFiltroAgenda(item.termo)
       setSecao('agenda')
+      return
+    }
+    if (usuario && !podeAcessarSecao(usuario.papel, 'clientes')) {
+      setErro('Seu acesso não inclui clientes.')
       return
     }
     setFiltroClientes(item.termo)
@@ -722,6 +755,10 @@ export function PainelAdmin({
           setErro('Ative um plano e confirme o pagamento para liberar o painel.')
           return
         }
+        if (usuario && !podeAcessarSecao(usuario.papel, proxima)) {
+          setErro('Seu acesso não inclui esta área do painel.')
+          return
+        }
         setSecao(proxima)
         if (proxima === 'clientes') setAbaClientes('listagem')
         if (proxima === 'financeiro') setAbaFinanceiro('caixa-do-dia')
@@ -758,9 +795,11 @@ export function PainelAdmin({
       linkAgendar={linkAgendar}
       bloqueadoPorAssinatura={bloqueadoPorAssinatura}
       gestaoEquipeComissao={entitlements.gestaoEquipeComissao}
+      estoqueLiberado={entitlements.estoque}
+      marketingAvancado={entitlements.marketingAvancado}
       onRecursoPlanoBloqueado={() => {
         setSecao('assinatura')
-        setAviso('Esse recurso entra a partir do plano Essencial. Veja os planos e faça upgrade.')
+        setAviso('Esse recurso pede um plano superior. Veja Gold Pro ou Gold Premium e faça upgrade.')
       }}
       barbeariaId={barbearia.id}
       telefoneContato={telefoneContato}
@@ -848,7 +887,7 @@ export function PainelAdmin({
               ) {
                 setSecao('assinatura')
                 setAviso(
-                  'Gestão de equipe e comissão entram a partir do plano Essencial.',
+                  'Gestão de equipe e comissão entram a partir do plano Gold Pro.',
                 )
                 return
               }
@@ -868,8 +907,20 @@ export function PainelAdmin({
           }}
           nomeUsuario={usuario?.nome ?? ''}
           nomeNegocio={barbearia.nome}
+          barbeariaId={barbearia.id}
           personalizacao={personalizacao}
           regras={regras}
+        />
+      ) : secao === 'terminal' ? (
+        <TerminalAtendimento
+          agenda={agenda}
+          servicos={servicos}
+          profissionais={profissionais}
+          barbeariaId={barbearia.id}
+          barbeariaSlug={barbearia.slug}
+          onAtualizarAgenda={async () => {
+            await carregar()
+          }}
         />
       ) : secao === 'agenda' ? (
         <AgendaPainel
@@ -879,6 +930,8 @@ export function PainelAdmin({
           buscaInicial={filtroAgenda}
           linkAgendamento={linkAgendar}
           barbeariaId={barbearia.id}
+          barbeariaSlug={barbearia.slug}
+          nomeNegocio={barbearia.nome}
           onNovo={(contexto) => {
             setPrefillAgendamento(contexto ?? {})
             setFormularioAgendamentoAberto(true)
@@ -900,9 +953,20 @@ export function PainelAdmin({
           barbeariaId={barbearia.id}
           barbeariaSlug={barbearia.slug}
           onAbrirLembretes={() => setSecao('lembretes')}
+          onAtualizarAgenda={async () => {
+            await carregar()
+          }}
         />
       ) : secao === 'instagram' ? (
-        <InstagramPainel onAbrirAssinatura={() => setSecao('assinatura')} />
+        entitlements.marketingAvancado ? (
+          <InstagramPainel onAbrirAssinatura={() => setSecao('assinatura')} />
+        ) : (
+          <RecursoPlanoBloqueado
+            titulo="Instagram no Gold Premium"
+            mensagem="Conexão com Instagram e integrações avançadas entram a partir do Gold Premium (R$ 99,90)."
+            onVerPlanos={() => setSecao('assinatura')}
+          />
+        )
       ) : secao === 'clientes' ? (
         <GestaoClientesPainel
           aba={abaClientes}
@@ -920,6 +984,10 @@ export function PainelAdmin({
           servicos={servicos}
           profissionais={profissionais}
           barbeariaId={barbearia.id}
+          nomeBarbearia={barbearia.nome}
+          endereco={endereco}
+          assinaturaPaga={entitlements.pago}
+          notasFiscais={entitlements.notasFiscais}
           gestaoEquipeComissao={entitlements.gestaoEquipeComissao}
           onAbrirAssinatura={() => setSecao('assinatura')}
         />
@@ -931,6 +999,7 @@ export function PainelAdmin({
           expediente={expediente}
           rotas={rotas}
           barbeariaId={barbearia.id}
+          nomeNegocio={barbearia.nome}
           personalizacao={personalizacao}
           regras={regras}
         />
@@ -940,33 +1009,48 @@ export function PainelAdmin({
           nomeBarbearia={barbearia.nome}
           barbeariaId={barbearia.id}
         />
-      ) : secao === 'pacotes' ? (
-        <PacotesPainel barbeariaId={barbearia.id} />
-      ) : secao === 'vouchers' ? (
-        <VouchersPainel
-          barbeariaId={barbearia.id}
-          servicos={servicos}
-          profissionais={profissionais}
-          agenda={agenda}
-          nomeBarbearia={barbearia.nome}
-          nomeUsuario={usuario?.nome ?? ''}
-          telefoneContato={telefoneContato}
-          linkPublico={linkAgendar}
-        />
-      ) : secao === 'clube' ? (
-        <ClubePainel />
-      ) : secao === 'fidelidade' ? (
-        <FidelidadePainel barbeariaId={barbearia.id} agenda={agenda} />
-      ) : secao === 'cupons' ? (
-        <CuponsPainel barbeariaId={barbearia.id} servicos={servicos} />
-      ) : secao === 'promocoes' ? (
-        <PromocoesPainel barbeariaId={barbearia.id} servicos={servicos} />
-      ) : secao === 'campanhas' ? (
-        <CampanhasPainel
-          barbeariaId={barbearia.id}
-          onAbrirAgendaOnline={() => setSecao('agenda-online')}
-          onAbrirWhatsApp={() => setSecao('whatsapp')}
-        />
+      ) : secao === 'pacotes' ||
+        secao === 'vouchers' ||
+        secao === 'clube' ||
+        secao === 'fidelidade' ||
+        secao === 'cupons' ||
+        secao === 'promocoes' ||
+        secao === 'campanhas' ? (
+        !entitlements.marketingAvancado ? (
+          <RecursoPlanoBloqueado
+            titulo="Marketing no Gold Premium"
+            mensagem="Pacotes, vale-presentes, cupons, promoções, campanhas e fidelidade entram a partir do Gold Premium (R$ 99,90)."
+            onVerPlanos={() => setSecao('assinatura')}
+          />
+        ) : secao === 'pacotes' ? (
+          <PacotesPainel barbeariaId={barbearia.id} />
+        ) : secao === 'vouchers' ? (
+          <VouchersPainel
+            barbeariaId={barbearia.id}
+            servicos={servicos}
+            profissionais={profissionais}
+            agenda={agenda}
+            nomeBarbearia={barbearia.nome}
+            nomeUsuario={usuario?.nome ?? ''}
+            telefoneContato={telefoneContato}
+            linkPublico={linkAgendar}
+          />
+        ) : secao === 'clube' ? (
+          <ClubePainel />
+        ) : secao === 'fidelidade' ? (
+          <FidelidadePainel barbeariaId={barbearia.id} agenda={agenda} />
+        ) : secao === 'cupons' ? (
+          <CuponsPainel barbeariaId={barbearia.id} servicos={servicos} />
+        ) : secao === 'promocoes' ? (
+          <PromocoesPainel barbeariaId={barbearia.id} servicos={servicos} />
+        ) : (
+          <CampanhasPainel
+            barbeariaId={barbearia.id}
+            agenda={agenda}
+            onAbrirAgendaOnline={() => setSecao('agenda-online')}
+            onAbrirWhatsApp={() => setSecao('whatsapp')}
+          />
+        )
       ) : secao === 'servicos' ? (
         <FormServico
           servicos={servicos}
@@ -986,6 +1070,7 @@ export function PainelAdmin({
       ) : secao === 'equipe' ? (
         <EquipePainel
           barbeariaId={barbearia.id}
+          barbeariaSlug={barbearia.slug}
           profissionais={profissionais}
           maxProfissionais={entitlements.maxProfissionais}
           planoNome={entitlements.planoNome}
@@ -1043,24 +1128,28 @@ export function PainelAdmin({
           onTelefoneChange={setTelefoneContato}
           onEnderecoChange={setEndereco}
           temServicoAtivo={servicos.some((item) => item.ativo)}
-          onSalvarTelefone={async () => {
-            const resultado = await salvarTelefoneContatoAdmin(telefoneContato, barbearia.slug)
+          onSalvarTelefone={async (telefoneInformado) => {
+            const telefone = telefoneInformado ?? telefoneContato
+            const resultado = await salvarTelefoneContatoAdmin(telefone, barbearia.slug)
             if (!resultado.ok) {
               setErro(resultado.mensagem)
               setAviso('')
               return
             }
+            setTelefoneContato(telefone)
             setErro('')
             setAviso('Telefone de contato atualizado.')
             await carregar()
           }}
-          onSalvarEndereco={async () => {
-            const resultado = await salvarEnderecoAdmin(endereco, barbearia.slug)
+          onSalvarEndereco={async (enderecoInformado) => {
+            const enderecoSalvo = enderecoInformado ?? endereco
+            const resultado = await salvarEnderecoAdmin(enderecoSalvo, barbearia.slug)
             if (!resultado.ok) {
               setErro(resultado.mensagem)
               setAviso('')
               return
             }
+            setEndereco(enderecoSalvo)
             setErro('')
             setAviso('Endereço atualizado.')
             await carregar()
@@ -1088,7 +1177,32 @@ export function PainelAdmin({
           }
         />
       ) : secao === 'estoque' ? (
-        <EstoquePainel barbeariaId={barbearia.id} />
+        entitlements.estoque ? (
+          <EstoquePainel barbeariaId={barbearia.id} profissionais={profissionais} />
+        ) : (
+          <RecursoPlanoBloqueado
+            titulo="Estoque no Gold Pro"
+            mensagem="Cadastro, venda de produtos e baixa automática entram a partir do Gold Pro (R$ 79,90)."
+            onVerPlanos={() => setSecao('assinatura')}
+          />
+        )
+      ) : secao === 'relatorios' ? (
+        <RelatoriosPainel
+          agenda={agenda}
+          profissionais={profissionais}
+          servicos={servicos}
+          barbeariaId={barbearia.id}
+          onAbrirFinanceiro={() => {
+            setSecao('financeiro')
+            setAbaFinanceiro('resultado-negocio')
+          }}
+        />
+      ) : secao === 'integracoes' && !entitlements.marketingAvancado ? (
+        <RecursoPlanoBloqueado
+          titulo="Integrações no Gold Premium"
+          mensagem="Configurações e integrações avançadas entram a partir do Gold Premium (R$ 99,90)."
+          onVerPlanos={() => setSecao('assinatura')}
+        />
       ) : [
           'salao-parceiro',
           'auditoria-agenda',
@@ -1162,7 +1276,7 @@ function InstagramPainel({ onAbrirAssinatura }: { onAbrirAssinatura?: () => void
         <div className="flex min-w-0 items-start gap-3">
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-brand-gold" aria-hidden="true" />
           <p className="text-sm font-medium leading-relaxed text-foreground">
-            O Instagram entra com a assinatura paga, como o WhatsApp oficial.
+            O Instagram entra no Gold Premium, junto com as integrações avançadas.
           </p>
         </div>
         <button
@@ -1191,7 +1305,7 @@ function InstagramPainel({ onAbrirAssinatura }: { onAbrirAssinatura?: () => void
           Conectar Instagram
         </button>
         <p id="instagram-conta-nota" className="mt-3 text-xs leading-relaxed text-muted-foreground">
-          O Instagram entra com a assinatura paga, como o WhatsApp oficial.
+          O Instagram entra no Gold Premium, junto com as integrações avançadas.
         </p>
       </article>
     </section>
@@ -1245,6 +1359,10 @@ function GestaoFinanceiroPainel({
   servicos,
   profissionais,
   barbeariaId,
+  nomeBarbearia,
+  endereco = '',
+  assinaturaPaga = false,
+  notasFiscais = false,
   gestaoEquipeComissao = true,
   onAbrirAssinatura,
 }: {
@@ -1254,6 +1372,10 @@ function GestaoFinanceiroPainel({
   servicos: Servico[]
   profissionais: Profissional[]
   barbeariaId: string
+  nomeBarbearia?: string
+  endereco?: string
+  assinaturaPaga?: boolean
+  notasFiscais?: boolean
   gestaoEquipeComissao?: boolean
   onAbrirAssinatura?: () => void
 }) {
@@ -1261,7 +1383,7 @@ function GestaoFinanceiroPainel({
     return (
       <RecursoPlanoBloqueado
         titulo="Gestão de equipe e comissão"
-        mensagem="Acerto da equipe, comissionamento e metas entram a partir do plano Essencial."
+        mensagem="Acerto da equipe, comissionamento e metas entram a partir do plano Gold Pro."
         onVerPlanos={onAbrirAssinatura}
       />
     )
@@ -1272,6 +1394,7 @@ function GestaoFinanceiroPainel({
       <CaixaDoDia
         agenda={agenda}
         barbeariaId={barbeariaId}
+        profissionais={profissionais}
         onAba={onAba}
         gestaoEquipeComissao={gestaoEquipeComissao}
         onRecursoBloqueado={onAbrirAssinatura}
@@ -1283,6 +1406,7 @@ function GestaoFinanceiroPainel({
     return (
       <SemanaNegocio
         agenda={agenda}
+        barbeariaId={barbeariaId}
         onAba={onAba}
         gestaoEquipeComissao={gestaoEquipeComissao}
         onRecursoBloqueado={onAbrirAssinatura}
@@ -1332,7 +1456,13 @@ function GestaoFinanceiroPainel({
   }
 
   if (aba === 'resultado-negocio') {
-    return <ResultadoNegocio agenda={agenda} barbeariaId={barbeariaId} />
+    return (
+      <ResultadoNegocio
+        agenda={agenda}
+        barbeariaId={barbeariaId}
+        nomeNegocio={nomeBarbearia}
+      />
+    )
   }
 
   if (aba === 'saldos') {
@@ -1360,11 +1490,21 @@ function GestaoFinanceiroPainel({
   }
 
   if (aba === 'notas-fiscais') {
+    if (!assinaturaPaga || !notasFiscais) {
+      return (
+        <RecursoPlanoBloqueado
+          titulo="Notas fiscais no Gold Premium"
+          mensagem="Cadastro fiscal, checklist, histórico e registro ilimitado de notas entram a partir do Gold Premium (R$ 99,90). A emissão automática via servidor fica na próxima etapa. O teste grátis não libera esta área."
+          onVerPlanos={onAbrirAssinatura}
+        />
+      )
+    }
     return (
-      <RecursoPlanoBloqueado
-        titulo="A nota fiscal vem com a assinatura"
-        mensagem="Com a assinatura ativa de qualquer plano, você emite NFS-e e NFC-e pelo painel, sem limite de notas e sem custo por nota. O teste grátis não emite nota."
-        onVerPlanos={onAbrirAssinatura}
+      <NotasFiscaisPainel
+        barbeariaId={barbeariaId}
+        nomeBarbearia={nomeBarbearia}
+        enderecoAtual={endereco}
+        assinaturaAtiva={assinaturaPaga}
       />
     )
   }

@@ -380,6 +380,58 @@ export function criarRepositorioMemoria(): RepositorioMemoria {
       return { agendamentosAtualizados }
     },
 
+    async excluirAgendamentosAnterioresA(barbeariaId, dataLimite) {
+      const estado = exigirTenant(barbeariaId)
+      const antes = estado.agendamentos.length
+      estado.agendamentos = estado.agendamentos.filter((item) => item.data >= dataLimite)
+      for (const id of [...estado.lembreteEnviadoEm.keys()]) {
+        if (!estado.agendamentos.some((item) => item.id === id)) {
+          estado.lembreteEnviadoEm.delete(id)
+          estado.lembreteLockEm.delete(id)
+        }
+      }
+      return { excluidos: antes - estado.agendamentos.length }
+    },
+
+    async anonimizarAvaliacoesAnterioresA(barbeariaId, dataLimite) {
+      exigirTenant(barbeariaId)
+      const lista = avaliacoesPorBarbearia.get(barbeariaId) ?? []
+      let anonimizadas = 0
+      const atualizada = lista.map((item) => {
+        if (item.dataAtendimento >= dataLimite) return item
+        const jaAnonimo =
+          !item.telefone && item.clienteNome === 'Cliente' && !(item.comentario ?? '').trim()
+        if (jaAnonimo) return item
+        anonimizadas += 1
+        return {
+          ...item,
+          clienteNome: 'Cliente',
+          telefone: '',
+          comentario: '',
+        }
+      })
+      avaliacoesPorBarbearia.set(barbeariaId, atualizada)
+      return { anonimizadas }
+    },
+
+    async excluirConvitesRetornoVencidos(barbeariaId, dataLimite) {
+      const estado = exigirTenant(barbeariaId)
+      const telefonesComAgenda = new Set(
+        estado.agendamentos.map((item) => apenasDigitos(item.telefone)),
+      )
+      let excluidos = 0
+      for (const [chave, convite] of [...convitesRetorno.entries()]) {
+        if (convite.barbeariaId !== barbeariaId) continue
+        const visita = convite.ultimaVisitaData
+        if (visita && visita >= dataLimite) continue
+        const telefone = apenasDigitos(convite.telefone)
+        if (telefonesComAgenda.has(telefone)) continue
+        convitesRetorno.delete(chave)
+        excluidos += 1
+      }
+      return { excluidos }
+    },
+
     async obterUsuarioAdminPorEmail(barbeariaId, email) {
       const normalizado = email.trim().toLowerCase()
       const encontrado = exigirTenant(barbeariaId).usuariosAdmin.find(
@@ -395,6 +447,24 @@ export function criarRepositorioMemoria(): RepositorioMemoria {
 
     async listarUsuariosAdmin(barbeariaId) {
       return copiar(exigirTenant(barbeariaId).usuariosAdmin)
+    },
+
+    async criarUsuarioAdmin(barbeariaId, usuario) {
+      const estado = exigirTenant(barbeariaId)
+      const emailNorm = usuario.email.trim().toLowerCase()
+      if (
+        estado.usuariosAdmin.some((u) => u.email.trim().toLowerCase() === emailNorm)
+      ) {
+        throw new Error('Já existe um usuário com este e-mail nesta barbearia.')
+      }
+      estado.usuariosAdmin.push(
+        copiar({
+          ...usuario,
+          barbeariaId,
+          email: emailNorm,
+          profissionalId: usuario.profissionalId ?? null,
+        }),
+      )
     },
 
     async atualizarSenhaUsuarioAdmin(barbeariaId, usuarioId, senhaHash) {

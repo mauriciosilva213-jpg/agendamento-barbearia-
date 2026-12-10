@@ -42,7 +42,7 @@ export function FinanceiroAbasRapidas({
             type="button"
             role="tab"
             aria-selected={selecionada}
-            title={bloqueada ? 'Disponível a partir do plano Essencial' : undefined}
+            title={bloqueada ? 'Disponível a partir do plano Gold Pro' : undefined}
             onClick={() => {
               if (bloqueada) {
                 onRecursoBloqueado?.()

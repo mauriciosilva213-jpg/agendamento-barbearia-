@@ -5,7 +5,23 @@ import { usePathname } from 'next/navigation'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 
 import { FormularioContatoComercial } from '@/components/formulario-contato-comercial'
+import {
+  MARIA_AVATAR,
+  MARIA_NOME,
+  MARIA_STATUS_ONLINE,
+  SAUDACAO_BOAS_VINDAS_BARBEARIA,
+  SAUDACAO_BOAS_VINDAS_COMERCIAL,
+  SAUDACAO_CHAT_BARBEARIA,
+  PERGUNTA_CIDADE,
+  PERGUNTA_PRIVACIDADE,
+  PERGUNTA_PRIVACIDADE_RETRY,
+  PERGUNTA_WHATSAPP,
+  SAUDACAO_CHAT_COMERCIAL,
+  mensagemAposPrivacidade,
+  saudacaoPrazerComBarbearia,
+} from '@/constants/assistente-maria'
 import { cn } from '@/lib/utils'
+import { apenasDigitos, formatarTelefone } from '@/utils/telefone'
 
 type Papel = 'usuario' | 'assistente'
 
@@ -18,37 +34,28 @@ type Mensagem = {
 
 const CHAVE_BOAS_VINDAS = 'barbergold-assistente-boas-vindas-dispensada'
 const ATRASO_BOAS_VINDAS_MS = 2800
-const AVATAR_MARIA = '/brand/maria-assistente.jpg'
+const AVATAR_MARIA = MARIA_AVATAR
 
-const TEXTO_BOAS_VINDAS =
-  'Olá! 👋 Posso te ajudar? Veja nossos serviços e agende seu horário na BarberGold.'
+function mensagensAbertura(comercial: boolean): Mensagem[] {
+  const textos = comercial ? SAUDACAO_CHAT_COMERCIAL : SAUDACAO_CHAT_BARBEARIA
+  return textos.map((texto, indice) => ({
+    id: `m${indice + 1}`,
+    papel: 'assistente' as const,
+    texto,
+  }))
+}
 
-const TEXTO_BOAS_VINDAS_COMERCIAL =
-  'Olá! 👋 Quer ver a BarberGold na sua barbearia? Preencha seus dados — leva menos de 1 minuto.'
-
-const MENSAGENS_ABERTURA: Mensagem[] = [
-  {
-    id: 'm1',
-    papel: 'assistente',
-    texto: 'Oi! 👋 Eu sou a Maria, da equipe BarberGold.',
-  },
-  {
-    id: 'm2',
-    papel: 'assistente',
-    texto:
-      'Vou te fazer umas perguntas rapidinhas pra entender sua barbearia e te mostrar como a gente pode lotar sua agenda. Leva menos de 1 minuto!',
-  },
-  {
-    id: 'm3',
-    papel: 'assistente',
-    texto: 'E se tiver qualquer dúvida no caminho, é só me perguntar 😉',
-  },
-  {
-    id: 'm4',
-    papel: 'assistente',
-    texto: 'Pra começar, como posso te chamar?',
-  },
-]
+function capitalizarPrimeiroNome(valor: string): string {
+  const limpo = valor.trim().replace(/\s+/g, ' ').slice(0, 60)
+  if (!limpo) return limpo
+  return limpo
+    .split(' ')
+    .map((parte) => {
+      const lower = parte.toLocaleLowerCase('pt-BR')
+      return lower ? lower.charAt(0).toLocaleUpperCase('pt-BR') + lower.slice(1) : lower
+    })
+    .join(' ')
+}
 
 function extrairSlug(caminho: string): string | null {
   const match = caminho.match(/^\/b\/([a-z0-9-]+)(?:\/|$)/)
@@ -109,33 +116,61 @@ export function AssistenteBarberGold() {
   const [enviando, setEnviando] = useState(false)
   const [historico, setHistorico] = useState<Mensagem[]>([])
   const [nomeVisitante, setNomeVisitante] = useState<string | null>(null)
-  const [nomeBarbearia, setNomeBarbearia] = useState<string | null>(null)
+  const [nomeBarbeariaVisitante, setNomeBarbeariaVisitante] = useState<string | null>(null)
   const [whatsappVisitante, setWhatsappVisitante] = useState<string | null>(null)
   const [cidadeVisitante, setCidadeVisitante] = useState<string | null>(null)
   const [aceitouPrivacidade, setAceitouPrivacidade] = useState(false)
+  const [liberarFormularioComercial, setLiberarFormularioComercial] = useState(false)
   const [erro, setErro] = useState('')
 
   const visivel = deveExibirAssistente(caminho)
   const modo = modoDaRota(caminho)
-  const modoFormularioComercial = modo === 'plataforma'
+  const modoComercial = modo === 'plataforma'
   const barbeariaSlug = slugPadraoSeNecessario(caminho)
-  const aguardandoNome = chatAberto && !nomeVisitante
-  const aguardandoBarbearia = chatAberto && !!nomeVisitante && !nomeBarbearia
-  const aguardandoWhatsapp =
-    chatAberto && !!nomeVisitante && !!nomeBarbearia && !whatsappVisitante
-  const aguardandoCidade =
-    chatAberto &&
+  const chatComercialAberto = modoComercial && chatAberto && !liberarFormularioComercial
+  const aguardandoNomeComercial = chatComercialAberto && !nomeVisitante
+  const aguardandoBarbeariaComercial =
+    chatComercialAberto && !!nomeVisitante && !nomeBarbeariaVisitante
+  const aguardandoWhatsappComercial =
+    chatComercialAberto &&
     !!nomeVisitante &&
-    !!nomeBarbearia &&
+    !!nomeBarbeariaVisitante &&
+    !whatsappVisitante
+  const aguardandoCidadeComercial =
+    chatComercialAberto &&
+    !!nomeVisitante &&
+    !!nomeBarbeariaVisitante &&
     !!whatsappVisitante &&
     !cidadeVisitante
-  const aguardandoPrivacidade =
-    chatAberto &&
+  const aguardandoPrivacidadeComercial =
+    chatComercialAberto &&
     !!nomeVisitante &&
-    !!nomeBarbearia &&
+    !!nomeBarbeariaVisitante &&
     !!whatsappVisitante &&
     !!cidadeVisitante &&
     !aceitouPrivacidade
+  const mostrarFormularioComercial =
+    modoComercial && chatAberto && liberarFormularioComercial
+  const chatBarbeariaAberto = !modoComercial && chatAberto
+
+  function responderAssistente(texto: string, depois?: () => void) {
+    setEnviando(true)
+    window.setTimeout(() => {
+      setHistorico((atual) => [
+        ...atual,
+        {
+          id: `a-${Date.now()}`,
+          papel: 'assistente',
+          texto,
+          ...(texto === PERGUNTA_PRIVACIDADE || texto === PERGUNTA_PRIVACIDADE_RETRY
+            ? { link: { href: '/privacidade', rotulo: 'Ler a Política de Privacidade' } }
+            : {}),
+        },
+      ])
+      setEnviando(false)
+      depois?.()
+    }, 650)
+  }
 
   useEffect(() => {
     setMontado(true)
@@ -169,17 +204,48 @@ export function AssistenteBarberGold() {
     setMostrarBoasVindas(false)
   }
 
-  function abrirChat() {
-    dispensarBoasVindas()
-    setChatAberto(true)
+  function voltarAoEstagioInicial() {
+    setChatAberto(false)
+    setMostrarBoasVindas(false)
+    setMensagem('')
     setErro('')
-    if (!modoFormularioComercial) {
-      setHistorico((atual) => (atual.length > 0 ? atual : MENSAGENS_ABERTURA))
+    setEnviando(false)
+    setNomeVisitante(null)
+    setNomeBarbeariaVisitante(null)
+    setWhatsappVisitante(null)
+    setCidadeVisitante(null)
+    setAceitouPrivacidade(false)
+    setLiberarFormularioComercial(false)
+    setHistorico([])
+    try {
+      sessionStorage.setItem(CHAVE_BOAS_VINDAS, '1')
+    } catch {
+      // ignora
     }
   }
 
+  function abrirChat() {
+    dispensarBoasVindas()
+    setErro('')
+    setMensagem('')
+    setEnviando(false)
+    if (modoComercial) {
+      // Sempre reinicia o atendimento comercial do zero
+      setNomeVisitante(null)
+      setNomeBarbeariaVisitante(null)
+      setWhatsappVisitante(null)
+      setCidadeVisitante(null)
+      setAceitouPrivacidade(false)
+      setLiberarFormularioComercial(false)
+      setHistorico(mensagensAbertura(true))
+    } else {
+      setHistorico((atual) => (atual.length > 0 ? atual : mensagensAbertura(false)))
+    }
+    setChatAberto(true)
+  }
+
   function fecharChat() {
-    setChatAberto(false)
+    voltarAoEstagioInicial()
   }
 
   async function enviarMensagem(event?: FormEvent) {
@@ -196,117 +262,87 @@ export function AssistenteBarberGold() {
     setMensagem('')
     setErro('')
 
-    if (!nomeVisitante) {
-      const nome = texto.slice(0, 60)
+    // Site comercial: conversa completa → formulário só no final
+    if (modoComercial && !nomeVisitante) {
+      const nome = capitalizarPrimeiroNome(texto)
+      if (nome.length < 2) {
+        setErro('Me diga seu nome para eu te cumprimentar.')
+        return
+      }
       setNomeVisitante(nome)
-      setEnviando(true)
-      window.setTimeout(() => {
-        setHistorico((atual) => [
-          ...atual,
-          {
-            id: `a-nome-${Date.now()}`,
-            papel: 'assistente',
-            texto: `Prazer, ${nome}! Qual é o nome da sua barbearia?`,
-          },
-        ])
-        setEnviando(false)
-      }, 650)
+      responderAssistente(saudacaoPrazerComBarbearia(nome))
       return
     }
 
-    if (!nomeBarbearia) {
-      const barbearia = texto.slice(0, 80)
-      setNomeBarbearia(barbearia)
-      setEnviando(true)
-      window.setTimeout(() => {
-        setHistorico((atual) => [
-          ...atual,
-          {
-            id: `a-barbearia-${Date.now()}`,
-            papel: 'assistente',
-            texto:
-              'Show! Qual é o seu WhatsApp com DDD? É por lá que nosso time vai falar com você.',
-          },
-        ])
-        setEnviando(false)
-      }, 650)
+    if (modoComercial && nomeVisitante && !nomeBarbeariaVisitante) {
+      const barbearia = texto.slice(0, 80).trim()
+      if (barbearia.length < 2) {
+        setErro('Me diga o nome da sua barbearia.')
+        return
+      }
+      setNomeBarbeariaVisitante(barbearia)
+      responderAssistente(PERGUNTA_WHATSAPP)
       return
     }
 
-    if (!whatsappVisitante) {
-      const whatsapp = texto.slice(0, 40)
-      setWhatsappVisitante(whatsapp)
-      setEnviando(true)
-      window.setTimeout(() => {
-        setHistorico((atual) => [
-          ...atual,
-          {
-            id: `a-whatsapp-${Date.now()}`,
-            papel: 'assistente',
-            texto: 'Anotado! E em qual cidade vocês ficam?',
-          },
-        ])
-        setEnviando(false)
-      }, 650)
+    if (modoComercial && nomeVisitante && nomeBarbeariaVisitante && !whatsappVisitante) {
+      const digitos = apenasDigitos(texto)
+      if (digitos.length < 10 || digitos.length > 11 || (digitos.length === 11 && digitos[2] !== '9')) {
+        setErro('Informe um celular válido com DDD, no padrão (11) 98888-7777.')
+        return
+      }
+      const formatado = formatarTelefone(digitos)
+      setWhatsappVisitante(formatado)
+      responderAssistente(PERGUNTA_CIDADE)
       return
     }
 
-    if (!cidadeVisitante) {
-      const cidade = texto.slice(0, 80)
-      setCidadeVisitante(cidade)
-      setEnviando(true)
-      window.setTimeout(() => {
-        setHistorico((atual) => [
-          ...atual,
-          {
-            id: `a-privacidade-${Date.now()}`,
-            papel: 'assistente',
-            texto:
-              'Última coisinha, preciso do seu ok: “Aceito receber contato e concordo com a Política de Privacidade.”',
-            link: { href: '/privacidade', rotulo: 'Ler a Política de Privacidade' },
-          },
-        ])
-        setEnviando(false)
-      }, 650)
+    if (
+      modoComercial &&
+      nomeVisitante &&
+      nomeBarbeariaVisitante &&
+      whatsappVisitante &&
+      !cidadeVisitante
+    ) {
+      const cidade = texto.replace(/\s+/g, ' ').trim().slice(0, 60)
+      if (cidade.length < 2 || !/^[\p{L}]+(?:[ '\-][\p{L}]+)*$/u.test(cidade)) {
+        setErro('Informe a cidade, só com letras. Ex.: São Paulo.')
+        return
+      }
+      const cidadeFmt = cidade
+        .split(' ')
+        .map((p) => {
+          const lower = p.toLocaleLowerCase('pt-BR')
+          return lower ? lower.charAt(0).toLocaleUpperCase('pt-BR') + lower.slice(1) : lower
+        })
+        .join(' ')
+      setCidadeVisitante(cidadeFmt)
+      responderAssistente(PERGUNTA_PRIVACIDADE)
       return
     }
 
-    if (!aceitouPrivacidade) {
+    if (
+      modoComercial &&
+      nomeVisitante &&
+      nomeBarbeariaVisitante &&
+      whatsappVisitante &&
+      cidadeVisitante &&
+      !aceitouPrivacidade
+    ) {
       const normalizado = texto.toLowerCase()
       const aceitou =
         normalizado.includes('aceit') ||
         normalizado.includes('concordo') ||
         normalizado === 'ok' ||
         normalizado === 'sim'
-      setEnviando(true)
       if (!aceitou) {
-        window.setTimeout(() => {
-          setHistorico((atual) => [
-            ...atual,
-            {
-              id: `a-privacidade-retry-${Date.now()}`,
-              papel: 'assistente',
-              texto:
-                'Para seguir, preciso do seu ok. Responda “Aceito” se concorda em receber contato e com a Política de Privacidade.',
-              link: { href: '/privacidade', rotulo: 'Ler a Política de Privacidade' },
-            },
-          ])
-          setEnviando(false)
-        }, 500)
+        responderAssistente(PERGUNTA_PRIVACIDADE_RETRY)
         return
       }
       setAceitouPrivacidade(true)
-      window.setTimeout(() => {
-        setHistorico((atual) => [
-          ...atual,
-          {
-            id: `a-privacidade-ok-${Date.now()}`,
-            papel: 'assistente',
-            texto: `Obrigada, ${nomeVisitante}! Nosso time pode falar com você no WhatsApp. Enquanto isso, pode me perguntar o que quiser sobre a BarberGold.`,
-          },
-        ])
-        setEnviando(false)
-      }, 650)
+      responderAssistente(mensagemAposPrivacidade(nomeVisitante), () => {
+        window.setTimeout(() => setLiberarFormularioComercial(true), 900)
+      })
       return
     }
 
@@ -376,10 +412,10 @@ export function AssistenteBarberGold() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p id={tituloId} className="font-heading text-sm font-bold text-[#1a1a1a]">
-                    Maria
+                    {MARIA_NOME}
                   </p>
                   <p className="text-[11px] font-medium text-emerald-600">
-                    Atendimento BarberGold · online
+                    {MARIA_STATUS_ONLINE}
                   </p>
                 </div>
                 <button
@@ -396,18 +432,27 @@ export function AssistenteBarberGold() {
                 onClick={abrirChat}
                 className="mt-2 w-full rounded-xl border border-black/5 bg-white px-3 py-2.5 text-left text-sm leading-relaxed text-[#222] shadow-sm transition hover:bg-[#fafafa] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
               >
-                {modoFormularioComercial ? TEXTO_BOAS_VINDAS_COMERCIAL : TEXTO_BOAS_VINDAS}
+                {modoComercial
+                  ? SAUDACAO_BOAS_VINDAS_COMERCIAL
+                  : SAUDACAO_BOAS_VINDAS_BARBEARIA}
               </button>
             </div>
           </div>
         </div>
       ) : null}
 
-      {chatAberto && modoFormularioComercial ? (
-        <FormularioContatoComercial onFechar={fecharChat} />
+      {mostrarFormularioComercial ? (
+        <FormularioContatoComercial
+          nomeInicial={nomeVisitante ?? undefined}
+          barbeariaInicial={nomeBarbeariaVisitante ?? undefined}
+          whatsappInicial={whatsappVisitante ?? undefined}
+          cidadeInicial={cidadeVisitante ?? undefined}
+          aceitouInicial={aceitouPrivacidade}
+          onFechar={fecharChat}
+        />
       ) : null}
 
-      {chatAberto && !modoFormularioComercial ? (
+      {chatAberto && (chatComercialAberto || chatBarbeariaAberto) ? (
         <section
           role="dialog"
           aria-modal="true"
@@ -424,9 +469,9 @@ export function AssistenteBarberGold() {
                 id={`${tituloId}-chat`}
                 className="font-heading truncate text-sm font-bold text-white"
               >
-                Maria
+                {MARIA_NOME}
               </h2>
-              <p className="text-[11px] text-white/65">Atendimento BarberGold · online</p>
+              <p className="text-[11px] text-white/65">{MARIA_STATUS_ONLINE}</p>
             </div>
             <button
               type="button"
@@ -494,15 +539,15 @@ export function AssistenteBarberGold() {
             className="flex items-center gap-2 border-t border-black/10 bg-white p-3"
           >
             <label className="sr-only" htmlFor={`${tituloId}-input`}>
-              {aguardandoNome
+              {aguardandoNomeComercial
                 ? 'Seu nome'
-                : aguardandoBarbearia
+                : aguardandoBarbeariaComercial
                   ? 'Nome da barbearia'
-                  : aguardandoWhatsapp
+                  : aguardandoWhatsappComercial
                     ? 'WhatsApp com DDD'
-                    : aguardandoCidade
+                    : aguardandoCidadeComercial
                       ? 'Cidade'
-                      : aguardandoPrivacidade
+                      : aguardandoPrivacidadeComercial
                         ? 'Aceito'
                         : 'Sua mensagem'}
             </label>
@@ -513,21 +558,42 @@ export function AssistenteBarberGold() {
               onChange={(event) => setMensagem(event.target.value)}
               disabled={enviando}
               placeholder={
-                aguardandoNome
+                aguardandoNomeComercial
                   ? 'Seu nome'
-                  : aguardandoBarbearia
-                    ? 'Nome da barbearia'
-                    : aguardandoWhatsapp
-                      ? 'WhatsApp com DDD'
-                      : aguardandoCidade
-                        ? 'Cidade'
-                        : aguardandoPrivacidade
+                  : aguardandoBarbeariaComercial
+                    ? 'Nome da sua barbearia'
+                    : aguardandoWhatsappComercial
+                      ? '(11) 98888-7777'
+                      : aguardandoCidadeComercial
+                        ? 'Sua cidade'
+                        : aguardandoPrivacidadeComercial
                           ? 'Aceito'
                           : 'Digite sua mensagem…'
               }
+              autoComplete={
+                aguardandoNomeComercial
+                  ? 'given-name'
+                  : aguardandoBarbeariaComercial
+                    ? 'organization'
+                    : aguardandoWhatsappComercial
+                      ? 'tel'
+                      : aguardandoCidadeComercial
+                        ? 'address-level2'
+                        : 'off'
+              }
+              inputMode={aguardandoWhatsappComercial ? 'tel' : undefined}
               className="h-11 min-w-0 flex-1 rounded-full border border-black/10 bg-[#f7f7f8] px-4 text-sm text-[#111] outline-none placeholder:text-[#9a9a9a] focus-visible:border-brand-gold focus-visible:ring-2 focus-visible:ring-brand-gold/35 disabled:opacity-60"
-              maxLength={800}
-              autoComplete="off"
+              maxLength={
+                aguardandoNomeComercial ||
+                aguardandoBarbeariaComercial ||
+                aguardandoCidadeComercial
+                  ? 80
+                  : aguardandoWhatsappComercial
+                    ? 16
+                    : aguardandoPrivacidadeComercial
+                      ? 40
+                      : 800
+              }
             />
             <button
               type="submit"
@@ -544,15 +610,7 @@ export function AssistenteBarberGold() {
       <button
         type="button"
         onClick={() => (chatAberto ? fecharChat() : abrirChat())}
-        aria-label={
-          chatAberto
-            ? modoFormularioComercial
-              ? 'Fechar formulário de contato'
-              : 'Fechar chat com Maria'
-            : modoFormularioComercial
-              ? 'Abrir formulário de contato'
-              : 'Abrir chat com Maria'
-        }
+        aria-label={chatAberto ? 'Fechar atendimento com Maria' : 'Abrir atendimento com Maria'}
         aria-expanded={chatAberto}
         className={cn(
           'pointer-events-auto relative inline-flex size-14 items-center justify-center overflow-hidden rounded-full',

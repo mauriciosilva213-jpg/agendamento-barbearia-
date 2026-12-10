@@ -11,26 +11,31 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import {
+  criarUsuarioAcessoAdmin,
+  listarUsuariosAcessoAdmin,
+} from '@/app/acoes'
 import { Button } from '@/components/ui/button'
 import { classeCampo } from '@/components/ui-app'
 import { cn } from '@/lib/utils'
-import type { Profissional } from '@/models/tipos'
+import type { PapelAdmin, Profissional, UsuarioAdminPublico } from '@/models/tipos'
 import {
   gravarPreferenciasEquipe,
   iniciaisNome,
   lerPreferenciasEquipe,
   type AcessoColaborador,
-  type GestorEquipe,
   type MetadadosProfissional,
   type PreferenciasEquipe,
 } from '@/utils/equipe'
 import { mensagemLimiteProfissionais } from '@/utils/planos-assinatura'
+import { PAPEIS_ADMIN_OPCOES, rotuloPapelAdmin } from '@/utils/permissoes-painel'
 import { formatarTelefone } from '@/utils/telefone'
 
 type DadosSalvar = { id?: string; nome: string; ativo: boolean }
 
 export function EquipePainel({
   barbeariaId,
+  barbeariaSlug,
   profissionais,
   onSalvar,
   onExcluir,
@@ -40,6 +45,7 @@ export function EquipePainel({
   onOrganizarAgenda,
 }: {
   barbeariaId: string
+  barbeariaSlug: string
   profissionais: Profissional[]
   onSalvar: (dados: DadosSalvar) => Promise<boolean>
   onExcluir: (id: string) => Promise<boolean>
@@ -67,12 +73,22 @@ export function EquipePainel({
   const [formGestorAberto, setFormGestorAberto] = useState(false)
   const [gestorNome, setGestorNome] = useState('')
   const [gestorEmail, setGestorEmail] = useState('')
-  const [gestorTelefone, setGestorTelefone] = useState('')
-  const [gestorPapel, setGestorPapel] = useState<'gestor' | 'vendas'>('gestor')
+  const [gestorSenha, setGestorSenha] = useState('')
+  const [gestorPapel, setGestorPapel] = useState<PapelAdmin>('recepcao')
+  const [gestorProfissionalId, setGestorProfissionalId] = useState('')
+  const [usuariosAcesso, setUsuariosAcesso] = useState<UsuarioAdminPublico[]>([])
+  const [salvandoAcesso, setSalvandoAcesso] = useState(false)
+
+  async function carregarUsuariosAcesso() {
+    const resultado = await listarUsuariosAcessoAdmin(barbeariaSlug)
+    if (resultado.ok) setUsuariosAcesso(resultado.valor)
+  }
 
   useEffect(() => {
     setPrefs(lerPreferenciasEquipe(barbeariaId))
-  }, [barbeariaId])
+    void carregarUsuariosAcesso()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [barbeariaId, barbeariaSlug])
 
   const noLimite =
     Number.isFinite(maxProfissionais) && profissionais.length >= maxProfissionais
@@ -103,7 +119,7 @@ export function EquipePainel({
   }, [busca, prefs.metadados, prefs.mostrarInativos, profissionais])
 
   const totalAtivos = profissionais.filter((item) => item.ativo).length
-  const totalGestores = prefs.gestores.filter((item) => item.papel === 'gestor').length
+  const totalGestores = usuariosAcesso.filter((item) => item.papel !== 'profissional').length
 
   function limparForm() {
     setEditandoId(undefined)
@@ -295,28 +311,43 @@ export function EquipePainel({
     setAviso(criados > 0 ? `${criados} profissional(is) importado(s).` : 'Nenhum profissional importado.')
   }
 
-  function salvarGestor() {
+  async function salvarGestor() {
     const nomeOk = gestorNome.trim()
     if (!nomeOk) {
-      setAviso('Informe o nome do gestor.')
+      setAviso('Informe o nome do usuário.')
       return
     }
-    const novo: GestorEquipe = {
-      id: `gestor-${Date.now()}`,
-      nome: nomeOk,
-      email: gestorEmail.trim(),
-      telefone: gestorTelefone.trim(),
-      papel: gestorPapel,
-      ativo: true,
-      criadoEm: new Date().toISOString(),
+    if (!gestorEmail.trim() || !gestorSenha.trim()) {
+      setAviso('Informe e-mail e senha para o acesso ao painel.')
+      return
     }
-    persistirPrefs({ ...prefs, gestores: [...prefs.gestores, novo] })
-    setFormGestorAberto(false)
-    setGestorNome('')
-    setGestorEmail('')
-    setGestorTelefone('')
-    setGestorPapel('gestor')
-    setAviso(gestorPapel === 'gestor' ? 'Gestor convidado.' : 'Colaborador de vendas adicionado.')
+    setSalvandoAcesso(true)
+    try {
+      const resultado = await criarUsuarioAcessoAdmin(
+        {
+          nome: nomeOk,
+          email: gestorEmail,
+          senha: gestorSenha,
+          papel: gestorPapel,
+          profissionalId: gestorPapel === 'profissional' ? gestorProfissionalId : null,
+        },
+        barbeariaSlug,
+      )
+      if (!resultado.ok) {
+        setAviso(resultado.mensagem)
+        return
+      }
+      await carregarUsuariosAcesso()
+      setFormGestorAberto(false)
+      setGestorNome('')
+      setGestorEmail('')
+      setGestorSenha('')
+      setGestorPapel('recepcao')
+      setGestorProfissionalId('')
+      setAviso(`Acesso de ${rotuloPapelAdmin(resultado.valor.papel)} criado para ${resultado.valor.nome}.`)
+    } finally {
+      setSalvandoAcesso(false)
+    }
   }
 
   function rotuloAcesso(valor: AcessoColaborador | undefined) {
@@ -354,12 +385,13 @@ export function EquipePainel({
             type="button"
             variant="outline"
             onClick={() => {
-              setGestorPapel('gestor')
+              setGestorPapel('recepcao')
+              setGestorProfissionalId('')
               setFormGestorAberto(true)
             }}
           >
             <UserRoundPlus className="h-4 w-4" />
-            Convidar gestor
+            Criar acesso
           </Button>
         </div>
       </header>
@@ -696,11 +728,16 @@ export function EquipePainel({
 
       <section className="rounded-xl border border-border bg-card p-4">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="font-heading text-base font-semibold text-foreground">Gestão e vendas</h3>
+          <h3 className="font-heading text-base font-semibold text-foreground">
+            Acessos ao painel
+          </h3>
           <p className="text-xs text-muted-foreground">
-            {prefs.gestores.length} registro{prefs.gestores.length === 1 ? '' : 's'}
+            {usuariosAcesso.length} usuário{usuariosAcesso.length === 1 ? '' : 's'}
           </p>
         </div>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Gestor, Recepção e Profissional com menus distintos.
+        </p>
 
         {formGestorAberto ? (
           <div className="mt-4 grid gap-3 rounded-xl border border-border bg-surface-subtle p-3 sm:grid-cols-2">
@@ -717,10 +754,17 @@ export function EquipePainel({
               <select
                 className={classeCampo}
                 value={gestorPapel}
-                onChange={(event) => setGestorPapel(event.target.value as 'gestor' | 'vendas')}
+                onChange={(event) => {
+                  const papel = event.target.value as PapelAdmin
+                  setGestorPapel(papel)
+                  if (papel !== 'profissional') setGestorProfissionalId('')
+                }}
               >
-                <option value="gestor">Gestor</option>
-                <option value="vendas">Só vende</option>
+                {PAPEIS_ADMIN_OPCOES.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.rotulo}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="flex flex-col gap-1 text-sm">
@@ -733,17 +777,37 @@ export function EquipePainel({
               />
             </label>
             <label className="flex flex-col gap-1 text-sm">
-              Telefone
+              Senha
               <input
-                type="tel"
+                type="password"
                 className={classeCampo}
-                value={gestorTelefone}
-                onChange={(event) => setGestorTelefone(event.target.value)}
+                value={gestorSenha}
+                onChange={(event) => setGestorSenha(event.target.value)}
+                autoComplete="new-password"
               />
             </label>
+            {gestorPapel === 'profissional' ? (
+              <label className="flex flex-col gap-1 text-sm sm:col-span-2">
+                Profissional vinculado
+                <select
+                  className={classeCampo}
+                  value={gestorProfissionalId}
+                  onChange={(event) => setGestorProfissionalId(event.target.value)}
+                >
+                  <option value="">Selecione…</option>
+                  {profissionais
+                    .filter((item) => item.ativo)
+                    .map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.nome}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            ) : null}
             <div className="flex flex-wrap gap-2 sm:col-span-2">
-              <Button type="button" onClick={salvarGestor}>
-                Salvar
+              <Button type="button" disabled={salvandoAcesso} onClick={() => void salvarGestor()}>
+                {salvandoAcesso ? 'Salvando…' : 'Criar acesso'}
               </Button>
               <Button type="button" variant="outline" onClick={() => setFormGestorAberto(false)}>
                 Cancelar
@@ -752,67 +816,68 @@ export function EquipePainel({
           </div>
         ) : null}
 
-        {prefs.gestores.length === 0 ? (
+        {usuariosAcesso.length === 0 ? (
           <div className="mt-4 rounded-xl border border-dashed border-border bg-surface-subtle/60 px-4 py-8 text-center">
             <p className="font-heading text-sm font-semibold text-foreground">
-              Ninguém na gestão ainda
+              Nenhum acesso adicional
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Convide um gestor para dividir a administração do painel.
+              Crie logins de Gestor, Recepção ou Profissional para dividir o painel.
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => {
-                  setGestorPapel('gestor')
+                  setGestorPapel('dono')
                   setFormGestorAberto(true)
                 }}
               >
-                Convidar gestor
+                Criar gestor
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => {
-                  setGestorPapel('vendas')
+                  setGestorPapel('recepcao')
                   setFormGestorAberto(true)
                 }}
               >
-                Adicionar quem só vende
+                Criar recepção
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setGestorPapel('profissional')
+                  setFormGestorAberto(true)
+                }}
+              >
+                Criar profissional
               </Button>
             </div>
           </div>
         ) : (
           <ul className="mt-4 flex flex-col gap-2">
-            {prefs.gestores.map((gestor) => (
-              <li
-                key={gestor.id}
-                className="flex flex-col gap-2 rounded-lg border border-border/70 bg-background/40 px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0">
-                  <p className="font-medium text-foreground">{gestor.nome}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {gestor.papel === 'gestor' ? 'Gestor' : 'Vendas'}
-                    {gestor.email ? ` · ${gestor.email}` : ''}
-                    {gestor.telefone ? ` · ${formatarTelefone(gestor.telefone)}` : ''}
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  onClick={() =>
-                    persistirPrefs({
-                      ...prefs,
-                      gestores: prefs.gestores.filter((item) => item.id !== gestor.id),
-                    })
-                  }
+            {usuariosAcesso.map((usuario) => {
+              const vinculado =
+                usuario.papel === 'profissional' && usuario.profissionalId
+                  ? profissionais.find((item) => item.id === usuario.profissionalId)?.nome
+                  : null
+              return (
+                <li
+                  key={usuario.id}
+                  className="flex flex-col gap-1 rounded-lg border border-border/70 bg-background/40 px-3 py-2.5 text-sm"
                 >
-                  Remover
-                </Button>
-              </li>
-            ))}
+                  <p className="font-medium text-foreground">{usuario.nome}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {rotuloPapelAdmin(usuario.papel)}
+                    {` · ${usuario.email}`}
+                    {vinculado ? ` · agenda de ${vinculado}` : ''}
+                  </p>
+                </li>
+              )
+            })}
           </ul>
         )}
       </section>

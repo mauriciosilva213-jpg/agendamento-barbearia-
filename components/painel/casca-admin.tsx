@@ -3,6 +3,7 @@
 import {
   ArrowLeft,
   BadgePercent,
+  BarChart3,
   Bell,
   Boxes,
   CalendarDays,
@@ -22,6 +23,7 @@ import {
   LockOpen,
   Megaphone,
   MessageCircle,
+  MonitorSmartphone,
   MoreVertical,
   PackageOpen,
   PanelLeft,
@@ -45,14 +47,20 @@ import {
   gravarCaixaAberto,
   lerCaixaAberto,
 } from '@/utils/caixa-dia'
-import { abaExigeGestaoEquipe } from '@/utils/planos-assinatura'
+import {
+  abaExigeGestaoEquipe,
+  secaoExigeMarketingAvancado,
+} from '@/utils/planos-assinatura'
+import { podeAcessarSecao, rotuloPapelAdmin } from '@/utils/permissoes-painel'
 import { formatarTelefone } from '@/utils/telefone'
 import { barbeariaAbertaAgora, dataLocal } from '@/utils/tempo'
 import { cn } from '@/lib/utils'
+import type { PapelAdmin } from '@/models/tipos'
 
 export type SecaoPainel =
   | 'inicio'
   | 'agenda'
+  | 'terminal'
   | 'whatsapp'
   | 'instagram'
   | 'clientes'
@@ -71,6 +79,7 @@ export type SecaoPainel =
   | 'expediente'
   | 'salao-parceiro'
   | 'estoque'
+  | 'relatorios'
   | 'auditoria-agenda'
   | 'meu-negocio'
   | 'assinatura'
@@ -144,6 +153,7 @@ const SECOES: {
 }[] = [
   { id: 'inicio', rotulo: 'Início', grupo: 'principal', icone: LayoutDashboard },
   { id: 'agenda', rotulo: 'Agenda', grupo: 'principal', icone: CalendarDays },
+  { id: 'terminal', rotulo: 'Terminal', grupo: 'principal', icone: MonitorSmartphone },
   { id: 'whatsapp', rotulo: 'WhatsApp', grupo: 'principal', icone: MessageCircle },
   { id: 'instagram', rotulo: 'Instagram', grupo: 'principal', icone: IconeInstagram },
   { id: 'clientes', rotulo: 'Clientes', grupo: 'principal', icone: Users },
@@ -151,7 +161,7 @@ const SECOES: {
   { id: 'agenda-online', rotulo: 'Agenda online', grupo: 'marketing', icone: Globe },
   { id: 'lembretes', rotulo: 'Lembretes', grupo: 'marketing', icone: Bell },
   { id: 'pacotes', rotulo: 'Pacotes', grupo: 'marketing', icone: Boxes },
-  { id: 'vouchers', rotulo: 'Vouchers', grupo: 'marketing', icone: Ticket },
+  { id: 'vouchers', rotulo: 'Vale-presente', grupo: 'marketing', icone: Ticket },
   { id: 'clube', rotulo: 'Clube', grupo: 'marketing', icone: Crown },
   { id: 'fidelidade', rotulo: 'Fidelidade', grupo: 'marketing', icone: Gift },
   { id: 'cupons', rotulo: 'Cupons', grupo: 'marketing', icone: BadgePercent },
@@ -162,6 +172,7 @@ const SECOES: {
   { id: 'expediente', rotulo: 'Expediente', grupo: 'gestao', icone: Clock },
   { id: 'salao-parceiro', rotulo: 'Salão-parceiro', grupo: 'gestao', icone: Handshake },
   { id: 'estoque', rotulo: 'Estoque', grupo: 'gestao', icone: PackageOpen },
+  { id: 'relatorios', rotulo: 'Relatórios', grupo: 'gestao', icone: BarChart3 },
   { id: 'meu-negocio', rotulo: 'Meu negócio', grupo: 'configuracao', icone: Store },
   { id: 'assinatura', rotulo: 'Assinatura', grupo: 'configuracao', icone: CreditCard },
   { id: 'integracoes', rotulo: 'Integrações', grupo: 'configuracao', icone: Plug },
@@ -170,6 +181,7 @@ const SECOES: {
 const ROTULO_SECAO: Record<SecaoPainel, string> = {
   inicio: 'Início',
   agenda: 'Agenda',
+  terminal: 'Terminal',
   whatsapp: 'WhatsApp',
   instagram: 'Instagram',
   clientes: 'Clientes',
@@ -177,7 +189,7 @@ const ROTULO_SECAO: Record<SecaoPainel, string> = {
   'agenda-online': 'Agenda online',
   lembretes: 'Lembretes',
   pacotes: 'Pacotes',
-  vouchers: 'Vouchers',
+  vouchers: 'Vale-presente',
   clube: 'Clube',
   fidelidade: 'Fidelidade',
   cupons: 'Cupons',
@@ -188,6 +200,7 @@ const ROTULO_SECAO: Record<SecaoPainel, string> = {
   expediente: 'Expediente',
   'salao-parceiro': 'Salão-parceiro',
   estoque: 'Estoque',
+  relatorios: 'Relatórios',
   'auditoria-agenda': 'Auditoria da agenda',
   'meu-negocio': 'Meu negócio',
   assinatura: 'Assinatura',
@@ -221,10 +234,6 @@ function iniciais(nome: string): string {
   return `${partes[0][0]}${partes[partes.length - 1][0]}`.toUpperCase()
 }
 
-function rotuloPapel(papel: UsuarioAdminPublico['papel']): string {
-  if (papel === 'dono') return 'Dono'
-  return 'Gerente'
-}
 
 export function CascaAdmin({
   nomeNegocio,
@@ -250,6 +259,8 @@ export function CascaAdmin({
   linkAgendar = '',
   bloqueadoPorAssinatura = false,
   gestaoEquipeComissao = true,
+  estoqueLiberado = true,
+  marketingAvancado = true,
   onRecursoPlanoBloqueado,
   barbeariaId = '',
   telefoneContato = '',
@@ -279,6 +290,8 @@ export function CascaAdmin({
   linkAgendar?: string
   bloqueadoPorAssinatura?: boolean
   gestaoEquipeComissao?: boolean
+  estoqueLiberado?: boolean
+  marketingAvancado?: boolean
   onRecursoPlanoBloqueado?: () => void
   barbeariaId?: string
   telefoneContato?: string
@@ -479,7 +492,10 @@ export function CascaAdmin({
             linkAgendar={linkAgendar}
             bloqueadoPorAssinatura={bloqueadoPorAssinatura}
             gestaoEquipeComissao={gestaoEquipeComissao}
+            estoqueLiberado={estoqueLiberado}
+            marketingAvancado={marketingAvancado}
             onRecursoPlanoBloqueado={onRecursoPlanoBloqueado}
+            papel={usuario?.papel ?? 'dono'}
           />
         </nav>
         <div
@@ -692,7 +708,9 @@ export function CascaAdmin({
                       {usuario?.email ?? 'Sessão administrativa'}
                     </p>
                     {usuario ? (
-                      <p className="mt-1 text-[13px] text-muted-foreground">{rotuloPapel(usuario.papel)}</p>
+                      <p className="mt-1 text-[13px] text-muted-foreground">
+                        {rotuloPapelAdmin(usuario.papel)}
+                      </p>
                     ) : null}
                     <button
                       type="button"
@@ -1072,7 +1090,10 @@ function ListaNavegacao({
   linkAgendar = '',
   bloqueadoPorAssinatura = false,
   gestaoEquipeComissao = true,
+  estoqueLiberado = true,
+  marketingAvancado = true,
   onRecursoPlanoBloqueado,
+  papel = 'dono',
 }: {
   secao: SecaoPainel
   onSecao: (secao: SecaoPainel) => void
@@ -1084,16 +1105,35 @@ function ListaNavegacao({
   linkAgendar?: string
   bloqueadoPorAssinatura?: boolean
   gestaoEquipeComissao?: boolean
+  estoqueLiberado?: boolean
+  marketingAvancado?: boolean
   onRecursoPlanoBloqueado?: () => void
+  papel?: PapelAdmin
 }) {
-  const principais = SECOES.filter((item) => item.grupo === 'principal')
-  const marketing = SECOES.filter((item) => item.grupo === 'marketing')
-  const gestao = SECOES.filter((item) => item.grupo === 'gestao')
-  const configuracao = SECOES.filter((item) => item.grupo === 'configuracao')
+  const permitidas = SECOES.filter((item) => podeAcessarSecao(papel, item.id))
+  const principais = permitidas.filter((item) => item.grupo === 'principal')
+  const marketing = permitidas.filter((item) => item.grupo === 'marketing')
+  const gestao = permitidas.filter((item) => item.grupo === 'gestao')
+  const configuracao = permitidas.filter((item) => item.grupo === 'configuracao')
+
+  function secaoRestritaPlano(proxima: SecaoPainel): string | null {
+    if (proxima === 'estoque' && !estoqueLiberado) {
+      return 'Estoque e venda de produtos entram a partir do Gold Pro.'
+    }
+    if (secaoExigeMarketingAvancado(proxima) && !marketingAvancado) {
+      return 'Marketing avançado e integrações entram a partir do Gold Premium.'
+    }
+    return null
+  }
 
   function navegar(proxima: SecaoPainel) {
+    if (!podeAcessarSecao(papel, proxima)) return
     if (bloqueadoPorAssinatura && proxima !== 'assinatura' && proxima !== 'ajuda') {
       onSecao('assinatura')
+      return
+    }
+    if (secaoRestritaPlano(proxima)) {
+      onRecursoPlanoBloqueado?.()
       return
     }
     onSecao(proxima)
@@ -1109,29 +1149,43 @@ function ListaNavegacao({
         <p className={cn('px-3 pb-1 text-xs font-semibold text-muted-foreground', recolhida && 'md:sr-only')}>
           {titulo}
         </p>
-        {itens.map((item) => (
-          <ItemNavegacao
-            key={item.id}
-            item={item}
-            ativo={secao === item.id}
-            onSecao={navegar}
-            recolhida={recolhida}
-            bloqueado={bloqueadoPorAssinatura && item.id !== 'assinatura'}
-          />
-        ))}
+        {itens.map((item) => {
+          const restrita = secaoRestritaPlano(item.id)
+          return (
+            <ItemNavegacao
+              key={item.id}
+              item={item}
+              ativo={secao === item.id}
+              onSecao={navegar}
+              recolhida={recolhida}
+              bloqueado={Boolean(
+                (bloqueadoPorAssinatura && item.id !== 'assinatura') || restrita,
+              )}
+              tituloBloqueio={
+                restrita
+                  ? restrita
+                  : bloqueadoPorAssinatura
+                    ? `${item.rotulo} (bloqueado até o pagamento)`
+                    : undefined
+              }
+            />
+          )
+        })}
       </div>
     )
   }
 
   return (
     <>
-      <CartaoAgendaOnlineSidebar
-        link={linkAgendar}
-        ativo={secao === 'agenda-online'}
-        onAbrir={() => navegar('agenda-online')}
-        recolhida={recolhida}
-        bloqueado={bloqueadoPorAssinatura}
-      />
+      {podeAcessarSecao(papel, 'agenda-online') ? (
+        <CartaoAgendaOnlineSidebar
+          link={linkAgendar}
+          ativo={secao === 'agenda-online'}
+          onAbrir={() => navegar('agenda-online')}
+          recolhida={recolhida}
+          bloqueado={bloqueadoPorAssinatura}
+        />
+      ) : null}
       {principais.map((item) =>
         item.id === 'clientes' ? (
           <ItemClientes
@@ -1164,7 +1218,15 @@ function ListaNavegacao({
             ativo={secao === item.id}
             onSecao={navegar}
             recolhida={recolhida}
-            bloqueado={bloqueadoPorAssinatura}
+            bloqueado={Boolean(
+              bloqueadoPorAssinatura || secaoRestritaPlano(item.id),
+            )}
+            tituloBloqueio={
+              secaoRestritaPlano(item.id) ??
+              (bloqueadoPorAssinatura
+                ? `${item.rotulo} (bloqueado até o pagamento)`
+                : undefined)
+            }
           />
         ),
       )}
@@ -1402,7 +1464,7 @@ function ItemFinanceiro({
                 aria-current={selecionada ? 'page' : undefined}
                 title={
                   restritaPlano
-                    ? `${opcao.rotulo} (a partir do Essencial)`
+                    ? `${opcao.rotulo} (a partir do Gold Pro)`
                     : opcao.rotulo
                 }
                 onClick={() => abrirFinanceiro(opcao.id)}
@@ -1441,12 +1503,14 @@ function ItemNavegacao({
   onSecao,
   recolhida,
   bloqueado = false,
+  tituloBloqueio,
 }: {
   item: (typeof SECOES)[number]
   ativo: boolean
   onSecao: (secao: SecaoPainel) => void
   recolhida: boolean
   bloqueado?: boolean
+  tituloBloqueio?: string
 }) {
   const Icone = item.icone
   return (
@@ -1454,18 +1518,18 @@ function ItemNavegacao({
       type="button"
       aria-current={ativo ? 'page' : undefined}
       aria-label={item.rotulo}
-      title={bloqueado ? `${item.rotulo} (bloqueado até o pagamento)` : item.rotulo}
-      disabled={bloqueado}
+      title={bloqueado ? tituloBloqueio ?? `${item.rotulo} (bloqueado até o pagamento)` : item.rotulo}
       onClick={() => onSecao(item.id)}
       className={cn(
         'flex w-full items-center gap-2 rounded-lg px-3 py-2 font-heading text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         recolhida && 'md:justify-center md:px-2',
-        bloqueado && 'cursor-not-allowed opacity-45',
+        bloqueado && 'opacity-45',
         ativo ? 'text-brand-gold' : 'text-sidebar-foreground hover:text-brand-gold',
       )}
     >
       <Icone className="h-4 w-4 shrink-0" aria-hidden="true" />
-      <span className={cn(recolhida && 'md:sr-only')}>{item.rotulo}</span>
+      <span className={cn('min-w-0 flex-1', recolhida && 'md:sr-only')}>{item.rotulo}</span>
+      {bloqueado ? <Lock className="h-3 w-3 shrink-0 opacity-70" aria-hidden="true" /> : null}
     </button>
   )
 }

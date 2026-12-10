@@ -2,57 +2,28 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Check, Sparkles } from 'lucide-react'
 
+import { PLANOS_ASSINATURA } from '@/utils/planos-assinatura'
+import { formatarPreco } from '@/utils/tempo'
+
 export const metadata: Metadata = {
-  title: 'Planos | BarberGold Gestão Inteligente',
+  title: 'Planos BarberGold | BarberGold Gestão Inteligente',
   description:
-    'Escolha o pacote ideal para continuar usando a BarberGold após os 5 dias de utilização grátis.',
+    'Gold Start R$ 29,90, Gold Pro R$ 79,90 e Gold Premium R$ 99,90. Gestão que acompanha o ritmo da sua barbearia.',
 }
 
-type Plano = {
-  id: string
-  nome: string
-  preco: string
-  publico: string
-  destaque?: boolean
-  beneficios: string[]
-}
+const PLANOS_COMERCIAIS = PLANOS_ASSINATURA.filter(
+  (plano) =>
+    plano.id === 'starter' || plano.id === 'essencial' || plano.id === 'profissional',
+)
 
-const PLANOS: Plano[] = [
-  {
-    id: 'Gold Start',
-    nome: 'Gold Start',
-    preco: 'R$ 49,90',
-    publico: 'Pequenas barbearias e negócios iniciantes',
-    beneficios: [
-      'Agendamento online 24h com link exclusivo',
-      'Gestão de serviços, horários e expediente',
-      'Painel administrativo simplificado',
-    ],
-  },
-  {
-    id: 'Gold Pro',
-    nome: 'Gold Pro',
-    preco: 'R$ 89,90',
-    publico: 'Negócios em crescimento',
-    destaque: true,
-    beneficios: [
-      'Tudo do Gold Start',
-      'Múltiplos profissionais e agendas independentes',
-      'Personalização com a identidade da sua marca',
-    ],
-  },
-  {
-    id: 'Gold Premium',
-    nome: 'Gold Premium',
-    preco: 'R$ 149,90',
-    publico: 'Operações completas e alto volume',
-    beneficios: [
-      'Tudo do Gold Pro',
-      'Atendimento prioritário e acompanhamento dedicado',
-      'Estrutura preparada para alto fluxo de agendamentos',
-    ],
-  },
-]
+const WHATSAPP_COMERCIAL =
+  process.env.NEXT_PUBLIC_BARBERGOLD_WHATSAPP_COMERCIAL?.replace(/\D/g, '') || '5524998179981'
+
+function linkInteressePlano(nomePlano: string) {
+  return `https://wa.me/${WHATSAPP_COMERCIAL}?text=${encodeURIComponent(
+    `Olá! Tenho interesse no plano ${nomePlano} da BarberGold.`,
+  )}`
+}
 
 export default function PaginaPlanos() {
   return (
@@ -68,81 +39,106 @@ export default function PaginaPlanos() {
           </Link>
 
           <span className="font-heading inline-flex items-center gap-1.5 rounded-full border border-brand-gold/35 bg-surface-subtle px-3 py-1 text-[11px] font-semibold tracking-wider text-brand-gold uppercase">
-            <Sparkles className="h-3.5 w-3.5" />
-            Após 5 dias de teste grátis
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            BarberGold · planos
           </span>
 
           <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-4xl">
-            Escolha o pacote ideal para o seu negócio
+            Gestão que acompanha o ritmo da sua barbearia
           </h1>
 
           <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            Use a plataforma gratuitamente por 5 dias. Depois do período de avaliação, escolha o
-            plano que melhor acompanha a rotina do seu estabelecimento.
+            Comece com o essencial e avance quando sua operação crescer. Todos os planos ajudam você
+            a organizar a agenda e atender melhor; os níveis superiores ampliam equipe, automações e
+            gestão.
           </p>
         </header>
 
-        <section
-          aria-label="Pacotes disponíveis"
-          className="grid gap-5 md:grid-cols-3"
-        >
-          {PLANOS.map((plano) => (
-            <div
-              key={plano.id}
-              className={`flex flex-col justify-between gap-6 rounded-3xl border bg-card p-6 shadow-md shadow-black/15 ${
-                plano.destaque
-                  ? 'border-brand-gold/60 ring-1 ring-brand-gold/30'
-                  : 'border-border'
-              }`}
-            >
-              <div className="flex flex-col gap-4">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-heading text-xl font-bold text-foreground">{plano.nome}</h2>
-                  {plano.destaque ? (
-                    <span className="font-heading rounded-full border border-brand-gold/40 bg-brand-gold/10 px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-brand-gold uppercase">
-                      Sugestão
-                    </span>
-                  ) : null}
-                </div>
-
-                <p className="text-xs text-muted-foreground">{plano.publico}</p>
-
-                <div className="flex items-baseline gap-1">
-                  <span className="font-heading text-3xl font-extrabold text-foreground">
-                    {plano.preco}
-                  </span>
-                  <span className="text-xs text-muted-foreground">/mês</span>
-                </div>
-
-                <ul className="flex flex-col gap-2.5 pt-2 text-xs text-muted-foreground">
-                  {plano.beneficios.map((beneficio) => (
-                    <li key={beneficio} className="flex items-start gap-2">
-                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-gold" />
-                      <span>{beneficio}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <Link
-                href={`/cadastro?plano=${encodeURIComponent(plano.id)}`}
-                className={`font-heading inline-flex h-11 w-full items-center justify-center rounded-full px-5 text-xs font-bold tracking-wide uppercase transition ${
-                  plano.destaque
-                    ? 'bg-gradient-to-r from-brand-gold to-brand-gold-metallic text-primary-foreground shadow-sm hover:brightness-105'
-                    : 'border border-border bg-surface-subtle text-foreground hover:border-brand-gold/40 hover:bg-surface-elevated'
+        <section aria-label="Planos BarberGold" className="grid gap-5 md:grid-cols-3">
+          {PLANOS_COMERCIAIS.map((plano) => {
+            const destaque = Boolean(plano.destaque)
+            return (
+              <article
+                key={plano.id}
+                className={`flex flex-col justify-between gap-6 rounded-3xl border bg-card p-6 shadow-md shadow-black/15 ${
+                  destaque
+                    ? 'border-brand-gold/50 ring-1 ring-brand-gold/25'
+                    : 'border-border'
                 }`}
               >
-                Escolher {plano.nome}
-              </Link>
-            </div>
-          ))}
+                <div className="flex flex-col gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="font-heading text-xl font-bold text-foreground">{plano.nome}</h2>
+                    {plano.tag ? (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide uppercase ${
+                          destaque
+                            ? 'bg-brand-gold text-primary-foreground'
+                            : 'bg-brand-gold/15 text-brand-gold'
+                        }`}
+                      >
+                        {plano.tag}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="text-sm text-muted-foreground">{plano.publico}</p>
+
+                  <div className="flex items-baseline gap-1">
+                    <span
+                      className={`font-heading text-3xl font-extrabold ${
+                        destaque ? 'text-brand-gold' : 'text-foreground'
+                      }`}
+                    >
+                      {formatarPreco(plano.precoMensalCheio)}
+                    </span>
+                    <span className="text-xs text-muted-foreground">/mês</span>
+                  </div>
+
+                  <p className="text-xs text-muted-foreground">
+                    {plano.profissionais === 1
+                      ? '1 profissional'
+                      : `Até ${plano.profissionais} profissionais`}
+                    {plano.unidades > 1 ? ` · até ${plano.unidades} unidades` : ''}
+                  </p>
+
+                  <ul className="mt-1 flex flex-col gap-2">
+                    {plano.beneficios.map((beneficio) => (
+                      <li key={beneficio} className="flex items-start gap-2 text-sm text-foreground">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand-gold" aria-hidden="true" />
+                        <span>{beneficio}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <a
+                  href={linkInteressePlano(plano.nome)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`font-heading inline-flex h-11 w-full items-center justify-center rounded-full px-5 text-xs font-bold tracking-wide uppercase transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold ${
+                    destaque
+                      ? 'bg-gradient-to-r from-brand-gold to-brand-gold-metallic text-primary-foreground shadow-sm hover:brightness-105'
+                      : 'border border-border bg-surface-subtle text-foreground hover:border-brand-gold/40 hover:bg-surface-elevated'
+                  }`}
+                >
+                  Tenho interesse
+                </a>
+              </article>
+            )
+          })}
         </section>
 
+        <p className="mx-auto max-w-3xl text-center text-xs leading-relaxed text-muted-foreground">
+          <strong className="font-semibold text-foreground">Observação:</strong> as cotas do Pro e
+          Premium contam mensagens automáticas; lembretes manuais não consomem a cota. O Premium
+          inclui painel fiscal e histórico — emissão automática só com integração ativa.
+        </p>
+
         <footer className="flex flex-wrap items-center justify-center gap-4 text-xs text-muted-foreground">
-          <Link href="/cadastro" className="text-brand-gold hover:underline">
-            Começar 5 dias grátis
+          <Link href="/para-barbearias" className="hover:text-foreground hover:underline">
+            Voltar ao site
           </Link>
-          <span>·</span>
+          <span aria-hidden="true">·</span>
           <Link href="/entrar" className="hover:text-foreground hover:underline">
             Já tenho conta
           </Link>

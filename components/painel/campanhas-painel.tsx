@@ -1,12 +1,19 @@
 'use client'
 
-import { ArrowLeft, Plus } from 'lucide-react'
-import { useEffect, useId, useState } from 'react'
+import { ArrowLeft, Copy, Plus, Share2, Trash2 } from 'lucide-react'
+import { useEffect, useId, useMemo, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { classeCampo } from '@/components/ui-app'
 import { chaveStorageDaBarbearia } from '@/lib/tenant'
 import { cn } from '@/lib/utils'
+import type { AgendamentoDetalhado } from '@/models/tipos'
+import { listarOptInWhatsappNovidades } from '@/utils/clientes'
+import {
+  compartilharTexto,
+  copiarTexto,
+  linkWhatsAppComTexto,
+} from '@/utils/divulgacao'
 import { formatarDataCurta } from '@/utils/tempo'
 
 interface Campanha {
@@ -42,10 +49,12 @@ function salvarCampanhas(barbeariaId: string, itens: Campanha[]) {
 
 export function CampanhasPainel({
   barbeariaId,
+  agenda = [],
   onAbrirAgendaOnline,
   onAbrirWhatsApp,
 }: {
   barbeariaId: string
+  agenda?: AgendamentoDetalhado[]
   onAbrirAgendaOnline?: () => void
   onAbrirWhatsApp?: () => void
 }) {
@@ -56,6 +65,11 @@ export function CampanhasPainel({
   const [titulo, setTitulo] = useState('')
   const [mensagem, setMensagem] = useState('')
   const [aviso, setAviso] = useState('')
+
+  const optIns = useMemo(
+    () => listarOptInWhatsappNovidades(agenda, barbeariaId),
+    [agenda, barbeariaId],
+  )
 
   useEffect(() => {
     setCampanhas(lerCampanhas(barbeariaId))
@@ -126,6 +140,45 @@ export function CampanhasPainel({
     voltarLista()
   }
 
+  async function copiarMensagem(item: Campanha) {
+    const ok = await copiarTexto(item.mensagem)
+    setAviso(ok ? 'Mensagem copiada.' : 'Não foi possível copiar.')
+  }
+
+  async function compartilharMensagem(item: Campanha) {
+    const resultado = await compartilharTexto({
+      titulo: item.titulo,
+      texto: item.mensagem,
+    })
+    if (resultado === 'falhou') {
+      window.open(linkWhatsAppComTexto(item.mensagem), '_blank', 'noopener,noreferrer')
+    }
+    setAviso('Mensagem pronta para enviar no WhatsApp.')
+  }
+
+  function enviarParaOptIn(item: Campanha) {
+    if (optIns.length === 0) {
+      setAviso('Nenhum cliente com opt-in de novidades ainda.')
+      return
+    }
+    const primeiro = optIns[0]
+    window.open(
+      linkWhatsAppComTexto(item.mensagem, primeiro.telefone),
+      '_blank',
+      'noopener,noreferrer',
+    )
+    setAviso(
+      `Abrindo WhatsApp para ${primeiro.nome}. Há ${optIns.length} cliente(s) com opt-in — envie um a um.`,
+    )
+  }
+
+  function removerCampanha(id: string) {
+    const proximas = campanhas.filter((item) => item.id !== id)
+    setCampanhas(proximas)
+    salvarCampanhas(barbeariaId, proximas)
+    setAviso('Campanha removida.')
+  }
+
   if (tela === 'nova') {
     return (
       <div className="flex flex-col gap-4">
@@ -146,22 +199,26 @@ export function CampanhasPainel({
         <section className="rounded-xl border border-border bg-card px-4 py-5 sm:px-5">
           <p className="text-sm text-muted-foreground">Passo {passo} de 3</p>
           <h3 className="mt-1 font-heading text-xl font-bold tracking-tight text-foreground">
-            {passo === 1 ? 'Mensagem' : passo === 2 ? 'Conteúdo' : 'Revisão'}
+            {passo === 1 ? 'Canal' : passo === 2 ? 'Conteúdo' : 'Revisão'}
           </h3>
 
           {passo === 1 ? (
-            <div className="mt-5 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-              <p className="text-sm font-medium text-amber-950">
-                Conecte o WhatsApp do negócio para criar campanhas.
+            <div className="mt-5 flex flex-col gap-3">
+              <p className="text-sm text-muted-foreground">
+                Campanhas saem pelo WhatsApp para quem aceitou receber novidades na reserva ou no
+                cadastro.
               </p>
-              <Button
-                type="button"
-                variant="outline"
-                className="shrink-0 border-border bg-card"
-                onClick={() => onAbrirWhatsApp?.()}
-              >
-                Ir para WhatsApp
-              </Button>
+              <p className="rounded-xl border border-border bg-surface-subtle px-3 py-2 text-sm text-foreground">
+                Clientes com opt-in agora: <strong>{optIns.length}</strong>
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" onClick={() => onAbrirWhatsApp?.()}>
+                  Abrir painel WhatsApp
+                </Button>
+                <Button type="button" variant="outline" onClick={() => onAbrirAgendaOnline?.()}>
+                  Ver agenda online
+                </Button>
+              </div>
             </div>
           ) : null}
 
@@ -230,7 +287,8 @@ export function CampanhasPainel({
             Campanhas
           </h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Novidades e promoções pelo WhatsApp para quem aceitou receber.
+            Novidades e promoções pelo WhatsApp para quem aceitou receber. Opt-ins atuais:{' '}
+            <strong className="text-foreground">{optIns.length}</strong>
           </p>
         </div>
         <Button type="button" onClick={abrirNova}>
@@ -239,26 +297,19 @@ export function CampanhasPainel({
         </Button>
       </header>
 
+      {aviso ? (
+        <p role="status" className="rounded-lg border border-border bg-surface-subtle px-3 py-2 text-sm">
+          {aviso}
+        </p>
+      ) : null}
+
       {campanhas.length === 0 ? (
         <section className="rounded-xl border border-border bg-card px-4 py-6 sm:px-5">
           <p className="font-heading text-base font-semibold text-foreground">
             Nenhuma campanha ainda.
           </p>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            Só recebe quem aceitou receber novidades pelo WhatsApp. Para mais clientes
-            aceitarem, ligue o convite em{' '}
-            {onAbrirAgendaOnline ? (
-              <button
-                type="button"
-                onClick={onAbrirAgendaOnline}
-                className="font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                Agenda online &gt; Regras
-              </button>
-            ) : (
-              <span className="font-semibold text-foreground">Agenda online &gt; Regras</span>
-            )}
-            .
+            Crie uma mensagem, copie ou envie pelo WhatsApp para clientes com opt-in na reserva.
           </p>
           <Button type="button" variant="outline" className="mt-5" onClick={abrirNova}>
             <Plus className="h-4 w-4" />
@@ -279,6 +330,33 @@ export function CampanhasPainel({
               <p className="mt-2 text-xs text-muted-foreground">
                 Criada em {formatarDataCurta(item.criadoEm.slice(0, 10))}
               </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button type="button" size="sm" variant="outline" onClick={() => void copiarMensagem(item)}>
+                  <Copy className="h-3.5 w-3.5" />
+                  Copiar
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void compartilharMensagem(item)}
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  Compartilhar
+                </Button>
+                <Button type="button" size="sm" onClick={() => enviarParaOptIn(item)}>
+                  Enviar no WhatsApp
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => removerCampanha(item.id)}
+                  aria-label={`Remover campanha ${item.titulo}`}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
             </li>
           ))}
         </ul>

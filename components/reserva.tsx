@@ -37,9 +37,13 @@ import {
 } from '@/lib/tenant'
 import type { AgendamentoDetalhado, BarbeariaPublica, Profissional, Servico } from '@/models/tipos'
 import type { DataDisponivel } from '@/services/agenda'
+import { gravarMetadadosCliente } from '@/utils/clientes'
 import { formatarTelefone } from '@/utils/telefone'
 import { dataHoraLocalAtual, formatarData, formatarPreco } from '@/utils/tempo'
-import { registrarVisitaAgenda } from '@/utils/visitas-agenda'
+import {
+  carregarAgendaOnlineAtiva,
+  registrarVisitaAgenda,
+} from '@/utils/visitas-agenda'
 
 type Passo = 'servico' | 'profissional' | 'horario' | 'dados' | 'pronto'
 type CategoriaServico = 'Todos' | 'Cabelo' | 'Barba' | 'Combos' | 'Outros'
@@ -114,9 +118,12 @@ export function Reserva({
   const [erro, setErro] = useState('')
   const [confirmando, setConfirmando] = useState(false)
   const [confirmado, setConfirmado] = useState<AgendamentoDetalhado | null>(null)
+  const [agendaAtiva, setAgendaAtiva] = useState(true)
+  const [aceitaNovidadesWhatsapp, setAceitaNovidadesWhatsapp] = useState(false)
 
   useEffect(() => {
     registrarVisitaAgenda(barbearia.id)
+    void carregarAgendaOnlineAtiva(barbearia.id).then(setAgendaAtiva)
   }, [barbearia.id])
 
   useEffect(() => {
@@ -260,6 +267,11 @@ export function Reserva({
       } catch {
         // ignora erro de escrita no storage
       }
+      if (aceitaNovidadesWhatsapp) {
+        gravarMetadadosCliente(barbearia.id, resultado.valor.telefone, {
+          recebeWhatsappNovidades: true,
+        })
+      }
       setConfirmado(resultado.valor)
       setPasso('pronto')
       setModalFinalizar(true)
@@ -370,6 +382,22 @@ export function Reserva({
 
           {!pronto ? (
             <p className="mt-8 text-sm text-text-subtle">Carregando a barbearia…</p>
+          ) : !agendaAtiva && !(passo === 'pronto' && confirmado) ? (
+            <section className="mt-8 rounded-2xl border border-brand-gold/30 bg-surface-subtle px-4 py-6 text-center">
+              <h1 className="font-heading text-lg font-semibold text-foreground">
+                Agenda temporariamente pausada
+              </h1>
+              <p className="mt-2 text-sm text-muted-foreground">
+                A {barbearia.nome} pausou o agendamento online neste momento. Tente novamente em
+                breve ou fale com a barbearia pelo telefone de contato.
+              </p>
+              <Link
+                href={rotas.inicio}
+                className="mt-5 inline-flex items-center justify-center rounded-full border border-border bg-card px-5 py-2.5 text-sm font-semibold text-foreground hover:border-brand-gold/35"
+              >
+                Voltar ao início
+              </Link>
+            </section>
           ) : passo === 'pronto' && confirmado ? (
             <section className="mt-8 flex flex-col gap-4">
               <div className="flex items-center gap-2 text-brand-gold">
@@ -821,6 +849,18 @@ export function Reserva({
                       onChange={(event) => setObservacoes(event.target.value)}
                       className="min-h-20 w-full rounded-xl border border-input bg-surface-subtle px-3.5 py-2.5 text-sm text-foreground focus:border-brand-gold/60 focus:outline-none"
                     />
+                  </label>
+
+                  <label className="flex items-start gap-2 rounded-xl border border-border bg-surface-subtle/70 px-3 py-2.5 text-xs text-muted-foreground">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 size-4 rounded border-border"
+                      checked={aceitaNovidadesWhatsapp}
+                      onChange={(event) => setAceitaNovidadesWhatsapp(event.target.checked)}
+                    />
+                    <span>
+                      Quero receber novidades e promoções desta barbearia pelo WhatsApp.
+                    </span>
                   </label>
 
                   <button

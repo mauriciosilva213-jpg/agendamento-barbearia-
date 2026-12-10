@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { SAUDACAO_RESPOSTA } from '@/constants/assistente-maria'
 import { ORDEM_DIAS, ROTULO_DIA } from '@/constants/barbearia'
 import { resolverBarbeariaAtiva } from '@/services/barbearias'
 import { obterConfiguracao, obterEndereco, obterTelefoneContato } from '@/services/admin'
@@ -19,13 +20,18 @@ Você é a Maria, assistente virtual da equipe BarberGold.
 A BarberGold é uma plataforma de gestão e agendamento para barbearias, salões de beleza e clínicas de estética.
 Cada negócio mantém nome, logo, endereço e contato próprios na página do cliente.
 
-Planos sugeridos (valores institucionais da página comercial):
-- Gold Start: R$ 49,90 — pequenas barbearias
-- Gold Pro: R$ 89,90 — barbearias em crescimento
-- Gold Premium: R$ 149,90 — operações completas e alto volume
+Planos (valores de referência):
+- Gold Start: R$ 29,90 — 1 profissional (comece aqui)
+- Gold Pro: R$ 79,90 — até 3 profissionais (mais escolhido)
+- Gold Premium: R$ 99,90 — até 5 profissionais (gestão avançada + fiscal)
+- Empresarial: R$ 299,00 — redes com mais unidades
 
-Recursos disponíveis hoje: agendamento online, painel administrativo, gestão de profissionais, página exclusiva da barbearia, estoque e equipe no painel.
-Em desenvolvimento/roadmap: lembretes WhatsApp avançados, fidelidade/assinaturas, comissões automáticas e relatórios financeiros avançados.
+Gold Start: agenda com conflitos, página personalizada, serviços/expediente, clientes básicos, caixa do dia/fechamento, lembretes manuais.
+Gold Pro: tudo do Start + acessos Gestor/Recepção/Profissional, agenda individual, comissões/acerto/repasse, financeiro completo, estoque, até 400 msgs WhatsApp/mês, clientes avançados.
+Gold Premium: tudo do Pro + marketing (pacotes, vouchers, cupons, promoções, campanhas, fidelidade), até 800 msgs WhatsApp/mês, painel fiscal/checklist/histórico, integrações avançadas.
+
+Observação: cotas WhatsApp são de mensagens automáticas; manuais não consomem. Não anunciar emissão automática de notas até Focus NFe ativo.
+Ainda fora / próxima etapa: clube completo, Pix/TED automático de comissão, Focus NFe automático e multiunidade de produto.
 
 Cadastro: /cadastro · Entrar: /entrar · Demonstração: /b/romulo-barber · Planos: /planos e /para-barbearias#planos
 WhatsApp comercial: use o número configurado na página quando disponível; se não estiver no contexto, oriente a usar os canais oficiais do site.
@@ -132,19 +138,19 @@ function respostaHeuristica(contexto: string, pergunta: string): string {
   if (/preço|preco|valor|quanto custa|tabela/.test(q)) {
     const servicos = linhas.filter((l) => l.trim().startsWith('- ') && /R\$|\d+ min/.test(l))
     if (servicos.length > 0) {
-      return `Oi! Sou a Maria, da BarberGold. Pelos serviços cadastrados:\n${servicos.join('\n')}\n\nPara reservar, use a página de agendamento. Não confirmo horários por aqui.`
+      return `${SAUDACAO_RESPOSTA} Pelos serviços cadastrados:\n${servicos.join('\n')}\n\nPara reservar, use a página de agendamento. Não confirmo horários por aqui.`
     }
-    return 'Oi! Sou a Maria, da BarberGold. Não encontrei preços cadastrados neste momento. Fale com a equipe ou veja a página de agendamento quando os serviços estiverem disponíveis.'
+    return `${SAUDACAO_RESPOSTA} Não encontrei preços cadastrados neste momento. Fale com a equipe ou veja a página de agendamento quando os serviços estiverem disponíveis.`
   }
 
   if (/hor[aá]rio|expediente|abre|fecha|funcionamento/.test(q)) {
     const idx = contexto.indexOf('Expediente:')
     if (idx >= 0) {
       const bloco = contexto.slice(idx).split('\n').slice(0, 9).join('\n')
-      return `Oi! Sou a Maria, da BarberGold. Conforme o expediente cadastrado:\n${bloco.replace('Expediente:\n', '')}\n\nHorários livres do dia mudam o tempo todo — escolha o horário na página de agendamento.`
+      return `${SAUDACAO_RESPOSTA} Conforme o expediente cadastrado:\n${bloco.replace('Expediente:\n', '')}\n\nHorários livres do dia mudam o tempo todo — escolha o horário na página de agendamento.`
     }
-    if (/Gold Start|Gold Pro|planos/.test(contexto)) {
-      return 'Oi! Sou a Maria, da BarberGold. Na página comercial você encontra os planos Gold Start, Gold Pro e Gold Premium. Para horários de uma barbearia específica, abra a página dela ou fale com a equipe.'
+    if (/Starter|Essencial|planos|Gold Start|Gold Pro|Gold Premium|Básico/.test(contexto)) {
+      return `${SAUDACAO_RESPOSTA} Na página comercial os planos são Gold Start, Gold Pro e Gold Premium. Entrada: Gold Start (R$ 29,90). Detalhes em /planos. Para horários de uma barbearia específica, abra a página dela ou fale com a equipe.`
     }
   }
 
@@ -152,18 +158,18 @@ function respostaHeuristica(contexto: string, pergunta: string): string {
     const linha = linhas.find((l) => l.toLowerCase().startsWith('endereço:'))
     const endereco = linha?.split(':').slice(1).join(':').trim()
     if (endereco && endereco !== 'não cadastrado') {
-      return `Oi! Sou a Maria, da BarberGold. O endereço cadastrado é: ${endereco}.`
+      return `${SAUDACAO_RESPOSTA} O endereço cadastrado é: ${endereco}.`
     }
-    return 'Oi! Sou a Maria, da BarberGold. Não há endereço cadastrado para informar com segurança. Peça à equipe da barbearia.'
+    return `${SAUDACAO_RESPOSTA} Não há endereço cadastrado para informar com segurança. Peça à equipe da barbearia.`
   }
 
   if (/telefone|whatsapp|contato|ligar/.test(q)) {
     const linha = linhas.find((l) => l.toLowerCase().startsWith('telefone'))
     const telefone = linha?.split(':').slice(1).join(':').trim()
     if (telefone && telefone !== 'não cadastrado') {
-      return `Oi! Sou a Maria, da BarberGold. O telefone de contato cadastrado é ${telefone}.`
+      return `${SAUDACAO_RESPOSTA} O telefone de contato cadastrado é ${telefone}.`
     }
-    return 'Oi! Sou a Maria, da BarberGold. Não encontrei telefone cadastrado. Use os canais oficiais do site ou fale com a equipe.'
+    return `${SAUDACAO_RESPOSTA} Não encontrei telefone cadastrado. Use os canais oficiais do site ou fale com a equipe.`
   }
 
   if (/profissional|barbeiro|equipe|quem atende/.test(q)) {
@@ -171,7 +177,7 @@ function respostaHeuristica(contexto: string, pergunta: string): string {
     if (idx >= 0) {
       const bloco = contexto.slice(idx).split('\n').slice(1, 12).filter((l) => l.startsWith('- '))
       if (bloco.length > 0) {
-        return `Oi! Sou a Maria, da BarberGold. Profissionais ativos cadastrados:\n${bloco.join('\n')}`
+        return `${SAUDACAO_RESPOSTA} Profissionais ativos cadastrados:\n${bloco.join('\n')}`
       }
     }
   }
@@ -181,7 +187,7 @@ function respostaHeuristica(contexto: string, pergunta: string): string {
     if (idx >= 0) {
       const bloco = contexto.slice(idx).split('\n').slice(1, 20).filter((l) => l.startsWith('- '))
       if (bloco.length > 0) {
-        return `Oi! Sou a Maria, da BarberGold. Serviços cadastrados:\n${bloco.join('\n')}\n\nPara escolher data e horário, use a página de agendamento.`
+        return `${SAUDACAO_RESPOSTA} Serviços cadastrados:\n${bloco.join('\n')}\n\nPara escolher data e horário, use a página de agendamento.`
       }
     }
   }
@@ -189,18 +195,21 @@ function respostaHeuristica(contexto: string, pergunta: string): string {
   if (/agendar|marcar|hor[aá]rio dispon|vaga/.test(q)) {
     const agendar = linhas.find((l) => l.toLowerCase().includes('agendar:'))
     const link = agendar?.split(':').slice(1).join(':').trim()
-    return `Oi! Sou a Maria, da BarberGold. Não confirmo disponibilidade nem agendamentos pelo chat. ${
+    return `${SAUDACAO_RESPOSTA} Não confirmo disponibilidade nem agendamentos pelo chat. ${
       link
         ? `Use ${link} para ver horários reais e reservar.`
         : 'Use a página de agendamento do estabelecimento ou fale com a equipe.'
     }`
   }
 
-  if (/plano|pre[cç]o da plataforma|assinatura|gold/.test(q) && /Gold Start|plataforma/.test(contexto)) {
-    return 'Oi! Sou a Maria, da BarberGold. Planos sugeridos na página comercial: Gold Start R$ 49,90, Gold Pro R$ 89,90 e Gold Premium R$ 149,90. Detalhes em /planos ou /para-barbearias#planos. Para contratar, use o cadastro do site.'
+  if (
+    /plano|pre[cç]o da plataforma|assinatura|gold|b[aá]sico|starter/.test(q) &&
+    /Starter|Básico|Gold Start|Gold Starter|plataforma/.test(contexto)
+  ) {
+    return `${SAUDACAO_RESPOSTA} Planos: Gold Start R$ 29,90, Gold Pro R$ 79,90 e Gold Premium R$ 99,90. Detalhes em /planos ou /para-barbearias#planos.`
   }
 
-  return 'Oi! Sou a Maria, da BarberGold. Não encontrei essa informação no cadastro disponível. Fale com a equipe do estabelecimento ou use a página de agendamento — não invento preços, vagas nem confirmações de horário.'
+  return `${SAUDACAO_RESPOSTA} Não encontrei essa informação no cadastro disponível. Fale com a equipe do estabelecimento ou use a página de agendamento — não invento preços, vagas nem confirmações de horário.`
 }
 
 async function chamarModeloIa(entrada: {
@@ -261,7 +270,7 @@ export async function responderAssistente(entrada: {
   const mensagem = entrada.mensagem.trim().slice(0, 800)
   if (!mensagem) {
     return {
-      texto: 'Oi! Sou a Maria, da BarberGold. Envie sua dúvida sobre serviços, preços, horários ou endereço.',
+      texto: `${SAUDACAO_RESPOSTA} Envie sua dúvida sobre serviços, preços, horários ou endereço.`,
       nomeExibicao: 'Maria',
     }
   }

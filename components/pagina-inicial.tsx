@@ -69,6 +69,7 @@ export function PaginaInicial({
   const [telefone, setTelefone] = useState('')
   const [telefoneContato, setTelefoneContato] = useState<string>(TELEFONE_CONTATO_INICIAL)
   const [erro, setErro] = useState('')
+  const [redes, setRedes] = useState<{ tipo: string; valor: string; rotulo: string }[]>([])
 
   useEffect(() => {
     carregarTelefoneContato(barbearia.slug)
@@ -77,6 +78,21 @@ export function PaginaInicial({
       })
       .catch(() => {
         // mantém o telefone padrão caso falhe
+      })
+    void fetch(
+      `/api/divulgacao/perfil-publico?barbeariaId=${encodeURIComponent(barbearia.id)}`,
+      { cache: 'no-store' },
+    )
+      .then(async (resposta) => {
+        if (!resposta.ok) return
+        const dados = (await resposta.json()) as {
+          ok?: boolean
+          perfil?: { redes?: { tipo: string; valor: string; rotulo: string }[] }
+        }
+        if (dados.ok && Array.isArray(dados.perfil?.redes)) setRedes(dados.perfil.redes)
+      })
+      .catch(() => {
+        // vitrine segue sem redes
       })
     try {
       const salvo = window.localStorage.getItem(chaveCliente)
@@ -87,7 +103,21 @@ export function PaginaInicial({
     } catch {
       // ignora erro de leitura do storage
     }
-  }, [barbearia.slug, chaveCliente])
+  }, [barbearia.slug, barbearia.id, chaveCliente])
+
+  function hrefRede(tipo: string, valor: string) {
+    const limpo = valor.trim()
+    if (/^https?:\/\//i.test(limpo)) return limpo
+    if (tipo === 'instagram') return `https://instagram.com/${limpo.replace(/^@/, '')}`
+    if (tipo === 'facebook') return `https://facebook.com/${limpo.replace(/^@/, '')}`
+    if (tipo === 'tiktok') return `https://tiktok.com/@${limpo.replace(/^@/, '')}`
+    if (tipo === 'youtube') return `https://youtube.com/${limpo.replace(/^@/, '')}`
+    if (tipo === 'whatsapp') {
+      const digitos = limpo.replace(/\D/g, '')
+      return digitos ? `https://wa.me/${digitos}` : limpo
+    }
+    return limpo.startsWith('http') ? limpo : `https://${limpo}`
+  }
 
   function atualizarTelefone(valor: string) {
     const digitos = apenasDigitos(valor).slice(0, 11)
@@ -251,6 +281,25 @@ export function PaginaInicial({
           <p className="pulso-nome font-heading mt-2.5 text-xs font-semibold tracking-[0.22em] text-brand-gold/90 uppercase italic">
             {barbearia.subtitulo}
           </p>
+
+          {redes.length > 0 ? (
+            <nav
+              aria-label="Redes sociais da barbearia"
+              className="mt-4 flex flex-wrap items-center justify-center gap-2"
+            >
+              {redes.map((rede) => (
+                <a
+                  key={`${rede.tipo}-${rede.valor}`}
+                  href={hrefRede(rede.tipo, rede.valor)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-full border border-brand-gold/30 bg-surface-subtle px-3 py-1 text-[11px] font-semibold tracking-wide text-brand-gold uppercase transition hover:border-brand-gold/55 hover:bg-brand-gold/10"
+                >
+                  {rede.rotulo?.trim() || rede.tipo}
+                </a>
+              ))}
+            </nav>
+          ) : null}
 
           {/* 2 - Acesso inicial (Nome e Telefone) */}
           <form onSubmit={acessarAgendamento} className="mt-6 w-full space-y-3">

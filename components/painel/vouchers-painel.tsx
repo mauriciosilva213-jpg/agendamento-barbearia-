@@ -541,6 +541,8 @@ export function VouchersPainel({
       modeloId: modelo.id,
       modeloNome: modelo.nome,
       codigo: gerarCodigoVoucher(),
+      tipo: modelo.tipo,
+      servicoIds: [...modelo.servicoIds],
       compradorNome: compradorNome.trim() || deCartao.trim() || 'Cliente balcão',
       deCartao: deCartao.trim().slice(0, 40),
       paraCartao: paraCartao.trim().slice(0, 40),
@@ -550,6 +552,7 @@ export function VouchersPainel({
       vendedorId: vendedor?.id ?? 'voce',
       vendedorNome: vendedor?.nome ?? 'Você',
       valorCentavos: modelo.valorCentavos,
+      saldoCentavos: modelo.tipo === 'valor' ? modelo.valorCentavos : modelo.valorCentavos || modelo.precoCentavos,
       precoCentavos: modelo.precoCentavos,
       vendidoEm: new Date().toISOString(),
       validoAte: somarDiasIso(modelo.validadeDias),
@@ -786,6 +789,19 @@ export function VouchersPainel({
                 <div className="flex flex-wrap gap-x-2">
                   <dt className="text-muted-foreground">Código:</dt>
                   <dd className="font-mono font-semibold text-foreground">{item.codigo}</dd>
+                </div>
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted-foreground">Status:</dt>
+                  <dd className="font-medium capitalize text-foreground">{item.status}</dd>
+                </div>
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted-foreground">Saldo:</dt>
+                  <dd className="font-medium text-foreground">
+                    {formatarPreco((item.saldoCentavos ?? 0) / 100)}
+                    {item.usadoEm
+                      ? ` · usado em ${formatarDataHoraVenda(item.usadoEm)}`
+                      : ''}
+                  </dd>
                 </div>
                 <div className="flex flex-wrap gap-x-2">
                   <dt className="text-muted-foreground">Comprador:</dt>

@@ -18,6 +18,7 @@ import {
   avaliarAgendaOnline,
   useUrlPublica,
 } from '@/components/painel/agenda-online'
+import { BotoesDivulgacao } from '@/components/painel/botoes-divulgacao'
 import { Button } from '@/components/ui/button'
 import { classeCampo } from '@/components/ui-app'
 import type { RotasBarbearia } from '@/lib/tenant'
@@ -32,7 +33,7 @@ import {
   agendaOnlineAtiva,
   contarVisitasNoPeriodo,
   definirAgendaOnlineAtiva,
-  lerVisitasAgenda,
+  sincronizarVisitasAgenda,
   type VisitaAgenda,
 } from '@/utils/visitas-agenda'
 
@@ -308,6 +309,7 @@ export function AgendaOnlinePainel({
   expediente,
   rotas,
   barbeariaId,
+  nomeNegocio = '',
   personalizacao,
   regras,
   abaInicial = 'desempenho',
@@ -318,6 +320,7 @@ export function AgendaOnlinePainel({
   expediente: Configuracao['expediente']
   rotas: RotasBarbearia
   barbeariaId: string
+  nomeNegocio?: string
   personalizacao: React.ReactNode
   regras: React.ReactNode
   abaInicial?: AbaAgendaOnline
@@ -337,7 +340,7 @@ export function AgendaOnlinePainel({
 
   useEffect(() => {
     setAtiva(agendaOnlineAtiva(barbeariaId))
-    setVisitas(lerVisitasAgenda(barbeariaId))
+    void sincronizarVisitasAgenda(barbeariaId).then(setVisitas)
   }, [barbeariaId])
 
   const noAr = ativa && disponibilidade.disponivel
@@ -559,14 +562,14 @@ export function AgendaOnlinePainel({
 
         <div className="mt-3 max-w-xl">
           <p className="text-[12px] text-muted-foreground">Link principal</p>
-          <div className="mt-2 flex items-center gap-2">
+          <div className="mt-2 flex flex-col gap-2">
             <input
               readOnly
               value={linkAgendar}
               className={cn(classeCampo, 'font-mono text-xs')}
               aria-label="Link público de agendamento"
             />
-            <BotaoCopiar link={linkAgendar} />
+            <BotoesDivulgacao link={linkAgendar} nomeNegocio={nomeNegocio} tamanho="sm" />
           </div>
         </div>
       </header>

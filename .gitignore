@@ -26,6 +26,9 @@ supabase/.temp/
 # vercel
 .vercel
 
+# divulgação (visitas / agenda ativa / perfil público)
+.data/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

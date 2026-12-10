@@ -19,6 +19,10 @@ import {
   type MetadadosCliente,
 } from '@/utils/clientes'
 import {
+  gravarPagamentoTerminal,
+  type FormaPagamentoTerminal,
+} from '@/utils/pagamentos-terminal'
+import {
   dataHoraLocalAtual,
   dataLocal,
   formatarPreco,
@@ -26,6 +30,7 @@ import {
   minutosDoHorario,
 } from '@/utils/tempo'
 import { apenasDigitos, formatarTelefone } from '@/utils/telefone'
+import { resgatarVoucher, validarVoucherParaUso } from '@/utils/vouchers'
 
 type LinhaServico = {
   chave: string
@@ -159,6 +164,8 @@ export function FormularioAgendamento({
   const [sucesso, setSucesso] = useState(false)
   const [contaFechada, setContaFechada] = useState(false)
   const [salvando, setSalvando] = useState(false)
+  const [codigoVoucher, setCodigoVoucher] = useState('')
+  const [formaPagamento, setFormaPagamento] = useState<FormaPagamentoTerminal>('pix')
   const [sugestoesAbertas, setSugestoesAbertas] = useState(false)
   const [horariosAbertos, setHorariosAbertos] = useState(false)
   const [horariosLivres, setHorariosLivres] = useState<string[]>([])
@@ -189,6 +196,8 @@ export function FormularioAgendamento({
     setDataBr(isoParaBr(dataInicial || hoje))
     setHorario(horarioInicial || '')
     setObservacoes('')
+    setCodigoVoucher('')
+    setFormaPagamento('pix')
     setAviso('')
     setSucesso(false)
     setContaFechada(false)
@@ -432,6 +441,53 @@ export function FormularioAgendamento({
             return
           }
         }
+
+        const totalServicos = linhas.reduce((soma, linha) => {
+          const servico = servicosAtivos.find((s) => s.id === linha.servicoId)
+          return soma + Number(servico?.preco || 0)
+        }, 0)
+        let desconto = 0
+        if (codigoVoucher.trim()) {
+          const validacao = validarVoucherParaUso(barbeariaId, codigoVoucher, {
+            totalCentavos: Math.round(totalServicos * 100),
+            servicoIds: linhas.map((linha) => linha.servicoId),
+          })
+          if (!validacao.ok) {
+            setAviso(`Conta fechada, mas o vale não aplicou: ${validacao.mensagem}`)
+            await onSalvo()
+            setContaFechada(true)
+            setSucesso(true)
+            window.setTimeout(() => {
+              onFechar()
+              onContaFechada?.()
+            }, 1600)
+            return
+          }
+          desconto = validacao.descontoCentavos / 100
+          const resgate = resgatarVoucher(barbeariaId, codigoVoucher, {
+            descontoCentavos: validacao.descontoCentavos,
+            agendamentoIds: idsCriados,
+          })
+          if (!resgate.ok) {
+            setAviso(`Conta fechada, mas o vale não resgatou: ${resgate.mensagem}`)
+          }
+        }
+
+        const cobrado = Math.max(0, totalServicos - desconto)
+        gravarPagamentoTerminal(barbeariaId, {
+          data: dataIso,
+          clienteNome: cliente.nome,
+          agendamentoIds: idsCriados,
+          formaPagamento: cobrado === 0 && desconto > 0 ? 'vale' : formaPagamento,
+          valorServicos: totalServicos,
+          valorProdutos: 0,
+          descontoVoucher: desconto,
+          valorCobrado: cobrado,
+          voucherCodigo: codigoVoucher.trim() || undefined,
+          itensResumo: linhas
+            .map((linha) => servicosAtivos.find((s) => s.id === linha.servicoId)?.nome || 'Serviço')
+            .join(', '),
+        })
       }
 
       await onSalvo()
@@ -795,6 +851,33 @@ export function FormularioAgendamento({
               </p>
             </div>
           </CampoRotulo>
+
+          <div className="mt-4 grid gap-3 rounded-xl border border-border bg-surface-subtle/60 p-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1 text-xs">
+              Vale-presente (ao fechar conta)
+              <input
+                className={classeCampo}
+                value={codigoVoucher}
+                onChange={(event) => setCodigoVoucher(event.target.value.toUpperCase())}
+                placeholder="Código ABCD-EFGH"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs">
+              Forma de pagamento
+              <select
+                className={classeCampo}
+                value={formaPagamento}
+                onChange={(event) =>
+                  setFormaPagamento(event.target.value as FormaPagamentoTerminal)
+                }
+              >
+                <option value="dinheiro">Dinheiro</option>
+                <option value="pix">Pix</option>
+                <option value="debito">Débito</option>
+                <option value="credito">Crédito</option>
+              </select>
+            </label>
+          </div>
 
           {aviso ? (
             <p role="alert" className="mt-3 text-sm text-destructive">

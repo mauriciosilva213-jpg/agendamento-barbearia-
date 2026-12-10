@@ -14,7 +14,8 @@ export const DIAS_SEMANA = [
 
 export type DiaSemana = (typeof DIAS_SEMANA)[number]
 
-export type PapelAdmin = 'dono' | 'gerente'
+/** Papéis de acesso ao painel. `dono` = Gestor comercial. */
+export type PapelAdmin = 'dono' | 'gerente' | 'recepcao' | 'profissional'
 
 export interface Barbearia {
   id: string
@@ -44,6 +45,8 @@ export interface UsuarioAdmin {
   senhaHash: string
   papel: PapelAdmin
   ativo: boolean
+  /** Quando papel = profissional, limita a agenda a este profissional do catálogo. */
+  profissionalId?: string | null
 }
 
 export interface UsuarioAdminPublico {
@@ -52,6 +55,7 @@ export interface UsuarioAdminPublico {
   email: string
   nome: string
   papel: PapelAdmin
+  profissionalId?: string | null
 }
 
 export interface Servico {
@@ -205,6 +209,7 @@ export interface ExecucaoAutomacaoWhatsapp {
 export interface StatusAutomacaoWhatsapp {
   whatsappConfigurado: boolean
   cronSecretConfigurado: boolean
+  notificacoesBarbeariaAtivas: boolean
   intervaloConviteDias: number
   antecedenciaLembreteHoras: number
   ultimoLembreteCron: ExecucaoAutomacaoWhatsapp | null

@@ -146,10 +146,38 @@ export interface Repositorio {
     },
   ): Promise<{ agendamentosAtualizados: number }>
 
+  /**
+   * Remove agendamentos com data estritamente anterior a `dataLimite` (AAAA-MM-DD).
+   * Rotina de retenção LGPD (política: 30 dias).
+   */
+  excluirAgendamentosAnterioresA(
+    barbeariaId: string,
+    dataLimite: string,
+  ): Promise<{ excluidos: number }>
+
+  /**
+   * Anonimiza avaliações com data de atendimento anterior a `dataLimite`
+   * (remove telefone, nome e comentário; mantém nota/profissional para métricas).
+   */
+  anonimizarAvaliacoesAnterioresA(
+    barbeariaId: string,
+    dataLimite: string,
+  ): Promise<{ anonimizadas: number }>
+
+  /**
+   * Remove convites de retorno vencidos: sem visita recente e sem agendamentos
+   * restantes para o telefone na barbearia.
+   */
+  excluirConvitesRetornoVencidos(
+    barbeariaId: string,
+    dataLimite: string,
+  ): Promise<{ excluidos: number }>
+
   // Autenticação administrativa individual por barbearia
   obterUsuarioAdminPorEmail(barbeariaId: string, email: string): Promise<UsuarioAdmin | null>
   obterUsuarioAdminPorId(barbeariaId: string, usuarioId: string): Promise<UsuarioAdmin | null>
   listarUsuariosAdmin(barbeariaId: string): Promise<UsuarioAdmin[]>
+  criarUsuarioAdmin(barbeariaId: string, usuario: UsuarioAdmin): Promise<void>
   atualizarSenhaUsuarioAdmin(barbeariaId: string, usuarioId: string, senhaHash: string): Promise<void>
 
   // Lembretes WhatsApp com trava atômica contra concorrência

@@ -16,6 +16,7 @@ import type {
   Configuracao,
   DadosAdmin,
   OnboardingBarbeariaInput,
+  PapelAdmin,
   Profissional,
   RegistroAuditoriaPlataforma,
   Resultado,
@@ -24,6 +25,7 @@ import type {
   SolicitacaoCadastroInput,
   ConviteRetornoCliente,
   StatusAutomacaoWhatsapp,
+  UsuarioAdminPublico,
 } from '@/models/tipos'
 import {
   obterStatusAutomacaoWhatsapp,
@@ -31,10 +33,19 @@ import {
   processarRespostaConviteRetorno,
   type ResumoConvitesRetorno,
 } from '@/services/convites-retorno'
+import {
+  listarConfirmacoesWhatsapp,
+  registrarConfirmacaoWhatsapp,
+  type ConfirmacaoWhatsapp,
+} from '@/lib/whatsapp-confirmacoes-store'
 import { processarLembretesAutomaticos, type ResumoLembretes } from '@/services/lembretes'
+
+export type ConfirmacaoWhatsappAdmin = ConfirmacaoWhatsapp
 import {
   autenticarAdmin,
   autenticarAdminGlobal,
+  criarUsuarioAcesso,
+  listarUsuariosAcesso,
   obterConfiguracao,
   obterEndereco,
   obterTelefoneContato,
@@ -87,6 +98,7 @@ import {
   registrarAvaliacaoAtendimento,
 } from '@/services/avaliacoes'
 import { atualizarContatoClienteServico } from '@/services/clientes-contato'
+import { obterRepositorio } from '@/storage'
 import type { AvaliacaoCliente } from '@/utils/avaliacoes'
 import { resolverBarbeariaAtiva } from '@/services/barbearias'
 import {
@@ -386,12 +398,18 @@ export async function carregarAdmin(barbeariaSlug?: string): Promise<Resultado<D
   const usuario = await obterSessaoAdmin(barbeariaId)
   if (!usuario) return NAO_AUTORIZADO
 
-  const [agenda, servicos, profissionais, configuracao] = await Promise.all([
+  const [agendaBruta, servicos, profissionais, configuracao] = await Promise.all([
     listarAgenda(barbeariaId),
     listarServicos(barbeariaId),
     listarProfissionais(barbeariaId),
     obterConfiguracao(barbeariaId),
   ])
+
+  const agenda =
+    usuario.papel === 'profissional' && usuario.profissionalId
+      ? agendaBruta.filter((item) => item.profissionalId === usuario.profissionalId)
+      : agendaBruta
+
   return {
     ok: true,
     valor: {
@@ -404,6 +422,33 @@ export async function carregarAdmin(barbeariaSlug?: string): Promise<Resultado<D
       usuario,
     },
   }
+}
+
+export async function listarUsuariosAcessoAdmin(
+  barbeariaSlug?: string,
+): Promise<Resultado<UsuarioAdminPublico[]>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  const usuario = await obterSessaoAdmin(barbeariaId)
+  if (!usuario) return NAO_AUTORIZADO
+  return { ok: true, valor: await listarUsuariosAcesso(barbeariaId) }
+}
+
+export async function criarUsuarioAcessoAdmin(
+  entrada: {
+    nome: string
+    email: string
+    senha: string
+    papel: PapelAdmin
+    profissionalId?: string | null
+  },
+  barbeariaSlug?: string,
+): Promise<Resultado<UsuarioAdminPublico>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  const ator = await obterSessaoAdmin(barbeariaId)
+  if (!ator) return NAO_AUTORIZADO
+  return criarUsuarioAcesso(barbeariaId, ator, entrada)
 }
 
 
@@ -553,6 +598,56 @@ export async function dispararLembretesAdmin(
   if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
   const resumo = await processarLembretesAutomaticos()
   return { ok: true, valor: resumo }
+}
+
+export async function listarConfirmacoesWhatsappAdmin(
+  barbeariaSlug?: string,
+): Promise<Resultado<ConfirmacaoWhatsappAdmin[]>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  const lista = await listarConfirmacoesWhatsapp(barbeariaId)
+  return { ok: true, valor: lista }
+}
+
+export async function registrarConfirmacaoHorarioAdmin(entrada: {
+  agendamentoId: string
+  status: 'confirmado' | 'cancelado_pedido' | 'remarcar'
+  barbeariaSlug?: string
+}): Promise<Resultado<ConfirmacaoWhatsappAdmin>> {
+  const barbeariaId = await exigirBarbeariaId(entrada.barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+
+  const repositorio = obterRepositorio()
+  const agendamento = await repositorio.obterAgendamentoPorId(barbeariaId, entrada.agendamentoId)
+  if (!agendamento || agendamento.barbeariaId !== barbeariaId) {
+    return { ok: false, mensagem: 'Agendamento não encontrado.' }
+  }
+
+  if (entrada.status === 'cancelado_pedido' && agendamento.status === 'Agendado') {
+    try {
+      await repositorio.atualizarStatus(barbeariaId, agendamento.id, 'Cancelado')
+    } catch (erro) {
+      return {
+        ok: false,
+        mensagem: erro instanceof Error ? erro.message : 'Não foi possível cancelar.',
+      }
+    }
+  }
+
+  const registro = await registrarConfirmacaoWhatsapp({
+    agendamentoId: agendamento.id,
+    barbeariaId,
+    telefone: apenasDigitos(agendamento.telefone),
+    clienteNome: agendamento.clienteNome,
+    status: entrada.status,
+    origem: 'painel',
+    criadoEm: new Date().toISOString(),
+    dataAgendamento: agendamento.data,
+    horario: agendamento.horario,
+  })
+  return { ok: true, valor: registro }
 }
 
 export async function registrarRespostaConviteAdmin(

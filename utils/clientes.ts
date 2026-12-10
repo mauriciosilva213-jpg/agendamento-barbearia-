@@ -1,4 +1,5 @@
 import { BARBEARIA_PADRAO } from '@/constants/barbearia'
+import { chaveStorageDaBarbearia } from '@/lib/tenant'
 import type { AgendamentoDetalhado } from '@/models/tipos'
 import { montarTextoLembreteManual } from '@/utils/lembretes-manuais'
 import { apenasDigitos, formatarTelefone } from '@/utils/telefone'
@@ -50,6 +51,8 @@ export interface MetadadosCliente {
   recebeEmailAgendamento?: boolean
   recebeSmsMarketing?: boolean
   recebeEmailMarketing?: boolean
+  /** Opt-in para novidades e campanhas pelo WhatsApp. */
+  recebeWhatsappNovidades?: boolean
 }
 
 export interface ClienteManual {
@@ -228,7 +231,8 @@ export function montarMensagemLembreteAgendamento(
     `Serviço: ${item.servicoNome}\n` +
     `Profissional: ${item.profissionalNome}\n` +
     `Data: ${dataBr} às ${item.horario}\n\n` +
-    `Te esperamos! Caso precise cancelar ou remarcar, avise com antecedência.`
+    `Te esperamos!\n\n` +
+    `Responda CONFIRMO para manter, CANCELAR para desmarcar ou REMARCAR para pedir outro horário.`
   )
 }
 
@@ -781,4 +785,58 @@ export function lerClientesDoCsv(conteudo: string): ClienteManual[] {
   }
 
   return importados
+}
+
+export function lerMetadadosClientes(barbeariaId: string): Record<string, MetadadosCliente> {
+  if (typeof window === 'undefined') return {}
+  try {
+    const bruto = window.localStorage.getItem(
+      chaveStorageDaBarbearia(CHAVE_CLIENTES_METADADOS, barbeariaId),
+    )
+    if (!bruto) return {}
+    const parsed = JSON.parse(bruto) as Record<string, MetadadosCliente>
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+export function gravarMetadadosCliente(
+  barbeariaId: string,
+  telefone: string,
+  patch: Partial<MetadadosCliente>,
+) {
+  if (typeof window === 'undefined') return
+  const digitos = apenasDigitos(telefone)
+  if (!digitos) return
+  const chave = chaveStorageDaBarbearia(CHAVE_CLIENTES_METADADOS, barbeariaId)
+  const atual = lerMetadadosClientes(barbeariaId)
+  atual[digitos] = { ...(atual[digitos] ?? {}), ...patch }
+  try {
+    window.localStorage.setItem(chave, JSON.stringify(atual))
+  } catch {
+    // ignora
+  }
+}
+
+export function listarOptInWhatsappNovidades(
+  agenda: AgendamentoDetalhado[],
+  barbeariaId: string,
+): { telefone: string; nome: string }[] {
+  const metadados = lerMetadadosClientes(barbeariaId)
+  const porTelefone = new Map<string, string>()
+  for (const item of agenda) {
+    const tel = apenasDigitos(item.telefone)
+    if (!tel) continue
+    if (!porTelefone.has(tel)) porTelefone.set(tel, item.clienteNome)
+  }
+  const lista: { telefone: string; nome: string }[] = []
+  for (const [telefone, meta] of Object.entries(metadados)) {
+    if (!meta.recebeWhatsappNovidades) continue
+    lista.push({
+      telefone,
+      nome: porTelefone.get(telefone) || 'Cliente',
+    })
+  }
+  return lista
 }

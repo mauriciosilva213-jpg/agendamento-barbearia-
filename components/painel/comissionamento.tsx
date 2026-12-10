@@ -8,6 +8,12 @@ import { classeCampo } from '@/components/ui-app'
 import { chaveStorageDaBarbearia } from '@/lib/tenant'
 import { cn } from '@/lib/utils'
 import type { Profissional, Servico } from '@/models/tipos'
+import { EVENTO_ACERTO_EQUIPE } from '@/utils/acerto-equipe'
+import {
+  CHAVE_COMISSAO_ACERTO,
+  CHAVE_REGRAS_COMISSAO,
+  EVENTO_CAIXA_FLUXO,
+} from '@/utils/caixa-fluxo'
 import { formatarPreco } from '@/utils/tempo'
 
 type AbaComissao = 'servico' | 'profissional' | 'faixas' | 'base'
@@ -18,9 +24,6 @@ type RegrasComissao = {
   porProfissional: Record<string, number | null>
   base: 'bruto' | 'liquido'
 }
-
-const CHAVE_REGRAS = 'barbergold-regras-comissao'
-const CHAVE_COMISSAO_ACERTO = 'barbergold-comissao-percentual'
 
 const OPCOES_PCT: Array<{ valor: number | null; rotulo: string }> = [
   { valor: null, rotulo: 'Sem comissão' },
@@ -67,7 +70,7 @@ export function Comissionamento({
   profissionais: Profissional[]
   barbeariaId: string
 }) {
-  const chave = chaveStorageDaBarbearia(CHAVE_REGRAS, barbeariaId)
+  const chave = chaveStorageDaBarbearia(CHAVE_REGRAS_COMISSAO, barbeariaId)
   const chaveAcerto = chaveStorageDaBarbearia(CHAVE_COMISSAO_ACERTO, barbeariaId)
 
   const [aba, setAba] = useState<AbaComissao>('servico')
@@ -98,6 +101,12 @@ export function Comissionamento({
       if (proximas.padrao !== null) {
         window.localStorage.setItem(chaveAcerto, String(proximas.padrao))
       }
+      window.dispatchEvent(
+        new CustomEvent(EVENTO_CAIXA_FLUXO, { detail: { barbeariaId } }),
+      )
+      window.dispatchEvent(
+        new CustomEvent(EVENTO_ACERTO_EQUIPE, { detail: { barbeariaId } }),
+      )
     } catch {
       // ignora
     }

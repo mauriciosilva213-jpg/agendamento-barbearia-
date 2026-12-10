@@ -35,6 +35,7 @@ import {
   type MetadadosCliente,
   type OrdenacaoClientes,
 } from '@/utils/clientes'
+import { aplicarRetencaoClientesLocal } from '@/utils/retencao-clientes-local'
 import { formatarDataCurta } from '@/utils/tempo'
 
 const CHAVE_DIAS_RETORNO = 'barbershop_dias_retorno_7'
@@ -110,10 +111,11 @@ export function ListagemClientes({
     } catch {
       // ignora
     }
-    setManuais(lerJson<ClienteManual[]>(chaveManuais, []))
-    setMetadados(lerJson<Record<string, MetadadosCliente>>(chaveMetadados, {}))
+    const retencao = aplicarRetencaoClientesLocal(barbearia.id, agenda)
+    setManuais(retencao.manuais)
+    setMetadados(retencao.metadados)
     setCatalogoEtiquetas(lerJson<string[]>(chaveEtiquetas, []))
-  }, [chaveDias, chaveManuais, chaveMetadados, chaveEtiquetas])
+  }, [agenda, barbearia.id, chaveDias, chaveEtiquetas])
 
   const diasNumero = Number(diasTexto)
   const diasValidos = Number.isFinite(diasNumero) && diasNumero >= 1 ? Math.round(diasNumero) : 7

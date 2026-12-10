@@ -8,14 +8,17 @@ import {
   HelpCircle,
   Search,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
+import { useUrlPublica } from '@/components/painel/agenda-online'
+import { BotoesDivulgacao } from '@/components/painel/botoes-divulgacao'
 import { Button } from '@/components/ui/button'
 import { classeCampo } from '@/components/ui-app'
-import { ETAPAS_CONFIGURACAO_INICIAL, type ConfiguracaoInicial } from '@/models/configuracao-inicial'
-import type { AgendamentoDetalhado, Configuracao, Profissional, Servico } from '@/models/tipos'
 import type { RotasBarbearia } from '@/lib/tenant'
 import { cn } from '@/lib/utils'
+import { ETAPAS_CONFIGURACAO_INICIAL, type ConfiguracaoInicial } from '@/models/configuracao-inicial'
+import type { AgendamentoDetalhado, Configuracao, Profissional, Servico } from '@/models/tipos'
+import { receitaProdutosNoPeriodo } from '@/utils/estoque'
 import {
   dataLocal,
   dataParaDate,
@@ -23,8 +26,6 @@ import {
   formatarDataCurta,
   formatarPreco,
 } from '@/utils/tempo'
-
-import { useUrlPublica } from '@/components/painel/agenda-online'
 
 export type AbaGestaoAgenda = 'desempenho' | 'operacao' | 'financeiro'
 
@@ -107,11 +108,12 @@ function nomeMes(dataIso: string) {
 
 function Info({ texto }: { texto: string }) {
   return (
-    <HelpCircle
-      className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-      aria-label={texto}
-      title={texto}
-    />
+    <span title={texto} className="inline-flex">
+      <HelpCircle
+        className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+        aria-label={texto}
+      />
+    </span>
   )
 }
 
@@ -129,8 +131,8 @@ export function EstadoCompartilharLink({
       <h2 className="font-heading text-lg font-semibold text-foreground">{titulo}</h2>
       <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">{descricao}</p>
       <p className="mx-auto mt-4 max-w-full truncate text-sm font-medium text-foreground">{link}</p>
-      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-        <BotaoCopiar link={link} />
+      <div className="mt-4 flex flex-col items-center gap-3">
+        <BotoesDivulgacao link={link} />
         <a
           href={link}
           target="_blank"
@@ -265,6 +267,7 @@ export function InicioPainel({
   onIrPara,
   nomeUsuario,
   nomeNegocio,
+  barbeariaId = '',
   personalizacao,
   regras,
 }: {
@@ -282,6 +285,7 @@ export function InicioPainel({
   onIrPara: (destino: DestinoInicio) => void
   nomeUsuario: string
   nomeNegocio: string
+  barbeariaId?: string
   personalizacao: React.ReactNode
   regras: React.ReactNode
 }) {
@@ -294,6 +298,11 @@ export function InicioPainel({
   const [periodo, setPeriodo] = useState<PeriodoPainel>('hoje')
   const [previsao, setPrevisao] = useState<PeriodoPrevisao>('hoje')
   const [profissionalId, setProfissionalId] = useState('todos')
+  const [estoquePronto, setEstoquePronto] = useState(false)
+
+  useEffect(() => {
+    setEstoquePronto(true)
+  }, [])
 
   const ativos = useMemo(
     () => profissionais.filter((p) => p.ativo).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
@@ -311,9 +320,14 @@ export function InicioPainel({
   )
   const concluidos = doPeriodo.filter((item) => item.status === 'Concluído')
   const agendados = doPeriodo.filter((item) => item.status === 'Agendado')
-  const fez = concluidos.reduce((s, i) => s + Number(i.preco || 0), 0)
+  const fezServicos = concluidos.reduce((s, i) => s + Number(i.preco || 0), 0)
+  const fezProdutos =
+    estoquePronto && barbeariaId && profissionalId === 'todos'
+      ? receitaProdutosNoPeriodo(barbeariaId, inicio, fim)
+      : 0
+  const fez = fezServicos + fezProdutos
   const ainda = agendados.reduce((s, i) => s + Number(i.preco || 0), 0)
-  const ticket = concluidos.length > 0 ? fez / concluidos.length : 0
+  const ticket = concluidos.length > 0 ? fezServicos / concluidos.length : 0
 
   const mesAtual = limitesPeriodo('mes', agora)
   const doMes = agendaFiltrada.filter(
@@ -466,11 +480,18 @@ export function InicioPainel({
               titulo="Você fez hoje"
               valor={formatarPreco(fez)}
               detalhe={
-                concluidos.length === 0
+                concluidos.length === 0 && fezProdutos === 0
                   ? 'Nenhum cliente atendido ainda'
-                  : `${concluidos.length} ${concluidos.length === 1 ? 'cliente atendido' : 'clientes atendidos'}`
+                  : [
+                      concluidos.length > 0
+                        ? `${concluidos.length} ${concluidos.length === 1 ? 'cliente atendido' : 'clientes atendidos'}`
+                        : null,
+                      fezProdutos > 0 ? `produtos ${formatarPreco(fezProdutos)}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
               }
-              ajuda="Soma dos atendimentos concluídos no período."
+              ajuda="Serviços concluídos + vendas de produtos no período."
             />
             <CardKpi
               titulo="Ainda na agenda"
@@ -489,8 +510,12 @@ export function InicioPainel({
             <CardKpi
               titulo="Entrou no caixa"
               valor={formatarPreco(fez)}
-              detalhe="O mesmo que você fez hoje."
-              ajuda="Entradas registradas no caixa no período."
+              detalhe={
+                fezProdutos > 0
+                  ? `Serviços ${formatarPreco(fezServicos)} + produtos`
+                  : 'O mesmo que você fez hoje.'
+              }
+              ajuda="Entradas de serviços e produtos no período."
               acao={
                 <button
                   type="button"

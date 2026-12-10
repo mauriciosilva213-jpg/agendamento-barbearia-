@@ -139,7 +139,18 @@ export async function criarSolicitacaoCadastroServico(
   }
   const cupomInformado = cupomBruto ? cupomBruto.toUpperCase() : null
 
-  const PLANOS_VALIDOS = new Set(['Gold Start', 'Gold Pro', 'Gold Premium'])
+  const PLANOS_VALIDOS = new Set([
+    'Gold Start',
+    'Gold Pro',
+    'Gold Premium',
+    'Empresarial',
+    // Legado (ainda aceito em solicitações antigas)
+    'Gold Starter',
+    'Starter',
+    'Básico',
+    'Essencial',
+    'Profissional',
+  ])
   const planoBruto = entrada.planoInteresse?.trim() ?? ''
   const planoInteresse = PLANOS_VALIDOS.has(planoBruto) ? planoBruto : null
 

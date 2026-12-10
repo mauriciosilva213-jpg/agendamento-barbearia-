@@ -18,13 +18,13 @@ type Secao = {
   blocos: Bloco[]
 }
 
-const DATA_ATUALIZACAO = '07/12/2026'
+const DATA_ATUALIZACAO = '08/12/2026'
 
 const WHATSAPP_ENCARREGADO =
   process.env.NEXT_PUBLIC_BARBERGOLD_WHATSAPP_COMERCIAL?.replace(/\D/g, '') || '5524998179981'
 
 const LINK_WHATSAPP_ENCARREGADO = `https://wa.me/${WHATSAPP_ENCARREGADO}?text=${encodeURIComponent(
-  'Olá! Gostaria de falar com o encarregado de privacidade da BarberGold.',
+  'Olá! Gostaria de falar com o responsável de privacidade da BarberGold.',
 )}`
 
 const SECOES: Secao[] = [
@@ -202,7 +202,7 @@ const SECOES: Secao[] = [
           'Finalidade: atendimento inicial, qualificação de leads e orientação com base em informações autorizadas/cadastradas.',
           'Quando configurada chave de modelo de linguagem (ex.: OpenAI ou provedor compatível), as mensagens podem ser enviadas a esse fornecedor para gerar a resposta. Sem essa configuração, a plataforma pode responder por regras locais a partir do contexto cadastrado.',
           'Fornecedor de IA, localização do tratamento, retenção no provedor e eventual uso para melhoria do modelo: [PREENCHER — confirmar contrato, DPA e política do fornecedor].',
-          'Prazo de retenção das conversas na BarberGold: [PREENCHER — hoje o chat no navegador é predominantemente local à sessão; confirmar se há gravação em servidor/banco].',
+          'Prazo de retenção das conversas na BarberGold: o chat da Maria não é persistido em servidor/banco; permanece na sessão do navegador e é descartado ao encerrá-la.',
           'Atendimento humano: a pessoa pode solicitar falar com a equipe pelos canais oficiais (e-mail/WhatsApp comercial) ou após o fluxo de qualificação.',
         ],
       },
@@ -304,16 +304,16 @@ const SECOES: Secao[] = [
       {
         tipo: 'ul',
         itens: [
-          'Dados de agendamento e cadastro de clientes: enquanto necessários à agenda e ao histórico do estabelecimento, salvo solicitação lícita de eliminação ou regra contratual diversa ([PREENCHER — prazo operacional]).',
-          'Contas administrativas: enquanto a conta/barbearia estiver ativa e pelo período adicional exigido por lei ou contrato ([PREENCHER]).',
-          'Leads do assistente Maria: [PREENCHER — confirmar se há persistência e por quanto tempo].',
-          'Logs técnicos e analytics: [PREENCHER — prazo do provedor/hospedagem].',
+          'Dados de agendamento e cadastro/histórico de clientes da barbearia: prazo operacional de 30 (trinta) dias, contados da data do agendamento ou da última interação cadastral associada ao telefone/cliente naquela barbearia — o que ocorrer por último. Após esse prazo, os dados ficam elegíveis à exclusão ou anonimização, salvo solicitação lícita de eliminação antecipada, obrigação legal, exercício regular de direitos ou regra contratual diversa com a barbearia.',
+          'Contas administrativas da barbearia e da plataforma: enquanto a conta/barbearia estiver ativa e pelo período adicional eventualmente exigido por lei ou contrato.',
+          'Conversas do assistente virtual Maria: não são gravadas em banco da BarberGold; permanecem apenas na sessão do navegador e são descartadas ao encerrar a sessão/aba. Dados de contato comercial informados no fluxo (quando houver) seguem a finalidade de atendimento e o prazo necessário ao contato, sem retenção indefinida de chat.',
+          'Logs técnicos e analytics de infraestrutura: conforme prazo do provedor de hospedagem/monitoramento utilizado em produção, limitado ao necessário para segurança e operação.',
         ],
       },
       {
         tipo: 'p',
         texto:
-          'Correção e atualização podem ser solicitadas pelos canais desta política ou, quando disponível, feitas no próprio painel pela barbearia. A eliminação pode encontrar limites legais (ex.: obrigação de guarda, exercício regular de direitos). Dados poderão ser anonimizados quando a anonimização for tecnicamente adequada.',
+          'A política de 30 dias para agenda e cadastro de clientes é a regra operacional padrão da BarberGold. A exclusão/anonimização automática roda em rotina diária no servidor (agendamentos vencidos são removidos; avaliações antigas são anonimizadas) e, no painel, ao abrir a listagem de clientes (cadastros e metadados locais sem atividade recente). Correção e atualização podem ser solicitadas pelos canais desta política ou, quando disponível, feitas no próprio painel pela barbearia. A eliminação pode encontrar limites legais (ex.: obrigação de guarda, exercício regular de direitos).',
       },
     ],
   },
@@ -378,7 +378,6 @@ const PENDENCIAS = [
   'Inventário de cookies/terceiros e eventual banner de consentimento.',
   'Transferências internacionais confirmadas e mecanismo LGPD adotado.',
   'Controles de segurança adicionais realmente implementados e plano de incidentes.',
-  'Prazos de retenção operacionais por categoria de dado.',
   'Designação e contato do encarregado (DPO), se aplicável.',
   'Política específica para atendimento de menores, se o serviço for oferecido.',
   'Número oficial de WhatsApp comercial a publicar nesta política.',
