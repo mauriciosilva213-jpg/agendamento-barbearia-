@@ -43,10 +43,10 @@ export const PLANOS_ASSINATURA: DefinicaoPlano[] = [
   {
     id: 'starter',
     nome: 'Gold Start',
-    precoMensalCheio: 59.9,
-    publico: 'Para profissionais autônomos e barbearias pequenas',
+    precoMensalCheio: 29.9,
+    publico: 'Para quem atende sozinho — 1 barbeiro',
     tag: 'Comece aqui',
-    profissionais: 2,
+    profissionais: 1,
     unidades: 1,
     gestaoEquipeComissao: false,
     notasFiscais: false,
@@ -54,6 +54,7 @@ export const PLANOS_ASSINATURA: DefinicaoPlano[] = [
     marketingAvancado: false,
     maxMensagensWhatsapp: 0,
     beneficios: [
+      'Ideal para 1 barbeiro no cadastro de serviços e agenda',
       'Agendamentos ilimitados com bloqueio de conflitos',
       'Página de agendamento personalizada',
       'Cadastro de serviços, preços, duração e expediente',
@@ -188,7 +189,8 @@ export function sugerirPlanoPorQuantidadeProfissionais(
   quantidade: number,
 ): IdPlanoAssinatura {
   const qtd = Math.max(0, Math.floor(quantidade))
-  if (qtd <= 2) return 'starter'
+  // 1 barbeiro → Gold Start (R$ 29,90); equipe maior sobe de plano.
+  if (qtd <= 1) return 'starter'
   if (qtd <= 3) return 'essencial'
   if (qtd <= 5) return 'profissional'
   const empresarial = PLANOS_ASSINATURA.find((plano) => plano.id === 'empresarial')

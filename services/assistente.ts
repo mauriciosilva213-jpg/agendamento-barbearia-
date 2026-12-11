@@ -21,7 +21,7 @@ A BarberGold é uma plataforma de gestão e agendamento para barbearias, salões
 Cada negócio mantém nome, logo, endereço e contato próprios na página do cliente.
 
 Planos (valores de referência):
-- Gold Start: R$ 59,90 — 2 profissionais (comece aqui)
+- Gold Start: R$ 29,90 — 1 barbeiro (comece aqui)
 - Gold Pro: R$ 79,90 — até 3 profissionais (mais escolhido)
 - Gold Premium: R$ 99,90 — até 5 profissionais e 2 unidades (gestão avançada + fiscal)
 
@@ -150,7 +150,7 @@ function respostaHeuristica(contexto: string, pergunta: string): string {
       return `${SAUDACAO_RESPOSTA} Conforme o expediente cadastrado:\n${bloco.replace('Expediente:\n', '')}\n\nHorários livres do dia mudam o tempo todo — escolha o horário na página de agendamento.`
     }
     if (/Starter|Essencial|planos|Gold Start|Gold Pro|Gold Premium|Básico/.test(contexto)) {
-      return `${SAUDACAO_RESPOSTA} Na página comercial os planos são Gold Start, Gold Pro e Gold Premium. Entrada: Gold Start (R$ 59,90). Detalhes em /planos. Para horários de uma barbearia específica, abra a página dela ou fale com a equipe.`
+      return `${SAUDACAO_RESPOSTA} Na página comercial os planos são Gold Start, Gold Pro e Gold Premium. Entrada: Gold Start (R$ 29,90) para 1 barbeiro. Detalhes em /planos. Para horários de uma barbearia específica, abra a página dela ou fale com a equipe.`
     }
   }
 
@@ -206,7 +206,7 @@ function respostaHeuristica(contexto: string, pergunta: string): string {
     /plano|pre[cç]o da plataforma|assinatura|gold|b[aá]sico|starter/.test(q) &&
     /Starter|Básico|Gold Start|Gold Starter|plataforma/.test(contexto)
   ) {
-    return `${SAUDACAO_RESPOSTA} Planos: Gold Start R$ 59,90, Gold Pro R$ 79,90 e Gold Premium R$ 99,90. Detalhes em /planos ou /para-barbearias#planos.`
+    return `${SAUDACAO_RESPOSTA} Planos: Gold Start R$ 29,90 (1 barbeiro), Gold Pro R$ 79,90 e Gold Premium R$ 99,90. Detalhes em /planos ou /para-barbearias#planos.`
   }
 
   return `${SAUDACAO_RESPOSTA} Não encontrei essa informação no cadastro disponível. Fale com a equipe do estabelecimento ou use a página de agendamento — não invento preços, vagas nem confirmações de horário.`

@@ -9,7 +9,7 @@ import { formatarPreco } from '@/utils/tempo'
 export const metadata: Metadata = {
   title: 'Planos BarberGold | BarberGold Gestão Inteligente',
   description:
-    'Gold Start R$ 59,90, Gold Pro R$ 79,90 e Gold Premium R$ 99,90. Gestão que acompanha o ritmo da sua barbearia.',
+    'Gold Start R$ 29,90 (1 barbeiro), Gold Pro R$ 79,90 e Gold Premium R$ 99,90. Gestão que acompanha o ritmo da sua barbearia.',
 }
 
 const PLANOS_COMERCIAIS = PLANOS_ASSINATURA.filter((plano) => plano.publicado !== false)

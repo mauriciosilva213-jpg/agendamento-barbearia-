@@ -10,7 +10,7 @@ export const VALOR_SUGERIDO_PLANO: Record<string, number> = {
     PLANOS_ASSINATURA.map((plano) => [plano.nome, plano.precoMensalCheio]),
   ),
   // Legado de nomes
-  'Gold Starter': 59.9,
+  'Gold Starter': 29.9,
   Essencial: 79.9,
   Profissional: 99.9,
 }

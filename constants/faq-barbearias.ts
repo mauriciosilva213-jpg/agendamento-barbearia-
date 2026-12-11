@@ -24,6 +24,12 @@ export const FAQ_BARBEARIAS: ItemFaqBarbearia[] = [
       'A configuração inicial cobre negócio, serviços, profissionais e expediente. Com o básico definido, a barbearia já consegue receber agendamentos no mesmo dia. O tempo depende do tamanho da equipe e da lista de serviços.',
   },
   {
+    id: 'plano-um-barbeiro',
+    pergunta: 'Tenho só um barbeiro. Qual plano fica?',
+    resposta:
+      'Com 1 barbeiro no cadastro, a indicação é o Gold Start por R$ 29,90/mês. Se a equipe crescer, o sistema sugere Gold Pro ou Gold Premium conforme a quantidade de profissionais.',
+  },
+  {
     id: 'whatsapp-tarifas',
     pergunta: 'As mensagens no WhatsApp têm custo extra?',
     resposta:

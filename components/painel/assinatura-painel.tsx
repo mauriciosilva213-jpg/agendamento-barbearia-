@@ -413,14 +413,14 @@ export function AssinaturaPainel({
               ))}
             </div>
 
-            {quantidadeProfissionais <= 2 && planoSugerido === 'starter' && !pago ? (
+            {quantidadeProfissionais <= 1 && planoSugerido === 'starter' && !pago ? (
               <p className="mt-3 rounded-lg border border-border bg-surface-subtle px-3 py-2 text-sm text-muted-foreground">
-                O <strong className="text-foreground">Gold Start</strong> (R$ 59,90) inclui 2
-                profissionais e cobre agenda, página personalizada, clientes básicos, caixa do dia e
-                lembretes manuais.
+                Com <strong className="text-foreground">1 barbeiro</strong> no cadastro, o indicado
+                é o <strong className="text-foreground">Gold Start</strong> (R$ 29,90): agenda,
+                página personalizada, serviços, clientes básicos, caixa do dia e lembretes manuais.
               </p>
             ) : null}
-            {quantidadeProfissionais > 2 &&
+            {quantidadeProfissionais > 1 &&
             quantidadeProfissionais <= 3 &&
             planoSugerido === 'essencial' &&
             !pago ? (

@@ -17,6 +17,7 @@
 ## Acesso e cobrança
 
 - [x] Fase sem cobrança: `ACESSO_LIVRE_SEM_COBRANCA` libera painel e recursos do Gold Premium sem pagamento.
+- [x] Gold Start comercial: R$ 29,90 para 1 barbeiro (sugestão automática quando há só 1 profissional).
 - [ ] Quando for cobrar de verdade: desligar o flag e ligar gateway (Mercado Pago/Asaas) com webhook de liberação automática.
 
 ## Documentos legais (Termos de Uso e Política de Privacidade)
