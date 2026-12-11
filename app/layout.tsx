@@ -4,6 +4,7 @@ import { Inter, Montserrat } from 'next/font/google'
 
 import { AssistenteBarberGold } from '@/components/assistente-barbergold'
 import { Cabecalho } from '@/components/cabecalho'
+import { RegistrarPwa } from '@/components/registrar-pwa'
 import './globals.css'
 
 const inter = Inter({
@@ -22,7 +23,17 @@ const montserrat = Montserrat({
 export const metadata: Metadata = {
   title: 'João Guilherme Barbearia | Agendamento',
   description: 'Agende seu corte de cabelo na João Guilherme Barbearia de forma rápida e prática.',
+  applicationName: 'BarberGold',
   generator: 'v0.app',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'BarberGold',
+  },
+  formatDetection: {
+    telephone: false,
+  },
   icons: {
     icon: [
       {
@@ -43,6 +54,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   colorScheme: 'dark',
   themeColor: '#302D2B',
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
 }
 
 export default function RootLayout({
@@ -56,6 +70,7 @@ export default function RootLayout({
         <Cabecalho />
         {children}
         <AssistenteBarberGold />
+        <RegistrarPwa />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
