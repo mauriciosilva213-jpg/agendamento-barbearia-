@@ -27,10 +27,10 @@ const SLUGS_RESERVADOS = new Set([
 ])
 
 /**
- * Enquanto as páginas oficiais de Termos de Uso e Política de Privacidade não forem
- * publicadas no projeto, o aceite jurídico definitivo não pode ser marcado como concluído.
+ * Termos de Uso e Política de Privacidade publicados em /termos e /privacidade.
+ * Com true, o cadastro marca o aceite como concluído (sem flag de documentos pendentes).
  */
-export const DOCUMENTOS_LEGAIS_PUBLICADOS = false
+export const DOCUMENTOS_LEGAIS_PUBLICADOS = true
 
 export function gerarSlugDoNegocio(nomeNegocio: string): string {
   return nomeNegocio

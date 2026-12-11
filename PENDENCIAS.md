@@ -17,8 +17,9 @@
 ## Documentos legais (Termos de Uso e Política de Privacidade)
 
 - [x] Rotina técnica de retenção de 30 dias (cron `/api/cron/retencao-lgpd` + limpeza local no painel de clientes).
-- [x] **URL pública operacional (temporária):** `https://barbergold.supplymasteracademy.com.br` (`constants/site.ts`, Termos e Privacidade).
-- [ ] Apontar DNS do subdomínio na Vercel e definir `NEXT_PUBLIC_APP_URL` em produção com essa URL.
-- [ ] Confirmar a data "Atualizado em 13/12/2026" dos Termos de Uso (`app/termos/page.tsx`).
-- [ ] Resolver demais `[PREENCHER]` da Política de Privacidade.
-- [ ] Decidir quando trocar `DOCUMENTOS_LEGAIS_PUBLICADOS` para `true` em `services/cadastro.ts`, que remove o aviso de documentos pendentes do cadastro.
+- [x] **URL pública:** `https://barbergold.supplymasteracademy.com.br` (`constants/site.ts`, Termos e Privacidade).
+- [x] Domínio apontado na Vercel (`barbergold.supplymasteracademy.com.br`).
+- [x] Confirmar a data "Atualizado em 13/12/2026" dos Termos de Uso (`app/termos/page.tsx`).
+- [x] Resolver `[PREENCHER]` da Política de Privacidade (versão operacional 11/12/2026).
+- [x] `DOCUMENTOS_LEGAIS_PUBLICADOS = true` em `services/cadastro.ts`.
+- [ ] Confirmar `NEXT_PUBLIC_APP_URL` em produção na Vercel = `https://barbergold.supplymasteracademy.com.br`.

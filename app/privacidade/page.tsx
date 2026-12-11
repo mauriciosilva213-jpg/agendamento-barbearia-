@@ -20,10 +20,21 @@ type Secao = {
   blocos: Bloco[]
 }
 
-const DATA_ATUALIZACAO = '08/12/2026'
+const DATA_ATUALIZACAO = '11/12/2026'
 
 const WHATSAPP_ENCARREGADO =
   process.env.NEXT_PUBLIC_BARBERGOLD_WHATSAPP_COMERCIAL?.replace(/\D/g, '') || '5524998179981'
+
+const WHATSAPP_EXIBICAO = (() => {
+  const d = WHATSAPP_ENCARREGADO
+  if (d.length === 13 && d.startsWith('55')) {
+    return `(${d.slice(2, 4)}) ${d.slice(4, 9)}-${d.slice(9)}`
+  }
+  if (d.length === 11) {
+    return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`
+  }
+  return d
+})()
 
 const LINK_WHATSAPP_ENCARREGADO = `https://wa.me/${WHATSAPP_ENCARREGADO}?text=${encodeURIComponent(
   'Olá! Gostaria de falar com o responsável de privacidade da BarberGold.',
@@ -55,7 +66,7 @@ const SECOES: Secao[] = [
       {
         tipo: 'nota',
         texto:
-          'Este texto é informativo e não constitui parecer jurídico nem garantia de conformidade. A BarberGold deve validá-lo com assessoria jurídica antes da publicação definitiva.',
+          'Este documento descreve as práticas operacionais atuais da BarberGold. Em caso de dúvida ou solicitação LGPD, use o canal de privacidade indicado nesta política.',
       },
     ],
   },
@@ -70,17 +81,22 @@ const SECOES: Secao[] = [
       {
         tipo: 'p',
         texto:
-          'Cada barbearia/estabelecimento que utiliza a plataforma pode ser controladora dos dados dos próprios clientes e da equipe, no contexto de agendamentos, cadastro e atendimento do negócio. A BarberGold pode processar esses dados para viabilizar o serviço contratado.',
+          'Cada barbearia/estabelecimento que utiliza a plataforma pode ser controladora dos dados dos próprios clientes e da equipe, no contexto de agendamentos, cadastro e atendimento do negócio. A BarberGold processa esses dados como operadora para viabilizar o serviço contratado.',
       },
       {
         tipo: 'p',
         texto:
-          'Prestadores que processam dados em nome da BarberGold ou da barbearia (hospedagem, e-mail, mensageria, analytics ou IA) devem ser tratados conforme o papel efetivo no fluxo — controlador, operador ou outro — e não são automaticamente “operadores” só por constarem nesta política.',
+          'Prestadores que processam dados em nome da BarberGold (hospedagem, e-mail, mensageria, analytics ou IA) atuam como operadores ou subprocessadores, nos limites do serviço contratado.',
       },
       {
-        tipo: 'p',
-        texto:
-          'Lista detalhada de prestadores, contratos e papéis jurídicos: [PREENCHER — confirmar papel de cada fornecedor e documentação correspondente].',
+        tipo: 'ul',
+        itens: [
+          'Vercel — hospedagem da aplicação e Analytics em produção (operador/infraestrutura).',
+          'Supabase — banco de dados e autenticação de infraestrutura (operador).',
+          'Resend ou SMTP configurado — e-mails transacionais (confirmação de cadastro, redefinição de senha) (operador).',
+          'Meta (WhatsApp Business Platform) — mensageria, quando a barbearia/plataforma integrar a Cloud API (operador de mensagens da Meta; tarifas e conta WhatsApp sob responsabilidade da barbearia, conforme oferta comercial).',
+          'OpenAI ou provedor compatível — geração de respostas do assistente Maria, somente quando a chave de modelo estiver configurada no ambiente (operador de IA).',
+        ],
       },
     ],
   },
@@ -135,7 +151,7 @@ const SECOES: Secao[] = [
       {
         tipo: 'p',
         texto:
-          'Não solicite dados sensíveis em campos livres. Se algum dado sensível for enviado espontaneamente, a BarberGold e a barbearia devem avaliar a necessidade de exclusão ou tratamento adequado: [PREENCHER — procedimento interno].',
+          'Não solicitamos dados sensíveis em campos livres. Se algum dado sensível for enviado espontaneamente (chat, formulário ou observação), a BarberGold e a barbearia devem desconsiderar o uso para outras finalidades e, quando possível, excluir ou anonimizar o trecho. Solicitações de remoção: mauriciosilva213@gmail.com (assunto “Privacidade / LGPD”).',
       },
     ],
   },
@@ -145,17 +161,17 @@ const SECOES: Secao[] = [
       {
         tipo: 'p',
         texto:
-          'As hipóteses abaixo são indicações iniciais com base na LGPD. A hipótese definitiva de cada fluxo deve ser confirmada juridicamente ([PREENCHER]). O consentimento não é tratado como base universal.',
+          'As hipóteses abaixo descrevem a base usada na operação atual da BarberGold, à luz da LGPD. O consentimento não é tratado como base universal.',
       },
       {
         tipo: 'ul',
         itens: [
-          'Executar agendamentos, consulta de horários e cadastro do cliente na barbearia — execução de contrato ou procedimentos preliminares (art. 7º, V) e/ou legítimo interesse, conforme o caso ([PREENCHER]).',
+          'Executar agendamentos, consulta de horários e cadastro do cliente na barbearia — execução de contrato ou procedimentos preliminares (art. 7º, V).',
           'Administrar contas de donos/gerentes e painel da barbearia — execução de contrato (art. 7º, V).',
-          'Enviar lembretes e comunicações operacionais sobre horários — execução de contrato / legítimo interesse, quando o recurso estiver habilitado ([PREENCHER]).',
-          'Atendimento comercial e contato via WhatsApp a partir do assistente Maria — consentimento, quando a pessoa aceitar receber contato (art. 7º, I), sem prejuízo de outras bases cabíveis.',
-          'Segurança, prevenção a fraude, auditoria mínima e suporte técnico — legítimo interesse (art. 7º, IX) e/ou cumprimento de obrigação legal, quando aplicável ([PREENCHER]).',
-          'Melhoria do site e métricas agregadas (ex.: analytics em produção) — legítimo interesse e/ou consentimento, conforme a tecnologia e o modo de coleta ([PREENCHER]).',
+          'Enviar lembretes e comunicações operacionais sobre horários — execução de contrato e/ou legítimo interesse (art. 7º, V e IX), quando o recurso estiver habilitado pela barbearia.',
+          'Atendimento comercial e contato via WhatsApp a partir do assistente Maria — consentimento (art. 7º, I), quando a pessoa aceitar receber contato e a política.',
+          'Segurança, prevenção a fraude, auditoria mínima e suporte técnico — legítimo interesse (art. 7º, IX) e cumprimento de obrigação legal, quando aplicável (art. 7º, II).',
+          'Melhoria do site e métricas agregadas (Vercel Analytics em produção) — legítimo interesse (art. 7º, IX), limitado a métricas de uso da aplicação.',
           'Cumprimento de obrigações legais e resposta a autoridades — art. 7º, II, quando exigido.',
         ],
       },
@@ -173,19 +189,19 @@ const SECOES: Secao[] = [
         tipo: 'ul',
         itens: [
           'Lembretes e mensagens operacionais podem usar telefone informado no agendamento ou no cadastro.',
-          'No assistente Maria, o visitante pode informar WhatsApp para contato da equipe comercial BarberGold, após o fluxo de perguntas e o aceite desta política.',
-          'Mensagens promocionais ou de divulgação só devem ser enviadas quando houver base legal adequada e mecanismo de opt-out/controle disponível.',
+          'No assistente Maria, o visitante pode informar WhatsApp para contato da equipe comercial BarberGold, após o fluxo de perguntas e o aceite desta política. Esses dados abrem uma conversa no WhatsApp comercial e não são gravados automaticamente em banco/CRM da BarberGold.',
+          'Mensagens promocionais ou de divulgação só devem ser enviadas quando houver base legal adequada.',
         ],
       },
       {
         tipo: 'p',
         texto:
-          'Como a pessoa controla mensagens de divulgação: [PREENCHER — descrever canal de opt-out, palavras-chave, painel ou contato]. Enquanto isso, o titular pode solicitar interrupção pelo e-mail de privacidade ou pelos canais oficiais da BarberGold/barbearia.',
+          'Como controlar comunicações: em convites de retorno, a resposta “2” (não quero mais receber) registra opt-out no sistema. Para interromper qualquer contato da BarberGold ou da barbearia, o titular pode escrever para mauriciosilva213@gmail.com (assunto “Privacidade / LGPD”) ou falar pelo WhatsApp comercial. A barbearia também pode atualizar/excluir o cadastro do cliente no painel.',
       },
       {
         tipo: 'p',
         texto:
-          'Provedor de mensageria utilizado, retenção de logs de envio e papéis jurídicos: [PREENCHER].',
+          'Provedor de mensageria: Meta WhatsApp Business Platform (Cloud API), quando integrado. Logs de envio/resposta ficam no banco da plataforma (ex.: status de convite, resposta e opt-out) pelo prazo necessário à operação e à retenção descrita nesta política. Tarifas da Meta são cobradas à parte, conforme a oferta comercial.',
       },
     ],
   },
@@ -203,15 +219,11 @@ const SECOES: Secao[] = [
           'Dados que a pessoa pode inserir: mensagens de texto e, no fluxo comercial, nome, nome da barbearia, WhatsApp, cidade e aceite de contato/política.',
           'Finalidade: atendimento inicial, qualificação de leads e orientação com base em informações autorizadas/cadastradas.',
           'Quando configurada chave de modelo de linguagem (ex.: OpenAI ou provedor compatível), as mensagens podem ser enviadas a esse fornecedor para gerar a resposta. Sem essa configuração, a plataforma pode responder por regras locais a partir do contexto cadastrado.',
-          'Fornecedor de IA, localização do tratamento, retenção no provedor e eventual uso para melhoria do modelo: [PREENCHER — confirmar contrato, DPA e política do fornecedor].',
+          'Fornecedor de IA em produção, quando ativo: OpenAI (ou endpoint compatível indicado nas variáveis do ambiente). O tratamento ocorre nos servidores do provedor, tipicamente fora do Brasil; a BarberGold não autoriza uso das conversas para treinar modelos públicos além do previsto no contrato/política do fornecedor.',
           'Prazo de retenção das conversas na BarberGold: o chat da Maria não é persistido em servidor/banco; permanece na sessão do navegador e é descartado ao encerrá-la.',
-          'Atendimento humano: a pessoa pode solicitar falar com a equipe pelos canais oficiais (e-mail/WhatsApp comercial) ou após o fluxo de qualificação.',
+          'Leads comerciais: o formulário abre o WhatsApp com os dados preenchidos pelo visitante; a BarberGold não grava automaticamente esse lead em banco próprio. A continuidade do contato fica na conversa do WhatsApp e no atendimento humano.',
+          'Atendimento humano: a pessoa pode solicitar falar com a equipe pelos canais oficiais (e-mail/WhatsApp comercial).',
         ],
-      },
-      {
-        tipo: 'nota',
-        texto:
-          'Pendências do assistente: confirmar se leads (nome, barbearia, WhatsApp, cidade, aceite) são persistidos em banco/CRM; quais operadores de IA estão em uso em produção; e se há gravação de histórico no servidor.',
       },
     ],
   },
@@ -239,7 +251,7 @@ const SECOES: Secao[] = [
       {
         tipo: 'p',
         texto:
-          'Banner de cookies / CMP e inventário completo de cookies de terceiros: [PREENCHER — confirmar se haverá banner e lista detalhada].',
+          'Não utilizamos, neste momento, banner de cookies (CMP) nem cookies de publicidade de terceiros. Se isso mudar, esta política será atualizada.',
       },
     ],
   },
@@ -254,12 +266,11 @@ const SECOES: Secao[] = [
       {
         tipo: 'ul',
         itens: [
-          'hospedagem e banco de dados (ex.: infraestrutura Supabase / provedor de cloud utilizado);',
-          'envio de e-mails transacionais (ex.: Resend ou SMTP configurado);',
-          'hospedagem/front da aplicação (ex.: Vercel) e analytics de produção;',
-          'mensageria WhatsApp, quando a integração estiver ativa;',
-          'fornecedor de IA, quando a chave de modelo estiver configurada;',
-          'processamento de pagamentos Pix/assinatura, quando o fluxo correspondente estiver em uso;',
+          'hospedagem e banco de dados (Vercel e Supabase);',
+          'envio de e-mails transacionais (Resend ou SMTP configurado);',
+          'analytics de produção (Vercel Analytics);',
+          'mensageria WhatsApp (Meta), quando a integração estiver ativa;',
+          'fornecedor de IA (OpenAI ou compatível), quando a chave de modelo estiver configurada;',
           'a barbearia e seus administradores/profissionais, para execução do atendimento agendado.',
         ],
       },
@@ -271,7 +282,7 @@ const SECOES: Secao[] = [
       {
         tipo: 'p',
         texto:
-          'Transferência internacional: se algum prestador armazenar ou processar dados fora do Brasil, a BarberGold deverá adotar mecanismo adequado previsto na LGPD. Prestadores com transferência internacional confirmada: [PREENCHER].',
+          'Transferência internacional: Vercel, Supabase, Meta e OpenAI podem processar dados fora do Brasil. Nesses casos, a BarberGold utiliza prestadores que oferecem salvaguardas contratuais e de segurança compatíveis com a operação (incluindo cláusulas e práticas divulgadas pelos próprios fornecedores), limitando o compartilhamento ao necessário para prestar o serviço.',
       },
     ],
   },
@@ -281,17 +292,17 @@ const SECOES: Secao[] = [
       {
         tipo: 'p',
         texto:
-          'Adotamos medidas proporcionais ao risco e ao estágio da plataforma, incluindo, quando aplicável: acesso administrativo autenticado, senhas armazenadas com hash, uso de chaves de serviço no servidor (não expostas no navegador), segregação por barbearia (tenant) e comunicação via HTTPS no ambiente publicado.',
+          'Adotamos medidas proporcionais ao risco e ao estágio da plataforma, incluindo: acesso administrativo autenticado, senhas armazenadas com hash, uso de chaves de serviço no servidor (não expostas no navegador), segregação por barbearia (tenant) e comunicação via HTTPS no ambiente publicado.',
       },
       {
         tipo: 'p',
         texto:
-          'Nenhum sistema é isento de riscos. Controles adicionais (criptografia em repouso, MFA obrigatório, monitoramento 24×7, testes de invasão periódicos, plano formal de resposta a incidentes): [PREENCHER — descrever apenas o que estiver implementado e verificável].',
+          'Ainda não mantemos MFA obrigatório para todos os perfis, monitoramento 24×7 nem testes de invasão periódicos formalizados. Esses controles poderão ser ampliados conforme a evolução da operação.',
       },
       {
         tipo: 'p',
         texto:
-          'Em caso de incidente de segurança relevante, a BarberGold adotará as providências cabíveis, inclusive comunicação quando exigida pela legislação/ANPD: [PREENCHER — procedimento e prazos internos].',
+          'Em caso de incidente de segurança relevante, a BarberGold avaliará o impacto, contará os titulares e a ANPD quando a lei exigir, e registrará as providências pelo canal mauriciosilva213@gmail.com. Prazo interno de análise inicial: até 72 horas após a ciência do incidente, sempre que for razoável diante da gravidade.',
       },
     ],
   },
@@ -308,7 +319,7 @@ const SECOES: Secao[] = [
         itens: [
           'Dados de agendamento e cadastro/histórico de clientes da barbearia: prazo operacional de 30 (trinta) dias, contados da data do agendamento ou da última interação cadastral associada ao telefone/cliente naquela barbearia — o que ocorrer por último. Após esse prazo, os dados ficam elegíveis à exclusão ou anonimização, salvo solicitação lícita de eliminação antecipada, obrigação legal, exercício regular de direitos ou regra contratual diversa com a barbearia.',
           'Contas administrativas da barbearia e da plataforma: enquanto a conta/barbearia estiver ativa e pelo período adicional eventualmente exigido por lei ou contrato.',
-          'Conversas do assistente virtual Maria: não são gravadas em banco da BarberGold; permanecem apenas na sessão do navegador e são descartadas ao encerrar a sessão/aba. Dados de contato comercial informados no fluxo (quando houver) seguem a finalidade de atendimento e o prazo necessário ao contato, sem retenção indefinida de chat.',
+          'Conversas do assistente virtual Maria: não são gravadas em banco da BarberGold; permanecem apenas na sessão do navegador e são descartadas ao encerrar a sessão/aba. Dados enviados pelo visitante ao WhatsApp comercial seguem o tratamento da conversa naquele canal.',
           'Logs técnicos e analytics de infraestrutura: conforme prazo do provedor de hospedagem/monitoramento utilizado em produção, limitado ao necessário para segurança e operação.',
         ],
       },
@@ -335,7 +346,9 @@ const SECOES: Secao[] = [
       {
         tipo: 'p',
         texto:
-          'Encarregado (DPO) formalmente designado e canal exclusivo: [PREENCHER — nome/contato do encarregado, se houver].',
+          'Encarregado (DPO) / responsável de privacidade: Mauricio de Assis Silva · mauriciosilva213@gmail.com · WhatsApp: ' +
+          WHATSAPP_EXIBICAO +
+          '.',
       },
     ],
   },
@@ -350,7 +363,7 @@ const SECOES: Secao[] = [
       {
         tipo: 'p',
         texto:
-          'Se um responsável legal utilizar a plataforma para agendar atendimento de menor, deve fornecer apenas dados necessários e garantir a legitimidade do cadastro. Tratamento específico de dados de crianças e adolescentes e fluxos de consentimento parental: [PREENCHER — confirmar se há serviços voltados a menores e a regra operacional].',
+          'Se um responsável legal utilizar a plataforma para agendar atendimento de menor, deve fornecer apenas os dados necessários (em geral nome e telefone de contato do responsável) e garantir a legitimidade do cadastro. Não há fluxo específico de consentimento parental automatizado; o tratamento segue a finalidade de agendamento e a retenção desta política.',
       },
     ],
   },
@@ -360,28 +373,17 @@ const SECOES: Secao[] = [
       {
         tipo: 'p',
         texto:
-          'Esta Política pode ser atualizada para refletir mudanças legais, operacionais ou de produto. A versão vigente permanece publicada em /privacidade (e na URL definitiva quando preenchida). Alterações relevantes poderão ser comunicadas pelos canais da plataforma, quando adequado.',
+          'Esta Política pode ser atualizada para refletir mudanças legais, operacionais ou de produto. A versão vigente permanece publicada em /privacidade. Alterações relevantes poderão ser comunicadas pelos canais da plataforma, quando adequado.',
       },
       {
         tipo: 'p',
         texto:
-          'Contato BarberGold / privacidade: mauriciosilva213@gmail.com · WhatsApp comercial: [PREENCHER — número oficial publicado] · Endereço: Rua Assembleia de Deus, nº 460, Siderlândia, Volta Redonda/RJ.',
+          'Contato BarberGold / privacidade: mauriciosilva213@gmail.com · WhatsApp comercial: ' +
+          WHATSAPP_EXIBICAO +
+          ' · Endereço: Rua Assembleia de Deus, nº 460, Siderlândia, Volta Redonda/RJ.',
       },
     ],
   },
-]
-
-const PENDENCIAS = [
-  'Papel jurídico (controlador/operador) de cada prestador e contratos/DPA.',
-  'Hipótese legal definitiva de cada finalidade (especialmente lembretes, analytics e leads).',
-  'Provedor de WhatsApp/mensageria, opt-out de divulgação e retenção de logs.',
-  'Persistência de conversas/leads do assistente Maria e uso dos dados pelo fornecedor de IA.',
-  'Inventário de cookies/terceiros e eventual banner de consentimento.',
-  'Transferências internacionais confirmadas e mecanismo LGPD adotado.',
-  'Controles de segurança adicionais realmente implementados e plano de incidentes.',
-  'Designação e contato do encarregado (DPO), se aplicável.',
-  'Política específica para atendimento de menores, se o serviço for oferecido.',
-  'Número oficial de WhatsApp comercial a publicar nesta política.',
 ]
 
 export default function PaginaPoliticaDePrivacidade() {
@@ -406,8 +408,7 @@ export default function PaginaPoliticaDePrivacidade() {
               A BarberGold respeita a sua privacidade. Este documento explica quais dados pessoais
               podem ser tratados no site e na plataforma de agendamento, para quais finalidades,
               com quem podem ser compartilhados e como exercer seus direitos, conforme a Lei Geral
-              de Proteção de Dados Pessoais (LGPD) e as orientações da ANPD. Não é parecer jurídico
-              nem garantia de conformidade.
+              de Proteção de Dados Pessoais (LGPD).
             </p>
           </div>
         </header>
@@ -475,22 +476,6 @@ export default function PaginaPoliticaDePrivacidade() {
             </section>
           )
         })}
-
-        <section className="border-y border-border/50 bg-card/70 px-4 py-8 sm:px-6 lg:px-8">
-          <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
-            <h2 className="font-heading text-lg font-semibold text-foreground">
-              Informações que a BarberGold precisa confirmar antes de publicar
-            </h2>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Itens marcados com [PREENCHER] e decisões operacionais pendentes:
-            </p>
-            <ol className="ml-5 list-decimal space-y-1.5 text-sm leading-relaxed text-muted-foreground">
-              {PENDENCIAS.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ol>
-          </div>
-        </section>
 
         <footer className="border-t border-border px-3 py-4 sm:px-4">
           <div className="flex flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:justify-between">
