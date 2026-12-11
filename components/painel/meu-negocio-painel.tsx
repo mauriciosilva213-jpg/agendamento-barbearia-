@@ -33,6 +33,12 @@ import {
   type RedeSocialTipo,
 } from '@/utils/meu-negocio'
 import { apenasDigitos, formatarTelefone } from '@/utils/telefone'
+import {
+  gravarUnidadesNegocio,
+  lerUnidadesNegocio,
+  unidadeNegocioVazia,
+  type UnidadeNegocio,
+} from '@/utils/unidades-negocio'
 
 type AbaMeuNegocio = 'marca' | 'local' | 'funcionamento' | 'fotos'
 
@@ -57,6 +63,9 @@ export function MeuNegocioPainel({
   onSalvarEndereco,
   conteudoFuncionamento,
   temServicoAtivo = false,
+  maxUnidades = 1,
+  novaUnidadeLiberada = false,
+  onMudarPlano,
 }: {
   barbeariaId: string
   nomeNegocio: string
@@ -69,6 +78,9 @@ export function MeuNegocioPainel({
   onSalvarEndereco: (endereco?: string) => Promise<void>
   conteudoFuncionamento: ReactNode
   temServicoAtivo?: boolean
+  maxUnidades?: number
+  novaUnidadeLiberada?: boolean
+  onMudarPlano?: () => void
 }) {
   const logoInputRef = useRef<HTMLInputElement>(null)
   const fotoInputRef = useRef<HTMLInputElement>(null)
@@ -78,6 +90,9 @@ export function MeuNegocioPainel({
     lerPerfilMeuNegocio(barbeariaId, nomeNegocio),
   )
   const [aviso, setAviso] = useState('')
+  const [unidades, setUnidades] = useState<UnidadeNegocio[]>(() => lerUnidadesNegocio(barbeariaId))
+  const [cadastroUnidadeAberto, setCadastroUnidadeAberto] = useState(false)
+  const [rascunhoUnidade, setRascunhoUnidade] = useState<UnidadeNegocio>(unidadeNegocioVazia)
   const [redeTipo, setRedeTipo] = useState<RedeSocialTipo>('instagram')
   const [redeValor, setRedeValor] = useState('')
   const [redeRotulo, setRedeRotulo] = useState('')
@@ -86,6 +101,8 @@ export function MeuNegocioPainel({
     const carregado = lerPerfilMeuNegocio(barbeariaId, nomeNegocio)
     if (!carregado.nome.trim()) carregado.nome = nomeNegocio
     setPerfil(carregado)
+    setUnidades(lerUnidadesNegocio(barbeariaId))
+    setCadastroUnidadeAberto(false)
     if (carregado.redes.length > 0 || carregado.nome.trim()) {
       void fetch('/api/divulgacao/perfil-publico', {
         method: 'POST',
@@ -155,6 +172,85 @@ export function MeuNegocioPainel({
     } catch {
       setAviso('Não foi possível consultar o CEP agora.')
     }
+  }
+
+  function atualizarRascunhoLocal<K extends keyof EnderecoLocalNegocio>(
+    campo: K,
+    valor: EnderecoLocalNegocio[K],
+  ) {
+    setRascunhoUnidade((atual) => ({
+      ...atual,
+      local: { ...atual.local, [campo]: valor },
+    }))
+  }
+
+  async function buscarCepUnidade() {
+    const cep = apenasDigitos(rascunhoUnidade.local.cep)
+    if (cep.length !== 8) return
+    try {
+      const resposta = await fetch(`https://viacep.com.br/ws/${cep}/json/`)
+      if (!resposta.ok) return
+      const dados = (await resposta.json()) as {
+        erro?: boolean
+        logradouro?: string
+        bairro?: string
+        localidade?: string
+        uf?: string
+      }
+      if (dados.erro) {
+        setAviso('CEP não encontrado.')
+        return
+      }
+      setRascunhoUnidade((atual) => ({
+        ...atual,
+        local: {
+          ...atual.local,
+          rua: dados.logradouro?.trim() || atual.local.rua,
+          bairro: dados.bairro?.trim() || atual.local.bairro,
+          cidade: dados.localidade?.trim() || atual.local.cidade,
+          uf: dados.uf?.trim() || atual.local.uf,
+        },
+      }))
+    } catch {
+      setAviso('Não foi possível consultar o CEP agora.')
+    }
+  }
+
+  function salvarUnidade(event: React.FormEvent) {
+    event.preventDefault()
+    const nome = rascunhoUnidade.nome.trim()
+    if (!nome) {
+      setAviso('Informe o nome da unidade.')
+      return
+    }
+    if (!montarEnderecoCompleto(rascunhoUnidade.local).trim()) {
+      setAviso('Preencha ao menos rua, número e cidade da nova unidade.')
+      return
+    }
+    if (1 + unidades.length >= maxUnidades) {
+      setCadastroUnidadeAberto(false)
+      setAviso(`O plano inclui até ${maxUnidades} unidades.`)
+      return
+    }
+    const proxima: UnidadeNegocio = {
+      ...rascunhoUnidade,
+      id: `unidade-${Date.now().toString(36)}`,
+      nome,
+      telefone: rascunhoUnidade.telefone.trim(),
+    }
+    const lista = [...unidades, proxima]
+    setUnidades(lista)
+    gravarUnidadesNegocio(barbeariaId, lista)
+    setCadastroUnidadeAberto(false)
+    setRascunhoUnidade(unidadeNegocioVazia())
+    setAviso(`${nome} cadastrada. Esta barbearia agora tem ${1 + lista.length} unidades.`)
+  }
+
+  function removerUnidade(id: string) {
+    const lista = unidades.filter((item) => item.id !== id)
+    setUnidades(lista)
+    gravarUnidadesNegocio(barbeariaId, lista)
+    setAviso('Unidade removida.')
   }
 
   async function salvarLocal() {
@@ -328,7 +424,23 @@ export function MeuNegocioPainel({
         <Button
           type="button"
           variant="outline"
-          onClick={() => setAviso('Cadastro de novas unidades chega em breve neste painel.')}
+          onClick={() => {
+            if (!novaUnidadeLiberada) {
+              setAviso('')
+              onMudarPlano?.()
+              return
+            }
+            if (1 + unidades.length >= maxUnidades) {
+              setAba('local')
+              setCadastroUnidadeAberto(false)
+              setAviso(`O plano inclui até ${maxUnidades} unidades.`)
+              return
+            }
+            setAviso('')
+            setRascunhoUnidade(unidadeNegocioVazia())
+            setCadastroUnidadeAberto(true)
+            setAba('local')
+          }}
         >
           <Plus className="h-4 w-4" />
           Nova unidade
@@ -653,6 +765,166 @@ export function MeuNegocioPainel({
       ) : null}
 
       {aba === 'local' ? (
+        <div className="flex flex-col gap-4">
+          <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="font-heading text-lg font-semibold text-foreground">Unidades</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {1 + unidades.length} de {maxUnidades}{' '}
+                  {maxUnidades === 1 ? 'unidade' : 'unidades'} neste plano. A unidade atual é a deste
+                  painel.
+                </p>
+              </div>
+            </div>
+            <ul className="mt-4 flex flex-col gap-2">
+              <li className="rounded-xl border border-border bg-surface-subtle px-3 py-3">
+                <p className="text-sm font-semibold text-foreground">{nomeNegocio}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">Unidade atual</p>
+              </li>
+              {unidades.map((unidade) => (
+                <li
+                  key={unidade.id}
+                  className="flex items-start justify-between gap-3 rounded-xl border border-border px-3 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground">{unidade.nome}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {[montarEnderecoCompleto(unidade.local), unidade.telefone]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removerUnidade(unidade.id)}
+                    className="shrink-0 text-xs font-semibold text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                  >
+                    Remover
+                  </button>
+                </li>
+              ))}
+            </ul>
+
+            {cadastroUnidadeAberto ? (
+              <form className="mt-4 flex flex-col gap-4 border-t border-border pt-4" onSubmit={salvarUnidade}>
+                <h4 className="font-heading text-base font-semibold text-foreground">Nova unidade</h4>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="flex flex-col gap-1.5 text-sm sm:col-span-2" htmlFor={`${idBase}-unidade-nome`}>
+                    <span className="font-medium text-foreground">Nome da unidade</span>
+                    <input
+                      id={`${idBase}-unidade-nome`}
+                      className={classeCampo}
+                      value={rascunhoUnidade.nome}
+                      onChange={(event) =>
+                        setRascunhoUnidade((atual) => ({ ...atual, nome: event.target.value }))
+                      }
+                      placeholder="Filial Centro"
+                      required
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-sm sm:col-span-2" htmlFor={`${idBase}-unidade-tel`}>
+                    <span className="font-medium text-foreground">Telefone</span>
+                    <input
+                      id={`${idBase}-unidade-tel`}
+                      className={classeCampo}
+                      type="tel"
+                      value={rascunhoUnidade.telefone}
+                      onChange={(event) =>
+                        setRascunhoUnidade((atual) => ({
+                          ...atual,
+                          telefone: formatarTelefone(event.target.value),
+                        }))
+                      }
+                      placeholder="(24) 99999-9999"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-sm" htmlFor={`${idBase}-unidade-cep`}>
+                    <span className="font-medium text-foreground">CEP</span>
+                    <input
+                      id={`${idBase}-unidade-cep`}
+                      className={classeCampo}
+                      inputMode="numeric"
+                      value={rascunhoUnidade.local.cep}
+                      onChange={(event) =>
+                        atualizarRascunhoLocal('cep', formatarCepDigitando(event.target.value))
+                      }
+                      onBlur={() => void buscarCepUnidade()}
+                      placeholder="00000-000"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-sm sm:col-span-2" htmlFor={`${idBase}-unidade-rua`}>
+                    <span className="font-medium text-foreground">Rua</span>
+                    <input
+                      id={`${idBase}-unidade-rua`}
+                      className={classeCampo}
+                      value={rascunhoUnidade.local.rua}
+                      onChange={(event) => atualizarRascunhoLocal('rua', event.target.value)}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-sm" htmlFor={`${idBase}-unidade-numero`}>
+                    <span className="font-medium text-foreground">Número</span>
+                    <input
+                      id={`${idBase}-unidade-numero`}
+                      className={classeCampo}
+                      value={rascunhoUnidade.local.numero}
+                      onChange={(event) => atualizarRascunhoLocal('numero', event.target.value)}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-sm" htmlFor={`${idBase}-unidade-bairro`}>
+                    <span className="font-medium text-foreground">Bairro</span>
+                    <input
+                      id={`${idBase}-unidade-bairro`}
+                      className={classeCampo}
+                      value={rascunhoUnidade.local.bairro}
+                      onChange={(event) => atualizarRascunhoLocal('bairro', event.target.value)}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-sm" htmlFor={`${idBase}-unidade-cidade`}>
+                    <span className="font-medium text-foreground">Cidade</span>
+                    <input
+                      id={`${idBase}-unidade-cidade`}
+                      className={classeCampo}
+                      value={rascunhoUnidade.local.cidade}
+                      onChange={(event) => atualizarRascunhoLocal('cidade', event.target.value)}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-sm" htmlFor={`${idBase}-unidade-uf`}>
+                    <span className="font-medium text-foreground">UF</span>
+                    <input
+                      id={`${idBase}-unidade-uf`}
+                      className={classeCampo}
+                      maxLength={2}
+                      value={rascunhoUnidade.local.uf}
+                      onChange={(event) =>
+                        atualizarRascunhoLocal(
+                          'uf',
+                          event.target.value.replace(/[^a-zA-Z]/g, '').toUpperCase(),
+                        )
+                      }
+                    />
+                  </label>
+                </div>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setCadastroUnidadeAberto(false)
+                      setRascunhoUnidade(unidadeNegocioVazia())
+                    }}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button type="submit">
+                    <Save className="h-4 w-4" />
+                    Salvar unidade
+                  </Button>
+                </div>
+              </form>
+            ) : null}
+          </section>
+
         <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
           <div className="flex items-start gap-3">
             <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-brand-gold/30 bg-brand-gold/15 text-brand-gold">
@@ -837,6 +1109,7 @@ export function MeuNegocioPainel({
             </div>
           </form>
         </section>
+        </div>
       ) : null}
 
       {aba === 'funcionamento' ? (

@@ -12,10 +12,7 @@ export const metadata: Metadata = {
     'Gold Start R$ 59,90, Gold Pro R$ 79,90 e Gold Premium R$ 99,90. Gestão que acompanha o ritmo da sua barbearia.',
 }
 
-const PLANOS_COMERCIAIS = PLANOS_ASSINATURA.filter(
-  (plano) =>
-    plano.id === 'starter' || plano.id === 'essencial' || plano.id === 'profissional',
-)
+const PLANOS_COMERCIAIS = PLANOS_ASSINATURA.filter((plano) => plano.publicado !== false)
 
 const WHATSAPP_COMERCIAL =
   process.env.NEXT_PUBLIC_BARBERGOLD_WHATSAPP_COMERCIAL?.replace(/\D/g, '') || '5524998179981'

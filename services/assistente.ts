@@ -23,12 +23,12 @@ Cada negócio mantém nome, logo, endereço e contato próprios na página do cl
 Planos (valores de referência):
 - Gold Start: R$ 59,90 — 2 profissionais (comece aqui)
 - Gold Pro: R$ 79,90 — até 3 profissionais (mais escolhido)
-- Gold Premium: R$ 99,90 — até 5 profissionais (gestão avançada + fiscal)
-- Empresarial: R$ 299,00 — redes com mais unidades
+- Gold Premium: R$ 99,90 — até 5 profissionais e 2 unidades (gestão avançada + fiscal)
 
 Gold Start: agenda com conflitos, página personalizada, serviços/expediente, clientes básicos, caixa do dia/fechamento, lembretes manuais.
 Gold Pro: tudo do Start + acessos Gestor/Recepção/Profissional, agenda individual, comissões/acerto/repasse, financeiro completo, estoque, até 400 msgs WhatsApp/mês, clientes avançados.
-Gold Premium: tudo do Pro + marketing (pacotes, vouchers, cupons, promoções, campanhas, fidelidade), até 800 msgs WhatsApp/mês, painel fiscal/checklist/histórico, integrações avançadas.
+Gold Premium: tudo do Pro + até 2 unidades, marketing (pacotes, vouchers, cupons, promoções, campanhas, fidelidade), até 800 msgs WhatsApp/mês, painel fiscal/checklist/histórico, integrações avançadas.
+Empresarial está cadastrado, mas oculto da oferta atual. Não anunciar nem oferecer.
 
 Observação: cotas WhatsApp são de mensagens automáticas; manuais não consomem. Tarifas Meta são à parte (barbearia paga a Meta). Preferir utilidade em lembretes/confirmações; marketing em campanhas custa mais. Não anunciar emissão automática de notas até Focus NFe ativo.
 Ainda fora / próxima etapa: Pix/TED automático de comissão, Focus NFe automático e multiunidade de produto. Clube de assinaturas não está na oferta atual.

@@ -98,8 +98,6 @@ const FORMAS_PAGAMENTO: {
   { id: 'parcelado', rotulo: 'Parcelado', detalhe: 'Até 12x no cartão', icone: WalletCards },
 ]
 
-const PLANOS = PLANOS_ASSINATURA
-
 const CICLOS: {
   id: CicloCobranca
   rotulo: string
@@ -130,17 +128,19 @@ export function AssinaturaPainel({
   dataCadastro,
   quantidadeProfissionais = 1,
   bloqueadoPorTeste = false,
+  planoInicial = null,
   onPagamentoConfirmado,
 }: {
   barbeariaId: string
   dataCadastro?: string | null
   quantidadeProfissionais?: number
   bloqueadoPorTeste?: boolean
+  planoInicial?: IdPlanoAssinatura | null
   onPagamentoConfirmado?: () => void
 }) {
   const planoSugerido = sugerirPlanoPorQuantidadeProfissionais(quantidadeProfissionais)
   const [ciclo, setCiclo] = useState<CicloCobranca>('anual')
-  const [planoId, setPlanoId] = useState<IdPlanoAssinatura>(planoSugerido)
+  const [planoId, setPlanoId] = useState<IdPlanoAssinatura>(planoInicial ?? planoSugerido)
   const [documento, setDocumento] = useState('')
   const [formaPagamento, setFormaPagamento] = useState<FormaPagamento>('pix')
   const [aviso, setAviso] = useState('')
@@ -153,7 +153,7 @@ export function AssinaturaPainel({
   const [cartaoCvv, setCartaoCvv] = useState('')
   const [parcelas, setParcelas] = useState(3)
   const [boletoCopiado, setBoletoCopiado] = useState(false)
-  const [planoEscolhidoManual, setPlanoEscolhidoManual] = useState(false)
+  const [planoEscolhidoManual, setPlanoEscolhidoManual] = useState(Boolean(planoInicial))
   const pago = Boolean(assinaturaAtiva)
   const planoPagoAtual = obterDefinicaoPlano(assinaturaAtiva?.planoId)
 
@@ -178,7 +178,10 @@ export function AssinaturaPainel({
   )
 
   const cicloAtivo = CICLOS.find((item) => item.id === ciclo) ?? CICLOS[2]
-  const plano = PLANOS.find((item) => item.id === planoId) ?? PLANOS[0]
+  const planosVisiveis = PLANOS_ASSINATURA.filter(
+    (item) => item.publicado !== false || item.id === planoId,
+  )
+  const plano = planosVisiveis.find((item) => item.id === planoId) ?? planosVisiveis[0]
   const formaAtiva =
     FORMAS_PAGAMENTO.find((item) => item.id === formaPagamento) ?? FORMAS_PAGAMENTO[0]
 
@@ -415,13 +418,13 @@ export function AssinaturaPainel({
             !pago ? (
               <p className="mt-3 rounded-lg border border-border bg-surface-subtle px-3 py-2 text-sm text-muted-foreground">
                 Com até 5 profissionais, o <strong className="text-foreground">Gold Premium</strong>{' '}
-                (R$ 99,90) amplia marketing, fidelidade, painel fiscal e até 800 mensagens
-                automáticas de WhatsApp por mês.
+                (R$ 99,90) amplia marketing, fidelidade, painel fiscal, até 2 unidades e até 800
+                mensagens automáticas de WhatsApp por mês.
               </p>
             ) : null}
 
             <ul className="mt-4 flex flex-col gap-3">
-              {PLANOS.map((item) => {
+              {planosVisiveis.map((item) => {
                 const selecionado = item.id === planoId
                 const precoMes = precoMensalEquivalente(item.precoMensalCheio, cicloAtivo.desconto)
                 const sugerido = item.id === planoSugerido

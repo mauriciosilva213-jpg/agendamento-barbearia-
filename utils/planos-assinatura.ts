@@ -24,6 +24,11 @@ export interface DefinicaoPlano {
   /** Cota mensal de mensagens automáticas WhatsApp (0 = só manuais). */
   maxMensagensWhatsapp: number
   destaque?: boolean
+  /**
+   * Fora da vitrine e da contratação enquanto for false.
+   * O cadastro permanece para reabrir a oferta sem recriar o plano.
+   */
+  publicado?: boolean
   beneficios: string[]
 }
 
@@ -86,7 +91,7 @@ export const PLANOS_ASSINATURA: DefinicaoPlano[] = [
     publico: 'Para operações maiores e foco em fidelização',
     tag: 'Gestão avançada',
     profissionais: 5,
-    unidades: 1,
+    unidades: 2,
     gestaoEquipeComissao: true,
     notasFiscais: true,
     estoque: true,
@@ -94,6 +99,7 @@ export const PLANOS_ASSINATURA: DefinicaoPlano[] = [
     maxMensagensWhatsapp: 800,
     beneficios: [
       'Tudo do Gold Pro',
+      'Até 2 unidades',
       'Marketing avançado: pacotes, vale-presentes, cupons e promoções',
       'Campanhas e programa de fidelidade',
       'Até 800 mensagens automáticas pelo WhatsApp por mês (tarifas Meta à parte)',
@@ -113,6 +119,7 @@ export const PLANOS_ASSINATURA: DefinicaoPlano[] = [
     estoque: true,
     marketingAvancado: true,
     maxMensagensWhatsapp: 2000,
+    publicado: false,
     beneficios: [
       'Tudo do Gold Premium',
       'Até 3 unidades',
@@ -154,6 +161,7 @@ export interface EntitlementsPlano {
   estoque: boolean
   marketingAvancado: boolean
   maxMensagensWhatsapp: number
+  maxUnidades: number
 }
 
 export function normalizarIdPlano(valor?: string | null): IdPlanoAssinatura | null {
@@ -179,7 +187,9 @@ export function sugerirPlanoPorQuantidadeProfissionais(
   if (qtd <= 2) return 'starter'
   if (qtd <= 3) return 'essencial'
   if (qtd <= 5) return 'profissional'
-  return 'empresarial'
+  const empresarial = PLANOS_ASSINATURA.find((plano) => plano.id === 'empresarial')
+  if (empresarial?.publicado !== false) return 'empresarial'
+  return 'profissional'
 }
 
 export function obterEntitlementsPlano(
@@ -203,6 +213,7 @@ export function obterEntitlementsPlano(
       estoque: plano.estoque,
       marketingAvancado: plano.marketingAvancado,
       maxMensagensWhatsapp: plano.maxMensagensWhatsapp,
+      maxUnidades: plano.unidades,
     }
   }
 
@@ -219,6 +230,7 @@ export function obterEntitlementsPlano(
       estoque: true,
       marketingAvancado: true,
       maxMensagensWhatsapp: Number.POSITIVE_INFINITY,
+      maxUnidades: 2,
     }
   }
 
@@ -233,6 +245,7 @@ export function obterEntitlementsPlano(
     estoque: false,
     marketingAvancado: false,
     maxMensagensWhatsapp: 0,
+    maxUnidades: 1,
   }
 }
 

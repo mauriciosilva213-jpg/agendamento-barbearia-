@@ -59,6 +59,7 @@ import {
   mensagemLimiteProfissionais,
   obterEntitlementsPlano,
   secaoExigeMarketingAvancado,
+  type IdPlanoAssinatura,
 } from '@/utils/planos-assinatura'
 import { AniversariosClientes } from '@/components/painel/aniversarios-clientes'
 import { AvaliacoesClientes } from '@/components/painel/avaliacoes-clientes'
@@ -196,6 +197,9 @@ export function PainelAdmin({
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState('')
   const [secao, setSecao] = useState<SecaoPainel>('inicio')
+  const [planoAssinaturaInicial, setPlanoAssinaturaInicial] = useState<IdPlanoAssinatura | null>(
+    null,
+  )
   const [abaClientes, setAbaClientes] = useState<AbaGestaoClientes>('listagem')
   const [abaFinanceiro, setAbaFinanceiro] = useState<AbaGestaoFinanceiro>('caixa-do-dia')
   const [abaInicio, setAbaInicio] = useState<AbaGestaoAgenda>('desempenho')
@@ -749,6 +753,7 @@ export function PainelAdmin({
       subtitulo={barbearia.subtitulo}
       secao={bloqueadoPorAssinatura && secao !== 'ajuda' ? 'assinatura' : secao}
       onSecao={(proxima) => {
+        setPlanoAssinaturaInicial(null)
         if (bloqueadoPorAssinatura && proxima !== 'assinatura' && proxima !== 'ajuda') {
           setSecao('assinatura')
           setErro('Ative um plano e confirme o pagamento para liberar o painel.')
@@ -855,6 +860,7 @@ export function PainelAdmin({
       ) : bloqueadoPorAssinatura || secao === 'assinatura' ? (
         <AssinaturaPainel
           barbeariaId={barbearia.id}
+          planoInicial={planoAssinaturaInicial}
           dataCadastro={configInicial?.criadoEm ?? null}
           quantidadeProfissionais={profissionais.length}
           bloqueadoPorTeste={bloqueadoPorAssinatura}
@@ -1117,6 +1123,14 @@ export function PainelAdmin({
       ) : secao === 'meu-negocio' ? (
         <MeuNegocioPainel
           barbeariaId={barbearia.id}
+          maxUnidades={entitlements.maxUnidades}
+          novaUnidadeLiberada={entitlements.maxUnidades > 1}
+          onMudarPlano={() => {
+            setPlanoAssinaturaInicial('profissional')
+            setErro('')
+            setAviso('Uma segunda unidade entra no Gold Premium, que inclui até 2 unidades.')
+            setSecao('assinatura')
+          }}
           nomeNegocio={barbearia.nome}
           linkAgendar={linkAgendar}
           telefoneContato={telefoneContato}
