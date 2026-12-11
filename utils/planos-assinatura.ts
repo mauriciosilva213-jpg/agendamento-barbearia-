@@ -34,10 +34,10 @@ export const PLANOS_ASSINATURA: DefinicaoPlano[] = [
   {
     id: 'starter',
     nome: 'Gold Start',
-    precoMensalCheio: 29.9,
+    precoMensalCheio: 59.9,
     publico: 'Para profissionais autônomos e barbearias pequenas',
     tag: 'Comece aqui',
-    profissionais: 1,
+    profissionais: 2,
     unidades: 1,
     gestaoEquipeComissao: false,
     notasFiscais: false,
@@ -75,7 +75,7 @@ export const PLANOS_ASSINATURA: DefinicaoPlano[] = [
       'Comissões, acertos e repasses da equipe',
       'Financeiro completo: contas, movimentações, saldos e relatórios em PDF',
       'Estoque e venda de produtos',
-      'Até 400 mensagens automáticas pelo WhatsApp por mês',
+      'Até 400 mensagens automáticas pelo WhatsApp por mês (tarifas Meta à parte)',
       'Clientes: aniversários, retornos, avaliações e clientes inativos',
     ],
   },
@@ -96,7 +96,7 @@ export const PLANOS_ASSINATURA: DefinicaoPlano[] = [
       'Tudo do Gold Pro',
       'Marketing avançado: pacotes, vale-presentes, cupons e promoções',
       'Campanhas e programa de fidelidade',
-      'Até 800 mensagens automáticas pelo WhatsApp por mês',
+      'Até 800 mensagens automáticas pelo WhatsApp por mês (tarifas Meta à parte)',
       'Painel fiscal, checklist e histórico de notas',
       'Configurações e integrações avançadas',
     ],
@@ -117,6 +117,7 @@ export const PLANOS_ASSINATURA: DefinicaoPlano[] = [
       'Tudo do Gold Premium',
       'Até 3 unidades',
       'Até 20 profissionais',
+      'Até 2000 mensagens automáticas pelo WhatsApp por mês (tarifas Meta à parte)',
       'Suporte dedicado',
     ],
   },
@@ -134,7 +135,6 @@ export type AbaGestaoEquipeComissao = (typeof ABAS_GESTAO_EQUIPE_COMISSAO)[numbe
 export const SECOES_MARKETING_AVANCADO = [
   'pacotes',
   'vouchers',
-  'clube',
   'fidelidade',
   'cupons',
   'promocoes',
@@ -176,7 +176,7 @@ export function sugerirPlanoPorQuantidadeProfissionais(
   quantidade: number,
 ): IdPlanoAssinatura {
   const qtd = Math.max(0, Math.floor(quantidade))
-  if (qtd <= 1) return 'starter'
+  if (qtd <= 2) return 'starter'
   if (qtd <= 3) return 'essencial'
   if (qtd <= 5) return 'profissional'
   return 'empresarial'
@@ -242,6 +242,12 @@ export function abaExigeGestaoEquipe(aba: string): boolean {
 
 export function secaoExigeMarketingAvancado(secao: string): boolean {
   return (SECOES_MARKETING_AVANCADO as readonly string[]).includes(secao)
+}
+
+export function rotuloProfissionaisDoPlano(quantidade: number): string {
+  if (quantidade === 1) return '1 profissional'
+  if (quantidade === 2) return '2 profissionais'
+  return `Até ${quantidade} profissionais`
 }
 
 export function mensagemLimiteProfissionais(

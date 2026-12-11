@@ -28,6 +28,7 @@ import {
   normalizarIdPlano,
   obterDefinicaoPlano,
   PLANOS_ASSINATURA,
+  rotuloProfissionaisDoPlano,
   sugerirPlanoPorQuantidadeProfissionais,
   type IdPlanoAssinatura,
 } from '@/utils/planos-assinatura'
@@ -391,14 +392,14 @@ export function AssinaturaPainel({
               ))}
             </div>
 
-            {quantidadeProfissionais <= 1 && planoSugerido === 'starter' && !pago ? (
+            {quantidadeProfissionais <= 2 && planoSugerido === 'starter' && !pago ? (
               <p className="mt-3 rounded-lg border border-border bg-surface-subtle px-3 py-2 text-sm text-muted-foreground">
-                Com 1 profissional, o <strong className="text-foreground">Gold Start</strong> (R$
-                29,90) cobre agenda, página personalizada, clientes básicos, caixa do dia e
+                O <strong className="text-foreground">Gold Start</strong> (R$ 59,90) inclui 2
+                profissionais e cobre agenda, página personalizada, clientes básicos, caixa do dia e
                 lembretes manuais.
               </p>
             ) : null}
-            {quantidadeProfissionais > 1 &&
+            {quantidadeProfissionais > 2 &&
             quantidadeProfissionais <= 3 &&
             planoSugerido === 'essencial' &&
             !pago ? (
@@ -460,9 +461,7 @@ export function AssinaturaPainel({
                           </div>
                           <p className="mt-1 text-sm text-muted-foreground">{item.publico}</p>
                           <p className="mt-1 text-xs text-muted-foreground">
-                            {item.profissionais === 1
-                              ? '1 profissional'
-                              : `Até ${item.profissionais} profissionais`}{' '}
+                            {rotuloProfissionaisDoPlano(item.profissionais)}{' '}
                             · {item.unidades} unidade
                             {item.unidades === 1 ? '' : 's'}
                             {item.notasFiscais ? ' · painel fiscal' : ''}
@@ -505,8 +504,11 @@ export function AssinaturaPainel({
                               Gold Pro.
                             </p>
                           ) : null}
-                          <p className="mt-3 text-xs text-muted-foreground">
-                            Taxas de mensagens da Meta são de responsabilidade do negócio.
+                          <p className="mt-3 rounded-lg border border-brand-gold/25 bg-brand-gold/5 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+                            <strong className="text-foreground">Tarifas Meta à parte:</strong> a
+                            cota do plano limita o envio automático no BarberGold. A Meta cobra a
+                            barbearia por mensagem entregue — lembretes/confirmações como utilidade;
+                            campanhas promocionais como marketing (mais caro).
                           </p>
                         </div>
                       ) : null}

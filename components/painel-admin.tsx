@@ -42,7 +42,6 @@ import { LembretesPainel } from '@/components/painel/lembretes-painel'
 import { WhatsappPainel } from '@/components/painel/whatsapp-painel'
 import { PacotesPainel } from '@/components/painel/pacotes-painel'
 import { VouchersPainel } from '@/components/painel/vouchers-painel'
-import { ClubePainel } from '@/components/painel/clube-painel'
 import { FidelidadePainel } from '@/components/painel/fidelidade-painel'
 import { CuponsPainel } from '@/components/painel/cupons-painel'
 import { PromocoesPainel } from '@/components/painel/promocoes-painel'
@@ -1011,7 +1010,6 @@ export function PainelAdmin({
         />
       ) : secao === 'pacotes' ||
         secao === 'vouchers' ||
-        secao === 'clube' ||
         secao === 'fidelidade' ||
         secao === 'cupons' ||
         secao === 'promocoes' ||
@@ -1035,8 +1033,6 @@ export function PainelAdmin({
             telefoneContato={telefoneContato}
             linkPublico={linkAgendar}
           />
-        ) : secao === 'clube' ? (
-          <ClubePainel />
         ) : secao === 'fidelidade' ? (
           <FidelidadePainel barbeariaId={barbearia.id} agenda={agenda} />
         ) : secao === 'cupons' ? (

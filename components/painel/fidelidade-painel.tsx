@@ -728,21 +728,6 @@ export function FidelidadePainel({
             />
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-subtle px-3 py-3">
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-foreground">
-                Assinantes do clube acumulam pontos
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Preferência guardada para quando o clube estiver ativo.
-              </p>
-            </div>
-            <SwitchToggle
-              checked={config.pontosClube}
-              onChange={() => atualizarConfig({ pontosClube: !config.pontosClube })}
-              label="Assinantes do clube acumulam pontos"
-            />
-          </div>
         </article>
 
         <article className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">

@@ -67,6 +67,11 @@ import {
   confirmarEmailCadastroPorTokenServico,
   enviarConfirmacaoEmailCadastroServico,
 } from '@/services/email-confirmacao'
+import {
+  MENSAGEM_REDEFINICAO_ENVIADA,
+  redefinirSenhaPorTokenServico,
+  solicitarRedefinicaoSenhaServico,
+} from '@/services/redefinicao-senha'
 import { entrarPainelAposConfirmacaoEmailServico } from '@/services/ativacao-conta'
 import {
   concluirConfiguracaoInicialServico,
@@ -870,6 +875,21 @@ export async function confirmarEmailCadastroPorToken(
   token: string,
 ): Promise<Resultado<SolicitacaoCadastro>> {
   return confirmarEmailCadastroPorTokenServico(token)
+}
+
+export async function solicitarRedefinicaoSenha(
+  email: string,
+): Promise<Resultado<{ mensagem: string }>> {
+  const resultado = await solicitarRedefinicaoSenhaServico(email)
+  if (!resultado.ok) return resultado
+  return { ok: true, valor: { mensagem: MENSAGEM_REDEFINICAO_ENVIADA } }
+}
+
+export async function redefinirSenhaComToken(
+  token: string,
+  novaSenha: string,
+): Promise<Resultado<{ email: string }>> {
+  return redefinirSenhaPorTokenServico(token, novaSenha)
 }
 
 export async function entrarPainelAposConfirmacaoEmail(

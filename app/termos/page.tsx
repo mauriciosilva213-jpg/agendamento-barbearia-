@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 
+import { URL_PRIVACIDADE, URL_PUBLICA_BARBERGOLD } from '@/constants/site'
+
 export const metadata: Metadata = {
   title: 'Termos de Uso | BarberGold Gestão Inteligente',
   description: 'Leia os Termos de Uso da plataforma BarberGold Gestão Inteligente.',
@@ -15,7 +17,7 @@ const SECOES: { titulo: string; paragrafos: string[] }[] = [
       'CNPJ/CPF: 021162977-45',
       'Endereço: Rua Assembleia de Deus, nº460 - Siderlandia - Volta Redonda - RJ',
       'Contato: mauriciosilva213@gmail.com',
-      'Endereço eletrônico da plataforma: XXXXXXXXXX',
+      `Endereço eletrônico da plataforma: ${URL_PUBLICA_BARBERGOLD}`,
     ],
   },
   {
@@ -35,7 +37,7 @@ const SECOES: { titulo: string; paragrafos: string[] }[] = [
   {
     titulo: '4. Dados e privacidade',
     paragrafos: [
-      'A BARBERGOLD trata dados pessoais conforme sua Política de Privacidade, disponível na página /privacidade. O uso da plataforma pode envolver o compartilhamento de informações necessárias para agendamentos, atendimento e funcionamento dos recursos escolhidos, conforme a legislação aplicável.',
+      `A BARBERGOLD trata dados pessoais conforme sua Política de Privacidade, disponível em ${URL_PRIVACIDADE}. O uso da plataforma pode envolver o compartilhamento de informações necessárias para agendamentos, atendimento e funcionamento dos recursos escolhidos, conforme a legislação aplicável.`,
     ],
   },
   {
@@ -48,7 +50,7 @@ const SECOES: { titulo: string; paragrafos: string[] }[] = [
   {
     titulo: '6. Disponibilidade e alterações',
     paragrafos: [
-      'A BARBERGOLD poderá atualizar funcionalidades e estes Termos. A versão vigente ficará disponível em [endereço eletrônico da plataforma]. A plataforma pode ficar temporariamente indisponível para manutenção ou por fatores fora de seu controle.',
+      `A BARBERGOLD poderá atualizar funcionalidades e estes Termos. A versão vigente ficará disponível em ${URL_PUBLICA_BARBERGOLD}/termos. A plataforma pode ficar temporariamente indisponível para manutenção ou por fatores fora de seu controle.`,
     ],
   },
   {

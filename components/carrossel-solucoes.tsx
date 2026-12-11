@@ -154,14 +154,14 @@ const OFERTAS_SOLUCOES: OfertaSolucao[] = [
     etapa: 'Expansão',
     titulo: 'Fidelidade, assinaturas e caixa',
     descricao:
-      'Clube de assinaturas mensais, programa de fidelidade, comissões por profissional e fechamento financeiro avançado.',
-    status: 'Planejada',
+      'Programa de fidelidade, comissões por profissional e fechamento financeiro avançado.',
+    status: 'Disponível',
     icone: Crown,
     imagem: '/brand/fidelizacao-financeiro-barbergold.jpg',
-    imagemAlt: 'Barbeiro analisando painel de fidelidade, assinaturas e indicadores financeiros em tablet',
+    imagemAlt: 'Barbeiro analisando painel de fidelidade e indicadores financeiros em tablet',
     beneficios: [
       { nome: 'Programa de fidelidade e benefícios recorrentes', status: 'Disponível' },
-      { nome: 'Clube de assinaturas mensais para clientes da barbearia', status: 'Planejada' },
+      { nome: 'Comissões, acertos e fechamento financeiro', status: 'Disponível' },
     ],
   },
   {
@@ -176,7 +176,7 @@ const OFERTAS_SOLUCOES: OfertaSolucao[] = [
     imagemAlt: 'Barbeiro aparando a barba de cliente em barbearia moderna',
     beneficios: [
       { nome: 'Controle de agenda online', status: 'Disponível' },
-      { nome: 'Clube de Assinaturas', status: 'Planejada' },
+      { nome: 'Página exclusiva da barbearia', status: 'Disponível' },
       { nome: 'Rodízio de profissionais', status: 'Planejada' },
     ],
   },
@@ -201,6 +201,7 @@ const ANCORA_PARA_INDICE: Record<string, string> = {
   solucoes: 'agendamento-online',
   'agendamento-online': 'agendamento-online',
   'salao-de-beleza': 'salao-de-beleza',
+  'lembretes-whatsapp': 'lembretes-whatsapp',
   // Trio masculino: gestão de profissionais + página da barbearia + lembretes
   barbearia: 'gestao-equipe',
 }

@@ -107,6 +107,8 @@ interface LinhaUsuarioAdmin {
 
 const COLUNAS_USUARIO_ADMIN =
   'id, barbearia_id, email, nome, senha_hash, papel, ativo, profissional_id'
+const COLUNAS_USUARIO_ADMIN_BASE =
+  'id, barbearia_id, email, nome, senha_hash, papel, ativo'
 
 const COLUNAS_BARBEARIA =
   'id, slug, nome, subtitulo, logo_url, ficticia, notificacoes_ativas, ativa'
@@ -340,6 +342,26 @@ function paraAvaliacao(linha: {
 
 const CAMPOS_AVALIACAO =
   'id, agendamento_id, cliente_nome, telefone, profissional_id, profissional_nome, nota, comentario, data_atendimento, criado_em'
+
+function linhasUsuarioAdmin(data: unknown): UsuarioAdmin[] {
+  const linhas = Array.isArray(data) ? data : data ? [data] : []
+  return (linhas as LinhaUsuarioAdmin[]).map(paraUsuarioAdmin)
+}
+
+async function consultarUsuariosAdmin(
+  cliente: SupabaseClient,
+  filtrar: (
+    consulta: ReturnType<SupabaseClient['from']>,
+  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>,
+): Promise<UsuarioAdmin[]> {
+  const tentar = (colunas: string) => filtrar(cliente.from('usuarios_admin').select(colunas))
+  const primeira = await tentar(COLUNAS_USUARIO_ADMIN)
+  if (!primeira.error) return linhasUsuarioAdmin(primeira.data)
+  if (!primeira.error.message.includes('profissional_id')) lancar(primeira.error)
+  const segunda = await tentar(COLUNAS_USUARIO_ADMIN_BASE)
+  lancar(segunda.error)
+  return linhasUsuarioAdmin(segunda.data)
+}
 
 export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
   return {
@@ -852,35 +874,31 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
 
     async obterUsuarioAdminPorEmail(barbeariaId: string, email: string) {
       const normalizado = email.trim().toLowerCase()
-      const { data, error } = await cliente
-        .from('usuarios_admin')
-        .select(COLUNAS_USUARIO_ADMIN)
-        .eq('barbearia_id', barbeariaId)
-        .ilike('email', normalizado)
-        .maybeSingle()
-      lancar(error)
-      return data ? paraUsuarioAdmin(data as LinhaUsuarioAdmin) : null
+      const lista = await consultarUsuariosAdmin(cliente, (consulta) =>
+        consulta.eq('barbearia_id', barbeariaId).ilike('email', normalizado).maybeSingle(),
+      )
+      return lista.find((usuario) => usuario.email.trim().toLowerCase() === normalizado) ?? null
     },
 
     async obterUsuarioAdminPorId(barbeariaId: string, usuarioId: string) {
-      const { data, error } = await cliente
-        .from('usuarios_admin')
-        .select(COLUNAS_USUARIO_ADMIN)
-        .eq('barbearia_id', barbeariaId)
-        .eq('id', usuarioId)
-        .maybeSingle()
-      lancar(error)
-      return data ? paraUsuarioAdmin(data as LinhaUsuarioAdmin) : null
+      const lista = await consultarUsuariosAdmin(cliente, (consulta) =>
+        consulta.eq('barbearia_id', barbeariaId).eq('id', usuarioId).maybeSingle(),
+      )
+      return lista[0] ?? null
     },
 
     async listarUsuariosAdmin(barbeariaId: string) {
-      const { data, error } = await cliente
-        .from('usuarios_admin')
-        .select(COLUNAS_USUARIO_ADMIN)
-        .eq('barbearia_id', barbeariaId)
-        .order('email')
-      lancar(error)
-      return ((data ?? []) as LinhaUsuarioAdmin[]).map(paraUsuarioAdmin)
+      return consultarUsuariosAdmin(cliente, (consulta) =>
+        consulta.eq('barbearia_id', barbeariaId).order('email'),
+      )
+    },
+
+    async listarUsuariosAdminPorEmail(email: string) {
+      const normalizado = email.trim().toLowerCase()
+      const lista = await consultarUsuariosAdmin(cliente, (consulta) =>
+        consulta.ilike('email', normalizado),
+      )
+      return lista.filter((usuario) => usuario.email.trim().toLowerCase() === normalizado)
     },
 
     async criarUsuarioAdmin(barbeariaId: string, usuario: UsuarioAdmin) {

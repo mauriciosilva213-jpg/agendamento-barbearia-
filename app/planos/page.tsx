@@ -2,13 +2,14 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Check, Sparkles } from 'lucide-react'
 
-import { PLANOS_ASSINATURA } from '@/utils/planos-assinatura'
+import { TarifasWhatsappAviso } from '@/components/tarifas-whatsapp-aviso'
+import { PLANOS_ASSINATURA, rotuloProfissionaisDoPlano } from '@/utils/planos-assinatura'
 import { formatarPreco } from '@/utils/tempo'
 
 export const metadata: Metadata = {
   title: 'Planos BarberGold | BarberGold Gestão Inteligente',
   description:
-    'Gold Start R$ 29,90, Gold Pro R$ 79,90 e Gold Premium R$ 99,90. Gestão que acompanha o ritmo da sua barbearia.',
+    'Gold Start R$ 59,90, Gold Pro R$ 79,90 e Gold Premium R$ 99,90. Gestão que acompanha o ritmo da sua barbearia.',
 }
 
 const PLANOS_COMERCIAIS = PLANOS_ASSINATURA.filter(
@@ -95,9 +96,7 @@ export default function PaginaPlanos() {
                   </div>
 
                   <p className="text-xs text-muted-foreground">
-                    {plano.profissionais === 1
-                      ? '1 profissional'
-                      : `Até ${plano.profissionais} profissionais`}
+                    {rotuloProfissionaisDoPlano(plano.profissionais)}
                     {plano.unidades > 1 ? ` · até ${plano.unidades} unidades` : ''}
                   </p>
 
@@ -131,32 +130,12 @@ export default function PaginaPlanos() {
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
           <p className="text-center text-xs leading-relaxed text-muted-foreground sm:text-left">
             <strong className="font-semibold text-foreground">Observação:</strong> as cotas do Pro e
-            Premium contam mensagens automáticas; lembretes manuais não consomem a cota. O Premium
-            inclui painel fiscal e histórico — emissão automática só com integração ativa.
+            Premium contam mensagens automáticas; lembretes manuais não consomem a cota. A cota do
+            plano não inclui as tarifas da Meta — elas são cobradas à parte. O Premium inclui painel
+            fiscal e histórico — emissão automática só com integração ativa.
           </p>
 
-          <section
-            id="tarifas-whatsapp"
-            aria-labelledby="titulo-tarifas-whatsapp"
-            className="rounded-2xl border border-border bg-surface-subtle/80 px-4 py-5 sm:px-5 sm:py-6"
-          >
-            <h2
-              id="titulo-tarifas-whatsapp"
-              className="font-heading text-sm font-bold tracking-tight text-foreground sm:text-base"
-            >
-              Tarifas do WhatsApp
-            </h2>
-            <p className="mt-3 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-              A barbearia deverá conectar sua própria conta do WhatsApp Business Platform (Meta) e
-              cadastrar uma forma de pagamento válida na Meta. As tarifas cobradas pela Meta pelo
-              envio de mensagens são de responsabilidade da barbearia e serão pagas diretamente à
-              Meta, separadamente da assinatura do BarberGold. A cobrança da Meta pode variar
-              conforme a categoria da mensagem, o país do destinatário e as tarifas vigentes. A Meta
-              cobra mensagens entregues de acordo com sua tabela atual. O BarberGold informa a
-              quantidade de mensagens incluída no plano, mas não recebe nem define as tarifas
-              cobradas pela Meta.
-            </p>
-          </section>
+          <TarifasWhatsappAviso />
         </div>
 
         <footer className="flex flex-wrap items-center justify-center gap-4 text-xs text-muted-foreground">

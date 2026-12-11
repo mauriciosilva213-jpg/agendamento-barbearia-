@@ -23,6 +23,10 @@ import {
   statusAutomacaoWhatsappAdmin,
   type ConfirmacaoWhatsappAdmin,
 } from '@/app/acoes'
+import {
+  LINK_TARIFAS_META_DOCS,
+  LINK_TARIFAS_META_PT,
+} from '@/constants/whatsapp-meta'
 import { Button } from '@/components/ui/button'
 import { classeCampo } from '@/components/ui-app'
 import { cn } from '@/lib/utils'
@@ -591,6 +595,11 @@ export function WhatsappPainel({
               <p className="mt-1 text-sm text-muted-foreground">
                 Clientes cujo último atendimento concluído foi há {intervaloDias} dias.
               </p>
+              <p className="mt-2 rounded-lg border border-brand-gold/25 bg-brand-gold/5 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+                Se o texto tiver oferta ou promoção, a Meta pode classificar como{' '}
+                <strong className="text-foreground">marketing</strong> (tarifa maior, cobrada à
+                parte). Prefira tom operacional se quiser custo de utilidade.
+              </p>
               {convitesRetorno.length === 0 ? (
                 <p className="mt-4 text-sm text-muted-foreground">Ninguém elegível hoje.</p>
               ) : (
@@ -892,6 +901,45 @@ export function WhatsappPainel({
                   <span>Notificações da barbearia ativadas na plataforma</span>
                 </li>
               </ul>
+              <div className="mt-3 rounded-lg border border-brand-gold/30 bg-brand-gold/5 px-3 py-2.5">
+                <p className="text-xs font-bold tracking-wide text-brand-gold uppercase">
+                  Importante · tarifas Meta
+                </p>
+                <p className="mt-1 text-xs font-medium leading-relaxed text-foreground">
+                  Assinatura BarberGold ≠ fatura Meta. A Meta cobra a barbearia por mensagem
+                  entregue.
+                </p>
+                <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-muted-foreground">
+                  <li>
+                    <strong className="text-foreground">Utilidade:</strong> lembretes e
+                    confirmações de horário (uso recomendado).
+                  </li>
+                  <li>
+                    <strong className="text-foreground">Marketing:</strong> campanhas e ofertas —
+                    tarifa própria, em geral bem mais alta.
+                  </li>
+                </ul>
+                <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                  <a
+                    href={LINK_TARIFAS_META_PT}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-brand-gold hover:underline"
+                  >
+                    Tabela Meta (pt-BR)
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                  <a
+                    href={LINK_TARIFAS_META_DOCS}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-brand-gold hover:underline"
+                  >
+                    Documentação oficial
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                </p>
+              </div>
             </div>
 
             <div className="mt-4 flex flex-wrap gap-2">

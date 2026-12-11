@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 
+import { URL_PRIVACIDADE } from '@/constants/site'
+
 export const metadata: Metadata = {
   title: 'Política de Privacidade | BarberGold Gestão Inteligente',
   description:
@@ -48,7 +50,7 @@ const SECOES: Secao[] = [
       },
       {
         tipo: 'p',
-        texto: `Última atualização: ${DATA_ATUALIZACAO}. Endereço eletrônico oficial da política vigente: [PREENCHER — URL pública definitiva, ex.: https://seudominio.com/privacidade].`,
+        texto: `Última atualização: ${DATA_ATUALIZACAO}. Endereço eletrônico oficial da política vigente: ${URL_PRIVACIDADE}.`,
       },
       {
         tipo: 'nota',
@@ -370,7 +372,6 @@ const SECOES: Secao[] = [
 ]
 
 const PENDENCIAS = [
-  'URL pública definitiva da política e do site.',
   'Papel jurídico (controlador/operador) de cada prestador e contratos/DPA.',
   'Hipótese legal definitiva de cada finalidade (especialmente lembretes, analytics e leads).',
   'Provedor de WhatsApp/mensageria, opt-out de divulgação e retenção de logs.',

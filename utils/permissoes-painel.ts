@@ -28,7 +28,6 @@ const SECOES_GESTOR: SecaoPainel[] = [
   'lembretes',
   'pacotes',
   'vouchers',
-  'clube',
   'fidelidade',
   'cupons',
   'promocoes',

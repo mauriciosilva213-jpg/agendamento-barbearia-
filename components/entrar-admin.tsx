@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
-import { entrarAdminGlobal } from '@/app/acoes'
+import { entrarAdminGlobal, solicitarRedefinicaoSenha } from '@/app/acoes'
 
 interface OpcaoBarbearia {
   slug: string
@@ -17,11 +17,15 @@ export function FormularioEntrarAdmin({
   rotaCliente,
   emailInicial,
   emailRecemConfirmado = false,
+  abrirRecuperacao = false,
+  senhaRecemRedefinida = false,
 }: {
   barbeariaInicialSlug?: string
   rotaCliente: string
   emailInicial?: string
   emailRecemConfirmado?: boolean
+  abrirRecuperacao?: boolean
+  senhaRecemRedefinida?: boolean
 }) {
   const router = useRouter()
   const [email, setEmail] = useState(emailInicial ?? '')
@@ -29,7 +33,11 @@ export function FormularioEntrarAdmin({
   const [mostrarSenha, setMostrarSenha] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState('')
-  const [mostrarAjudaSenha, setMostrarAjudaSenha] = useState(false)
+  const [mostrarAjudaSenha, setMostrarAjudaSenha] = useState(abrirRecuperacao)
+  const [emailRecuperacao, setEmailRecuperacao] = useState(emailInicial ?? '')
+  const [enviandoRecuperacao, setEnviandoRecuperacao] = useState(false)
+  const [avisoRecuperacao, setAvisoRecuperacao] = useState('')
+  const [erroRecuperacao, setErroRecuperacao] = useState('')
   const [opcoesBarbearia, setOpcoesBarbearia] = useState<OpcaoBarbearia[] | null>(null)
 
   async function autenticar(barbeariaSlug?: string) {
@@ -59,6 +67,27 @@ export function FormularioEntrarAdmin({
     }
   }
 
+  async function pedirRedefinicao() {
+    if (enviandoRecuperacao) return
+    setEnviandoRecuperacao(true)
+    setErroRecuperacao('')
+    setAvisoRecuperacao('')
+    try {
+      const resultado = await solicitarRedefinicaoSenha(emailRecuperacao)
+      if (!resultado.ok) {
+        setErroRecuperacao(resultado.mensagem)
+        return
+      }
+      setAvisoRecuperacao(resultado.valor.mensagem)
+    } catch {
+      setErroRecuperacao(
+        'Não foi possível enviar o e-mail de redefinição agora. Tente novamente em instantes.',
+      )
+    } finally {
+      setEnviandoRecuperacao(false)
+    }
+  }
+
   async function aoEnviar(event: React.FormEvent) {
     event.preventDefault()
     setOpcoesBarbearia(null)
@@ -85,6 +114,14 @@ export function FormularioEntrarAdmin({
           Use o e-mail e a senha de administrador cadastrados para acessar o painel da sua
           barbearia.
         </p>
+        {senhaRecemRedefinida ? (
+          <p
+            role="status"
+            className="rounded-xl border border-brand-gold/35 bg-surface-subtle px-3 py-2 text-xs leading-relaxed text-foreground"
+          >
+            Senha redefinida. Entre com a nova senha para abrir o painel.
+          </p>
+        ) : null}
         {emailRecemConfirmado ? (
           <p
             role="status"
@@ -126,7 +163,11 @@ export function FormularioEntrarAdmin({
             </label>
             <button
               type="button"
-              onClick={() => setMostrarAjudaSenha((atual) => !atual)}
+              onClick={() => {
+                setEmailRecuperacao((atual) => atual || email)
+                setMostrarAjudaSenha((atual) => !atual)
+                setErroRecuperacao('')
+              }}
               aria-expanded={mostrarAjudaSenha}
               className="font-heading text-xs font-medium text-brand-gold transition hover:underline"
             >
@@ -165,21 +206,46 @@ export function FormularioEntrarAdmin({
         </div>
 
         {mostrarAjudaSenha ? (
-          <div
-            role="note"
-            className="flex items-start gap-2.5 rounded-xl border border-brand-gold/25 bg-surface-subtle p-3.5 text-xs leading-relaxed text-muted-foreground"
-          >
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-gold" />
-            <div>
-              <p className="font-heading font-semibold text-foreground">
-                Recuperação de senha verificada
-              </p>
-              <p className="mt-1">
-                O envio automático de e-mail de recuperação ainda não está habilitado nesta etapa.
-                Para redefinir sua senha com segurança, solicite a redefinição verificada ao
-                suporte da plataforma BarberGold.
+          <div className="flex flex-col gap-3 rounded-xl border border-brand-gold/25 bg-surface-subtle p-3.5">
+            <div className="flex items-start gap-2.5 text-xs leading-relaxed text-muted-foreground">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-gold" />
+              <p>
+                Enviaremos um link para criar uma nova senha. Ele vale por 1 hora e só funciona
+                para um e-mail que já acessa o painel.
               </p>
             </div>
+            <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
+              <span>E-mail da conta</span>
+              <input
+                type="email"
+                value={emailRecuperacao}
+                onChange={(event) => {
+                  setEmailRecuperacao(event.target.value)
+                  if (erroRecuperacao) setErroRecuperacao('')
+                  if (avisoRecuperacao) setAvisoRecuperacao('')
+                }}
+                autoComplete="email"
+                className="h-11 w-full rounded-xl border border-input bg-card px-3.5 text-sm text-foreground outline-none transition focus:border-brand-gold/60 focus:ring-2 focus:ring-ring/30"
+              />
+            </label>
+            {erroRecuperacao ? (
+              <p role="alert" className="text-xs text-destructive">
+                {erroRecuperacao}
+              </p>
+            ) : null}
+            {avisoRecuperacao ? (
+              <p role="status" className="text-xs leading-relaxed text-foreground">
+                {avisoRecuperacao}
+              </p>
+            ) : null}
+            <button
+              type="button"
+              disabled={enviandoRecuperacao}
+              onClick={() => void pedirRedefinicao()}
+              className="font-heading inline-flex h-10 items-center justify-center rounded-full border border-brand-gold/40 px-4 text-xs font-bold tracking-wide text-brand-gold uppercase transition hover:bg-brand-gold/10 disabled:opacity-60"
+            >
+              {enviandoRecuperacao ? 'Enviando…' : 'Enviar link'}
+            </button>
           </div>
         ) : null}
 

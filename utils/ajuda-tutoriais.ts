@@ -3,7 +3,7 @@ export type CategoriaTutorial =
   | 'financeiro'
   | 'agenda-online'
   | 'equipe'
-  | 'pacotes-clube'
+  | 'pacotes'
   | 'primeiros-passos'
 
 export type TutorialAjuda = {
@@ -20,7 +20,7 @@ export const CATEGORIAS_TUTORIAL: { id: CategoriaTutorial | 'todos'; rotulo: str
   { id: 'financeiro', rotulo: 'Financeiro' },
   { id: 'agenda-online', rotulo: 'Agenda online' },
   { id: 'equipe', rotulo: 'Equipe' },
-  { id: 'pacotes-clube', rotulo: 'Pacotes e clube' },
+  { id: 'pacotes', rotulo: 'Pacotes' },
   { id: 'primeiros-passos', rotulo: 'Primeiros passos' },
 ]
 
@@ -29,7 +29,7 @@ export const ROTULO_CATEGORIA: Record<CategoriaTutorial, string> = {
   financeiro: 'Financeiro',
   'agenda-online': 'Agenda online',
   equipe: 'Equipe',
-  'pacotes-clube': 'Pacotes e clube',
+  pacotes: 'Pacotes',
   'primeiros-passos': 'Primeiros passos',
 }
 
@@ -180,7 +180,7 @@ export const TUTORIAIS_AJUDA: TutorialAjuda[] = [
   },
   {
     id: 'pacotes-vender',
-    categoria: 'pacotes-clube',
+    categoria: 'pacotes',
     titulo: 'Criar e vender pacotes',
     resumo: 'Ofereça sessões em pacote para fidelizar o cliente.',
     passos: [
@@ -188,18 +188,6 @@ export const TUTORIAIS_AJUDA: TutorialAjuda[] = [
       'Monte o pacote com quantidade, validade e preço.',
       'Vincule ao cliente na venda.',
       'Baixe as sessões conforme os atendimentos forem concluídos.',
-    ],
-  },
-  {
-    id: 'clube-assinatura',
-    categoria: 'pacotes-clube',
-    titulo: 'Ativar o Clube para clientes recorrentes',
-    resumo: 'Configure benefícios do clube e acompanhe os membros.',
-    passos: [
-      'Abra Clube no menu de marketing.',
-      'Defina as regras e benefícios do plano do cliente.',
-      'Cadastre ou vincule os membros.',
-      'Use a Agenda normalmente; o clube aparece no cadastro do cliente.',
     ],
   },
   {

@@ -177,6 +177,8 @@ export interface Repositorio {
   obterUsuarioAdminPorEmail(barbeariaId: string, email: string): Promise<UsuarioAdmin | null>
   obterUsuarioAdminPorId(barbeariaId: string, usuarioId: string): Promise<UsuarioAdmin | null>
   listarUsuariosAdmin(barbeariaId: string): Promise<UsuarioAdmin[]>
+  /** Contas de painel com este e-mail, em qualquer barbearia. Usado na redefinição de senha. */
+  listarUsuariosAdminPorEmail(email: string): Promise<UsuarioAdmin[]>
   criarUsuarioAdmin(barbeariaId: string, usuario: UsuarioAdmin): Promise<void>
   atualizarSenhaUsuarioAdmin(barbeariaId: string, usuarioId: string, senhaHash: string): Promise<void>
 

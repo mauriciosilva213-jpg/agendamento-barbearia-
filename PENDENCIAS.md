@@ -1,10 +1,24 @@
 # Pendências do projeto
 
+## Fora da oferta atual (oculto)
+
+- [x] **Clube de assinaturas** retirado do menu, permissões, carrossel e tutoriais — não faz parte dos planos oferecidos.
+
+## WhatsApp / Meta (tarifas)
+
+- [x] Cláusula comercial “Tarifas do WhatsApp” em `/planos` e `/para-barbearias`.
+- [x] Links oficiais da tabela Meta nas páginas de planos (sem valores inventados no site).
+- [x] Validação operacional interna em `docs/whatsapp-meta-tarifas.md` (categorias, checklist, estimativa BR).
+- [x] Decisão comercial: Pro/Premium viáveis com Meta à parte; operacional = utilidade; marketing = custo maior (avisar).
+- [ ] Enforçar cota automática do plano (0 / 400 / 800) no envio via Cloud API.
+- [ ] Garantir templates de lembrete/confirmação aprovados como **utilidade** (evitar marketing por engano).
+- [ ] Revalidar planilha BRL da Meta após 1º/jan/2027 (calendário de preços).
+
 ## Documentos legais (Termos de Uso e Política de Privacidade)
 
 - [x] Rotina técnica de retenção de 30 dias (cron `/api/cron/retencao-lgpd` + limpeza local no painel de clientes).
-- [ ] **Endereço eletrônico da plataforma**: ainda não definido. Substituir os placeholders abaixo pelo endereço real quando existir.
-  - `app/termos/page.tsx`: seção 6 (`[endereço eletrônico da plataforma]`) e rodapé.
-  - `app/privacidade/page.tsx`: seção 1 (`[XXXXXXXXXX — inserir endereço eletrônico]`) e seção 8.
+- [x] **URL pública operacional (temporária):** `https://barbergold.supplymasteracademy.com.br` (`constants/site.ts`, Termos e Privacidade).
+- [ ] Apontar DNS do subdomínio na Vercel e definir `NEXT_PUBLIC_APP_URL` em produção com essa URL.
 - [ ] Confirmar a data "Atualizado em 13/12/2026" dos Termos de Uso (`app/termos/page.tsx`).
+- [ ] Resolver demais `[PREENCHER]` da Política de Privacidade.
 - [ ] Decidir quando trocar `DOCUMENTOS_LEGAIS_PUBLICADOS` para `true` em `services/cadastro.ts`, que remove o aviso de documentos pendentes do cadastro.

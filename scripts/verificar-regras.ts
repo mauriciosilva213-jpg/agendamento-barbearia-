@@ -3,6 +3,11 @@ import { createHmac } from 'node:crypto'
 
 import { GET as cronLembretesGet } from '@/app/api/cron/lembretes/route'
 import { BARBEARIA_PADRAO_ID, CONFIGURACAO_INICIAL } from '@/constants/barbearia'
+import {
+  gerarTokenRedefinicaoSenha,
+  impressaoSenhasAtivas,
+  verificarTokenRedefinicaoSenha,
+} from '@/lib/redefinicao-senha'
 import { gerarHashSenha, verificarSenha } from '@/lib/senha'
 import { autenticarAdmin, obterConfiguracao, salvarExpediente, salvarTelefoneContato } from '@/services/admin'
 import {
@@ -738,6 +743,36 @@ async function validarGestaoPlataforma() {
   assert.equal((await resolverBarbeariaAtiva(TENANT_JG))?.ativa, true)
 }
 
+async function validarRedefinicaoSenhaPorLink() {
+  preparar()
+  process.env.ADMIN_SESSION_SECRET = 'x'.repeat(32)
+  const hash = gerarHashSenha('SenhaAntiga!2026')
+  const repo = obterRepositorio()
+  await repo.criarUsuarioAdmin(TENANT_JG, {
+    id: 'usr-reset-1',
+    barbeariaId: TENANT_JG,
+    email: 'reset@barbergold.test',
+    nome: 'Reset',
+    senhaHash: hash,
+    papel: 'dono',
+    ativo: true,
+  })
+
+  const contas = await repo.listarUsuariosAdminPorEmail('reset@barbergold.test')
+  const token = gerarTokenRedefinicaoSenha('reset@barbergold.test', impressaoSenhasAtivas(contas))
+  const payload = verificarTokenRedefinicaoSenha(token)
+  assert.equal(payload?.email, 'reset@barbergold.test')
+  assert.equal(verificarTokenRedefinicaoSenha(`${token}x`), null)
+
+  const novaHash = gerarHashSenha('NovaSenha!2026')
+  await repo.atualizarSenhaUsuarioAdmin(TENANT_JG, 'usr-reset-1', novaHash)
+  const depois = await repo.listarUsuariosAdminPorEmail('reset@barbergold.test')
+  assert.notEqual(impressaoSenhasAtivas(depois), payload?.impressao)
+  assert.equal(verificarSenha('NovaSenha!2026', depois[0]?.senhaHash ?? ''), true)
+  assert.equal((await autenticarAdmin(TENANT_JG, 'reset@barbergold.test', 'SenhaAntiga!2026')).ok, false)
+  assert.equal((await autenticarAdmin(TENANT_JG, 'reset@barbergold.test', 'NovaSenha!2026')).ok, true)
+}
+
 async function principal() {
   await validarRegrasBase()
   await validarIsolamentoMultiempresa()
@@ -747,6 +782,7 @@ async function principal() {
   await validarCronLembretesWhatsapp()
   await validarOnboardingPlataforma()
   await validarGestaoPlataforma()
+  await validarRedefinicaoSenhaPorLink()
   console.log('todas as validacoes em memoria passaram')
 }
 

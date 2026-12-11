@@ -14,7 +14,13 @@ const ROTA_CLIENTE_DEMO = '/b/romulo-barber'
 export default async function PaginaEntrar({
   searchParams,
 }: {
-  searchParams: Promise<{ barbearia?: string; emailConfirmado?: string; email?: string }>
+  searchParams: Promise<{
+    barbearia?: string
+    emailConfirmado?: string
+    email?: string
+    recuperar?: string
+    senhaRedefinida?: string
+  }>
 }) {
   const params = await searchParams
   const slugBruto = params.barbearia?.trim().toLowerCase()
@@ -22,6 +28,8 @@ export default async function PaginaEntrar({
   const rotaCliente = barbeariaValida ? rotasDaBarbearia(barbeariaValida).inicio : ROTA_CLIENTE_DEMO
   const emailConfirmado = params.emailConfirmado === '1'
   const emailInicial = params.email?.trim().toLowerCase() || undefined
+  const abrirRecuperacao = params.recuperar === '1'
+  const senhaRecemRedefinida = params.senhaRedefinida === '1'
 
   return (
     <div className="grid min-h-screen bg-background text-foreground lg:grid-cols-2">
@@ -78,6 +86,8 @@ export default async function PaginaEntrar({
           rotaCliente={rotaCliente}
           emailInicial={emailInicial}
           emailRecemConfirmado={emailConfirmado}
+          abrirRecuperacao={abrirRecuperacao}
+          senhaRecemRedefinida={senhaRecemRedefinida}
         />
       </main>
     </div>

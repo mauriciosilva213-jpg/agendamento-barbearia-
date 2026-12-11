@@ -69,7 +69,6 @@ export type SecaoPainel =
   | 'lembretes'
   | 'pacotes'
   | 'vouchers'
-  | 'clube'
   | 'fidelidade'
   | 'cupons'
   | 'promocoes'
@@ -162,7 +161,6 @@ const SECOES: {
   { id: 'lembretes', rotulo: 'Lembretes', grupo: 'marketing', icone: Bell },
   { id: 'pacotes', rotulo: 'Pacotes', grupo: 'marketing', icone: Boxes },
   { id: 'vouchers', rotulo: 'Vale-presente', grupo: 'marketing', icone: Ticket },
-  { id: 'clube', rotulo: 'Clube', grupo: 'marketing', icone: Crown },
   { id: 'fidelidade', rotulo: 'Fidelidade', grupo: 'marketing', icone: Gift },
   { id: 'cupons', rotulo: 'Cupons', grupo: 'marketing', icone: BadgePercent },
   { id: 'promocoes', rotulo: 'Promoções', grupo: 'marketing', icone: Percent },
@@ -190,7 +188,6 @@ const ROTULO_SECAO: Record<SecaoPainel, string> = {
   lembretes: 'Lembretes',
   pacotes: 'Pacotes',
   vouchers: 'Vale-presente',
-  clube: 'Clube',
   fidelidade: 'Fidelidade',
   cupons: 'Cupons',
   promocoes: 'Promoções',

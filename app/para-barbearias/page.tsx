@@ -4,18 +4,21 @@ import Link from 'next/link'
 import {
   Check,
   ChevronDown,
+  Crown,
   Palette,
   Sparkles,
 } from 'lucide-react'
 
 import { CarrosselSolucoes } from '@/components/carrossel-solucoes'
-import { PLANOS_ASSINATURA } from '@/utils/planos-assinatura'
+import { DepoimentosBarbearias } from '@/components/depoimentos-barbearias'
+import { TarifasWhatsappAviso } from '@/components/tarifas-whatsapp-aviso'
+import { PLANOS_ASSINATURA, rotuloProfissionaisDoPlano } from '@/utils/planos-assinatura'
 import { formatarPreco } from '@/utils/tempo'
 
 export const metadata: Metadata = {
   title: 'BarberGold para Barbearias | Gestão Inteligente',
   description:
-    'Gold Start R$ 29,90, Gold Pro R$ 79,90 e Gold Premium R$ 99,90. Gestão que acompanha o ritmo da sua barbearia.',
+    'Gold Start R$ 59,90, Gold Pro R$ 79,90 e Gold Premium R$ 99,90. Gestão que acompanha o ritmo da sua barbearia.',
 }
 
 const PLANOS_COMERCIAIS = PLANOS_ASSINATURA.filter((plano) =>
@@ -118,7 +121,7 @@ export default function PaginaComercialBarberGold() {
                     Bora simplificar as finanças
                   </a>
                   <a
-                    href="#agendamento-online"
+                    href="#lembretes-whatsapp"
                     role="menuitem"
                     className="font-heading block rounded-lg px-3.5 py-2.5 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-surface-elevated hover:text-foreground"
                   >
@@ -157,6 +160,13 @@ export default function PaginaComercialBarberGold() {
                 className="invisible absolute top-full left-1/2 z-50 w-52 -translate-x-1/2 pt-2 opacity-0 transition-all duration-200 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
               >
                 <div className="rounded-xl border border-border bg-card p-1.5 shadow-lg shadow-black/20">
+                  <a
+                    href="#experiencias"
+                    role="menuitem"
+                    className="font-heading block rounded-lg px-3.5 py-2.5 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-surface-elevated hover:text-foreground"
+                  >
+                    Experiências
+                  </a>
                   <Link
                     href="/quem-somos"
                     role="menuitem"
@@ -290,6 +300,8 @@ export default function PaginaComercialBarberGold() {
           </ul>
         </section>
 
+        <DepoimentosBarbearias />
+
         {/* Planos BarberGold */}
         <section id="planos" aria-labelledby="titulo-planos" className="flex flex-col gap-6">
           <div className="flex flex-col gap-3">
@@ -309,16 +321,28 @@ export default function PaginaComercialBarberGold() {
             </p>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-3 md:pt-12">
             {PLANOS_COMERCIAIS.map((plano) => {
               const destaque = Boolean(plano.destaque)
               return (
+                <div key={plano.id} className="relative flex h-full flex-col">
+                  {destaque ? (
+                    <div className="z-10 -mb-px flex items-center justify-center gap-2 rounded-t-2xl bg-gradient-to-b from-[#f3d78a] to-[#d4a84a] px-4 py-2.5 md:absolute md:inset-x-0 md:bottom-[calc(100%-1px)] md:mb-0">
+                      <Crown
+                        className="h-4 w-4 text-primary-foreground"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      <span className="font-heading text-[11px] font-bold tracking-[0.22em] text-primary-foreground uppercase">
+                        Mais popular
+                      </span>
+                    </div>
+                  ) : null}
                 <article
-                  key={plano.id}
-                  className={`flex flex-col justify-between gap-5 rounded-2xl border p-6 shadow-sm ${
+                  className={`flex h-full flex-1 flex-col justify-between gap-5 border p-6 shadow-sm ${
                     destaque
-                      ? 'border-brand-gold/50 bg-gradient-to-b from-surface-elevated/80 to-card ring-1 ring-brand-gold/25'
-                      : 'border-border bg-card'
+                      ? 'rounded-t-none rounded-b-2xl border-brand-gold/50 bg-gradient-to-b from-surface-elevated/80 to-card ring-1 ring-brand-gold/25'
+                      : 'rounded-2xl border-border bg-card'
                   }`}
                 >
                   <div className="flex flex-col gap-2">
@@ -326,14 +350,8 @@ export default function PaginaComercialBarberGold() {
                       <h3 className="font-heading text-[clamp(1.25rem,1.6vw,1.375rem)] leading-snug font-bold text-foreground">
                         {plano.nome}
                       </h3>
-                      {plano.tag ? (
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide uppercase ${
-                            destaque
-                              ? 'bg-brand-gold text-primary-foreground'
-                              : 'bg-brand-gold/15 text-brand-gold'
-                          }`}
-                        >
+                      {plano.tag && !destaque ? (
+                        <span className="rounded-full bg-brand-gold/15 px-2 py-0.5 text-[10px] font-bold tracking-wide text-brand-gold uppercase">
                           {plano.tag}
                         </span>
                       ) : null}
@@ -350,9 +368,7 @@ export default function PaginaComercialBarberGold() {
                       <span className="text-sm text-text-subtle">/mês</span>
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {plano.profissionais === 1
-                        ? '1 profissional'
-                        : `Até ${plano.profissionais} profissionais`}
+                      {rotuloProfissionaisDoPlano(plano.profissionais)}
                     </p>
                     <ul className="mt-3 flex flex-col gap-2">
                       {plano.beneficios.map((beneficio) => (
@@ -383,6 +399,7 @@ export default function PaginaComercialBarberGold() {
                     Tenho interesse
                   </a>
                 </article>
+                </div>
               )
             })}
           </div>
@@ -390,32 +407,12 @@ export default function PaginaComercialBarberGold() {
             <p className="text-xs leading-relaxed text-muted-foreground">
               <strong className="font-semibold text-foreground">Observação:</strong> as cotas do Pro e
               Premium contam mensagens automáticas enviadas pelo sistema; lembretes manuais não
-              consomem a cota. O Premium inclui painel fiscal e histórico — emissão automática só
-              quando a integração estiver ativa.
+              consomem a cota. A cota do plano não inclui as tarifas da Meta — elas são cobradas à
+              parte. O Premium inclui painel fiscal e histórico — emissão automática só quando a
+              integração estiver ativa.
             </p>
 
-            <section
-              id="tarifas-whatsapp"
-              aria-labelledby="titulo-tarifas-whatsapp"
-              className="rounded-2xl border border-border bg-surface-subtle/80 px-4 py-5 sm:px-5 sm:py-6"
-            >
-              <h3
-                id="titulo-tarifas-whatsapp"
-                className="font-heading text-sm font-bold tracking-tight text-foreground sm:text-base"
-              >
-                Tarifas do WhatsApp
-              </h3>
-              <p className="mt-3 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                A barbearia deverá conectar sua própria conta do WhatsApp Business Platform (Meta) e
-                cadastrar uma forma de pagamento válida na Meta. As tarifas cobradas pela Meta pelo
-                envio de mensagens são de responsabilidade da barbearia e serão pagas diretamente à
-                Meta, separadamente da assinatura do BarberGold. A cobrança da Meta pode variar
-                conforme a categoria da mensagem, o país do destinatário e as tarifas vigentes. A
-                Meta cobra mensagens entregues de acordo com sua tabela atual. O BarberGold informa
-                a quantidade de mensagens incluída no plano, mas não recebe nem define as tarifas
-                cobradas pela Meta.
-              </p>
-            </section>
+            <TarifasWhatsappAviso nivelTitulo="h3" />
           </div>
         </section>
       </main>

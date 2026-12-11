@@ -208,6 +208,19 @@ export function CampanhasPainel({
                 Campanhas saem pelo WhatsApp para quem aceitou receber novidades na reserva ou no
                 cadastro.
               </p>
+              <div className="rounded-xl border border-brand-gold/35 bg-brand-gold/10 px-3 py-3">
+                <p className="text-[11px] font-bold tracking-wide text-brand-gold uppercase">
+                  Importante · tarifas Meta
+                </p>
+                <p className="mt-1 text-xs font-medium leading-relaxed text-foreground">
+                  Campanha promocional = categoria marketing na Meta.
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  A tarifa é cobrada diretamente pela Meta, fora da assinatura BarberGold, e em
+                  geral é bem mais alta que lembretes/confirmações (utilidade). Use campanha com
+                  opt-in e ciente desse custo.
+                </p>
+              </div>
               <p className="rounded-xl border border-border bg-surface-subtle px-3 py-2 text-sm text-foreground">
                 Clientes com opt-in agora: <strong>{optIns.length}</strong>
               </p>

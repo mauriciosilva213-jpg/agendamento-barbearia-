@@ -449,6 +449,19 @@ export function criarRepositorioMemoria(): RepositorioMemoria {
       return copiar(exigirTenant(barbeariaId).usuariosAdmin)
     },
 
+    async listarUsuariosAdminPorEmail(email) {
+      const normalizado = email.trim().toLowerCase()
+      const encontrados: UsuarioAdmin[] = []
+      for (const estado of tenants.values()) {
+        for (const usuario of estado.usuariosAdmin) {
+          if (usuario.email.trim().toLowerCase() === normalizado) {
+            encontrados.push(copiar(usuario))
+          }
+        }
+      }
+      return encontrados
+    },
+
     async criarUsuarioAdmin(barbeariaId, usuario) {
       const estado = exigirTenant(barbeariaId)
       const emailNorm = usuario.email.trim().toLowerCase()

@@ -242,7 +242,7 @@ export function CardCadastroNegocio({ onVoltar, onEnviar }: PropsCardCadastroNeg
           </button>
 
           <Link
-            href="/entrar"
+            href="/entrar?recuperar=1"
             className="font-heading rounded-sm font-semibold text-muted-foreground transition hover:text-brand-gold hover:underline focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
             Esqueceu a senha?
