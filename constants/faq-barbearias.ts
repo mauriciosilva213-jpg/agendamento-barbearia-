@@ -1,0 +1,32 @@
+export type ItemFaqBarbearia = {
+  id: string
+  pergunta: string
+  resposta: string
+}
+
+export const FAQ_BARBEARIAS: ItemFaqBarbearia[] = [
+  {
+    id: 'migrar-agenda',
+    pergunta: 'Consigo migrar da minha agenda atual?',
+    resposta:
+      'Sim. Você pode importar o cadastro dos clientes por CSV no painel. Serviços, profissionais e horários de funcionamento você configura na própria plataforma e já começa a agenda no mesmo dia. A migração não traz automaticamente a agenda antiga de outros sistemas — só o cadastro de clientes.',
+  },
+  {
+    id: 'teste-gratis',
+    pergunta: 'Tem período de teste?',
+    resposta:
+      'Sim. Você cria a conta, monta o essencial no painel e testa a operação antes de fechar o plano. Se quiser, fale com a gente pelo WhatsApp comercial para orientar o início.',
+  },
+  {
+    id: 'tempo-configurar',
+    pergunta: 'Quanto tempo leva para começar a usar?',
+    resposta:
+      'A configuração inicial cobre negócio, serviços, profissionais e expediente. Com o básico definido, a barbearia já consegue receber agendamentos no mesmo dia. O tempo depende do tamanho da equipe e da lista de serviços.',
+  },
+  {
+    id: 'whatsapp-tarifas',
+    pergunta: 'As mensagens no WhatsApp têm custo extra?',
+    resposta:
+      'Depende do plano e do tipo de envio. Cotas de mensagens automáticas entram nos planos Pro e Premium; lembretes manuais não consomem a cota. As tarifas da Meta (WhatsApp Business) são cobradas à parte, fora da mensalidade BarberGold.',
+  },
+]
