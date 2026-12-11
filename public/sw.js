@@ -1,6 +1,11 @@
 /* Service worker mínimo do BarberGold — habilita instalação PWA. */
 const CACHE = 'barbergold-shell-v1'
-const PRECACHE = ['/para-barbearias', '/brand/barbergold-icon.png']
+const PRECACHE = [
+  '/para-barbearias',
+  '/brand/barbergold-icon.png',
+  '/brand/barbergold-icon-192.png',
+  '/brand/barbergold-icon-maskable-512.png',
+]
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

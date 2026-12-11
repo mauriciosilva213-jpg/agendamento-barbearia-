@@ -11,6 +11,7 @@ import {
 
 import { CarrosselSolucoes } from '@/components/carrossel-solucoes'
 import { DepoimentosBarbearias } from '@/components/depoimentos-barbearias'
+import { DestaqueInstalarApp } from '@/components/destaque-instalar-app'
 import { FaqBarbearias } from '@/components/faq-barbearias'
 import { TarifasWhatsappAviso } from '@/components/tarifas-whatsapp-aviso'
 import { PLANOS_ASSINATURA, rotuloProfissionaisDoPlano } from '@/utils/planos-assinatura'
@@ -144,6 +145,12 @@ export default function PaginaComercialBarberGold() {
               Planos
             </a>
             <a
+              href="#app"
+              className="font-heading rounded-lg px-2 py-2 text-sm font-medium text-muted-foreground transition-colors duration-200 hover:text-foreground"
+            >
+              App
+            </a>
+            <a
               href="#faq"
               className="font-heading rounded-lg px-2 py-2 text-sm font-medium text-muted-foreground transition-colors duration-200 hover:text-foreground"
             >
@@ -227,6 +234,12 @@ export default function PaginaComercialBarberGold() {
                 Explorar barbearia demo
               </Link>
               <a
+                href="#app"
+                className="font-heading inline-flex items-center justify-center gap-2 rounded-full border border-brand-gold/40 bg-brand-gold/10 px-6 py-3 text-sm font-semibold text-brand-gold transition hover:border-brand-gold/60 hover:bg-brand-gold/15"
+              >
+                Instalar app
+              </a>
+              <a
                 href="#planos"
                 className="font-heading inline-flex items-center justify-center rounded-full border border-border bg-surface-subtle px-6 py-3 text-sm font-semibold text-foreground transition hover:border-brand-gold/35 hover:bg-surface-elevated"
               >
@@ -248,6 +261,8 @@ export default function PaginaComercialBarberGold() {
             </p>
           </div>
         </section>
+
+        <DestaqueInstalarApp />
 
         {/* Soluções para cada etapa da sua barbearia */}
         <CarrosselSolucoes />
