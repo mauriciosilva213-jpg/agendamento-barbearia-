@@ -15,7 +15,7 @@ export const FAQ_BARBEARIAS: ItemFaqBarbearia[] = [
     id: 'teste-gratis',
     pergunta: 'Tem período de teste?',
     resposta:
-      'Sim. Você cria a conta, monta o essencial no painel e testa a operação antes de fechar o plano. Se quiser, fale com a gente pelo WhatsApp comercial para orientar o início.',
+      'Nesta fase a BarberGold está com acesso liberado sem cobrança: você cria a conta, confirma o e-mail e já usa o painel com os recursos do Gold Premium. Quando a cobrança automática entrar no ar, avisaremos com antecedência.',
   },
   {
     id: 'tempo-configurar',

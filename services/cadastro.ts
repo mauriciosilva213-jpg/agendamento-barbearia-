@@ -1,3 +1,4 @@
+import { ACESSO_LIVRE_SEM_COBRANCA } from '@/constants/acesso-livre'
 import { BARBEARIA_PADRAO_ID } from '@/constants/barbearia'
 import { gerarHashSenha } from '@/lib/senha'
 import { slugValido } from '@/lib/tenant'
@@ -169,7 +170,7 @@ export async function criarSolicitacaoCadastroServico(
 
     const solicitacao = await repositorio.criarSolicitacaoCadastro({
       status: 'pendente_aprovacao',
-      pagamentoConfirmado: false,
+      pagamentoConfirmado: ACESSO_LIVRE_SEM_COBRANCA,
       nomeResponsavel,
       telefone: telefoneDigitos,
       cpfCnpj,
@@ -249,7 +250,7 @@ export async function marcarSolicitacaoAprovadaServico(
   if (!atual) {
     return { ok: false, mensagem: 'Solicitação de cadastro não encontrada.' }
   }
-  if (!atual.pagamentoConfirmado) {
+  if (!atual.pagamentoConfirmado && !ACESSO_LIVRE_SEM_COBRANCA) {
     return {
       ok: false,
       mensagem:

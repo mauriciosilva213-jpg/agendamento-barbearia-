@@ -16,6 +16,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { QrCodePix } from '@/components/qrcode-pix'
 import { Button } from '@/components/ui/button'
 import { classeCampo } from '@/components/ui-app'
+import { ACESSO_LIVRE_SEM_COBRANCA } from '@/constants/acesso-livre'
 import { cn } from '@/lib/utils'
 import {
   calcularProgressoTeste,
@@ -308,24 +309,41 @@ export function AssinaturaPainel({
 
   return (
     <div className="flex flex-col gap-4">
+      {ACESSO_LIVRE_SEM_COBRANCA ? (
+        <section className="rounded-xl border border-brand-gold/35 bg-brand-gold/10 px-4 py-4 sm:px-6">
+          <h2 className="font-heading text-lg font-bold tracking-tight text-foreground">
+            Acesso liberado sem cobrança
+          </h2>
+          <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+            Nesta fase a BarberGold libera os recursos do <strong className="text-foreground">Gold Premium</strong>{' '}
+            sem pagamento. Use o painel normalmente; a cobrança automática será avisada antes de
+            entrar no ar.
+          </p>
+        </section>
+      ) : null}
+
       <section className="rounded-xl border border-border bg-card px-4 py-5 sm:px-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-xl">
             <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground">
-              {pago
-                ? `Plano ${planoPagoAtual?.nome ?? assinaturaAtiva?.planoNome ?? 'ativo'}`
-                : progresso.encerrado
-                  ? 'Período de teste encerrado'
-                  : progresso.diasRestantes === 1
-                    ? 'Falta 1 dia de teste'
-                    : `Faltam ${progresso.diasRestantes} dias de teste`}
+              {ACESSO_LIVRE_SEM_COBRANCA
+                ? 'Planos BarberGold'
+                : pago
+                  ? `Plano ${planoPagoAtual?.nome ?? assinaturaAtiva?.planoNome ?? 'ativo'}`
+                  : progresso.encerrado
+                    ? 'Período de teste encerrado'
+                    : progresso.diasRestantes === 1
+                      ? 'Falta 1 dia de teste'
+                      : `Faltam ${progresso.diasRestantes} dias de teste`}
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              {pago
-                ? 'Assinatura ativa. Troque de plano abaixo quando quiser fazer upgrade.'
-                : progresso.encerrado
-                  ? 'Ative um plano para continuar com agendas, clientes e a gestão da equipe.'
-                  : 'Ative agora para não interromper agendas, clientes e a gestão da equipe.'}
+              {ACESSO_LIVRE_SEM_COBRANCA
+                ? 'Confira a oferta. Hoje o acesso permanece liberado sem bloquear o painel.'
+                : pago
+                  ? 'Assinatura ativa. Troque de plano abaixo quando quiser fazer upgrade.'
+                  : progresso.encerrado
+                    ? 'Ative um plano para continuar com agendas, clientes e a gestão da equipe.'
+                    : 'Ative agora para não interromper agendas, clientes e a gestão da equipe.'}
             </p>
           </div>
           {!pago ? (

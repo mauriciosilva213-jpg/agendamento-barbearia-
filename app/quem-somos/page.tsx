@@ -271,8 +271,8 @@ export default function PaginaQuemSomos() {
       <footer className="border-t border-border bg-background px-4 py-8 text-center text-[13px] text-text-subtle">
         <p className="font-heading text-sm text-foreground/85">BarberGold · Gestão Inteligente</p>
         <p className="mt-1">
-          Apresentação comercial em evolução · Sem cadastro público ou cobrança automatizada nesta
-          etapa.
+          Acesso liberado sem cobrança nesta fase · Cadastro aberto; cobrança automática ainda não
+          está ativa.
         </p>
         <nav
           aria-label="Rodapé"

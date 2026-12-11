@@ -14,6 +14,11 @@
 - [ ] Garantir templates de lembrete/confirmação aprovados como **utilidade** (evitar marketing por engano).
 - [ ] Revalidar planilha BRL da Meta após 1º/jan/2027 (calendário de preços).
 
+## Acesso e cobrança
+
+- [x] Fase sem cobrança: `ACESSO_LIVRE_SEM_COBRANCA` libera painel e recursos do Gold Premium sem pagamento.
+- [ ] Quando for cobrar de verdade: desligar o flag e ligar gateway (Mercado Pago/Asaas) com webhook de liberação automática.
+
 ## Documentos legais (Termos de Uso e Política de Privacidade)
 
 - [x] Rotina técnica de retenção de 30 dias (cron `/api/cron/retencao-lgpd` + limpeza local no painel de clientes).

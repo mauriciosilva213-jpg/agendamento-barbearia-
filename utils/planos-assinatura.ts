@@ -1,4 +1,8 @@
 import {
+  ACESSO_LIVRE_SEM_COBRANCA,
+  PLANO_ACESSO_LIVRE_ID,
+} from '@/constants/acesso-livre'
+import {
   calcularProgressoTeste,
   lerAssinaturaPaga,
 } from '@/utils/assinatura-teste'
@@ -196,6 +200,26 @@ export function obterEntitlementsPlano(
   barbeariaId: string,
   dataCadastro?: string | null,
 ): EntitlementsPlano {
+  if (ACESSO_LIVRE_SEM_COBRANCA) {
+    const plano =
+      obterDefinicaoPlano(PLANO_ACESSO_LIVRE_ID) ??
+      obterDefinicaoPlano('profissional') ??
+      PLANOS_ASSINATURA[2]
+    return {
+      planoId: plano.id,
+      planoNome: plano.nome,
+      pago: true,
+      emTeste: false,
+      maxProfissionais: plano.profissionais,
+      gestaoEquipeComissao: plano.gestaoEquipeComissao,
+      notasFiscais: plano.notasFiscais,
+      estoque: plano.estoque,
+      marketingAvancado: plano.marketingAvancado,
+      maxMensagensWhatsapp: plano.maxMensagensWhatsapp,
+      maxUnidades: plano.unidades,
+    }
+  }
+
   const assinatura = lerAssinaturaPaga(barbeariaId)
   if (assinatura) {
     const plano =

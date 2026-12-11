@@ -1,3 +1,4 @@
+import { ACESSO_LIVRE_SEM_COBRANCA } from '@/constants/acesso-livre'
 import { chaveStorageDaBarbearia } from '@/lib/tenant'
 
 export const DIAS_TESTE = 7
@@ -105,6 +106,7 @@ export function acessoPainelBloqueadoPorTeste(
   barbeariaId: string,
   dataCadastro?: string | null,
 ): boolean {
+  if (ACESSO_LIVRE_SEM_COBRANCA) return false
   if (lerAssinaturaPaga(barbeariaId)) return false
   return calcularProgressoTeste(dataCadastro, barbeariaId).encerrado
 }
