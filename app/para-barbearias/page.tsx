@@ -14,6 +14,7 @@ import { DepoimentosBarbearias } from '@/components/depoimentos-barbearias'
 import { DestaqueInstalarApp } from '@/components/destaque-instalar-app'
 import { FaqBarbearias } from '@/components/faq-barbearias'
 import { TarifasWhatsappAviso } from '@/components/tarifas-whatsapp-aviso'
+import { VideoPromoBarberGold } from '@/components/video-promo-barbergold'
 import { ROTA_CLIENTE_DEMO } from '@/constants/barbearia'
 import { PLANOS_ASSINATURA, rotuloProfissionaisDoPlano } from '@/utils/planos-assinatura'
 import { formatarPreco } from '@/utils/tempo'
@@ -146,6 +147,12 @@ export default function PaginaComercialBarberGold() {
               Planos
             </a>
             <a
+              href="#video"
+              className="font-heading rounded-lg px-2 py-2 text-sm font-medium text-muted-foreground transition-colors duration-200 hover:text-foreground"
+            >
+              Vídeo
+            </a>
+            <a
               href="#app"
               className="font-heading rounded-lg px-2 py-2 text-sm font-medium text-muted-foreground transition-colors duration-200 hover:text-foreground"
             >
@@ -262,6 +269,8 @@ export default function PaginaComercialBarberGold() {
             </p>
           </div>
         </section>
+
+        <VideoPromoBarberGold />
 
         <DestaqueInstalarApp />
 
