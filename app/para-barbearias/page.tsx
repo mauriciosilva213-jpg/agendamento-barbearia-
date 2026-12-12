@@ -14,6 +14,7 @@ import { DepoimentosBarbearias } from '@/components/depoimentos-barbearias'
 import { DestaqueInstalarApp } from '@/components/destaque-instalar-app'
 import { FaqBarbearias } from '@/components/faq-barbearias'
 import { TarifasWhatsappAviso } from '@/components/tarifas-whatsapp-aviso'
+import { ROTA_CLIENTE_DEMO } from '@/constants/barbearia'
 import { PLANOS_ASSINATURA, rotuloProfissionaisDoPlano } from '@/utils/planos-assinatura'
 import { formatarPreco } from '@/utils/tempo'
 
@@ -228,7 +229,7 @@ export default function PaginaComercialBarberGold() {
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
               <Link
-                href="/b/romulo-barber"
+                href={ROTA_CLIENTE_DEMO}
                 className="font-heading inline-flex items-center justify-center rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-6 py-3 text-sm font-bold text-primary-foreground shadow-sm transition hover:brightness-105"
               >
                 Explorar barbearia demo

@@ -33,7 +33,7 @@ Empresarial está cadastrado, mas oculto da oferta atual. Não anunciar nem ofer
 Observação: cotas WhatsApp são de mensagens automáticas; manuais não consomem. Tarifas Meta são à parte (barbearia paga a Meta). Preferir utilidade em lembretes/confirmações; marketing em campanhas custa mais. Não anunciar emissão automática de notas até Focus NFe ativo.
 Ainda fora / próxima etapa: Pix/TED automático de comissão, Focus NFe automático e multiunidade de produto. Clube de assinaturas não está na oferta atual.
 
-Cadastro: /cadastro · Entrar: /entrar · Demonstração: /b/romulo-barber · Planos: /planos e /para-barbearias#planos
+Cadastro: /cadastro · Entrar: /entrar · Demonstração: /b/joao-guilherme · Planos: /planos e /para-barbearias#planos
 WhatsApp comercial: use o número configurado na página quando disponível; se não estiver no contexto, oriente a usar os canais oficiais do site.
 `.trim()
 

@@ -2,6 +2,8 @@ import type { Barbearia, Configuracao, Profissional, Servico } from '@/models/ti
 import { DIAS_SEMANA, type DiaSemana } from '@/models/tipos'
 
 export const BARBEARIA_PADRAO_ID = 'joao-guilherme' as const
+/** Demo pública em produção (romulo-barber existe só no seed local). */
+export const ROTA_CLIENTE_DEMO = `/b/${BARBEARIA_PADRAO_ID}` as const
 export const INTERVALO_MINUTOS = 30
 export const TELEFONE_CONTATO_INICIAL = '+55 24 99841-9361' as const
 export const ENDERECO_INICIAL =

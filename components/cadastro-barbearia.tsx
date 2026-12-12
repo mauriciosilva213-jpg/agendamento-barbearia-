@@ -22,11 +22,11 @@ import {
   atualizarEmailSolicitacaoCadastro,
 } from '@/app/acoes'
 import { CardConfirmacaoEmail } from '@/components/card-confirmacao-email'
+import { ROTA_CLIENTE_DEMO } from '@/constants/barbearia'
 import type { SolicitacaoCadastro } from '@/models/tipos'
 import { apenasDigitos, telefoneValido } from '@/utils/telefone'
 
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const ROTA_CLIENTE_DEMO = '/b/romulo-barber'
 
 const CLASSE_CAMPO =
   'h-9.5 w-full rounded-xl border bg-surface-subtle pr-3 pl-9.5 text-sm text-foreground placeholder:text-text-subtle outline-none transition focus:ring-2'

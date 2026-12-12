@@ -2,14 +2,13 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 
 import { FormularioEntrarAdmin } from '@/components/entrar-admin'
+import { ROTA_CLIENTE_DEMO } from '@/constants/barbearia'
 import { rotasDaBarbearia, slugValido } from '@/lib/tenant'
 
 export const metadata: Metadata = {
   title: 'Entrar | BarberGold Gestão Inteligente',
   description: 'Acesse o painel administrativo da sua barbearia na plataforma BarberGold.',
 }
-
-const ROTA_CLIENTE_DEMO = '/b/romulo-barber'
 
 export default async function PaginaEntrar({
   searchParams,
