@@ -23,7 +23,7 @@ export function VideoPromoBarberGold() {
           controls
           playsInline
           preload="metadata"
-          poster="/brand/barbearia-barbergold.png"
+          poster="/brand/salao-beleza-barbergold.jpg"
         >
           <source src="/videos/barbergold-promo.mp4" type="video/mp4" />
           Seu navegador não reproduz vídeo. Abra o arquivo em /videos/barbergold-promo.mp4.
