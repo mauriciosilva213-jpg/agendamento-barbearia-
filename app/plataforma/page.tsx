@@ -10,15 +10,29 @@ export const dynamic = 'force-dynamic'
 
 export default async function PaginaPlataforma() {
   const configurada = plataformaConfigurada()
-  const sessao = configurada ? await obterSessaoPlataforma() : null
+  let sessao = null as Awaited<ReturnType<typeof obterSessaoPlataforma>>
+  try {
+    sessao = configurada ? await obterSessaoPlataforma() : null
+  } catch (erro) {
+    console.error('[plataforma] Falha ao ler sessão:', erro)
+    sessao = null
+  }
 
-  const [barbeariasIniciais, auditoriaInicial, solicitacoesIniciais] = sessao
-    ? await Promise.all([
+  let barbeariasIniciais: Awaited<ReturnType<typeof listarBarbeariasPlataforma>> = []
+  let auditoriaInicial: Awaited<ReturnType<typeof listarAuditoriaPlataformaServico>> = []
+  let solicitacoesIniciais: Awaited<ReturnType<typeof listarSolicitacoesCadastroPlataforma>> = []
+
+  if (sessao) {
+    try {
+      ;[barbeariasIniciais, auditoriaInicial, solicitacoesIniciais] = await Promise.all([
         listarBarbeariasPlataforma(),
         listarAuditoriaPlataformaServico(50),
         listarSolicitacoesCadastroPlataforma(50),
       ])
-    : [[], [], []]
+    } catch (erro) {
+      console.error('[plataforma] Falha ao carregar dados iniciais:', erro)
+    }
+  }
 
   return (
     <PainelPlataforma
