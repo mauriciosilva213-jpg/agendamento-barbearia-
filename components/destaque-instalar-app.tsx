@@ -3,6 +3,8 @@
 import { Download, Share, Smartphone } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
+import { useIdioma } from '@/components/provedor-idioma'
+
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
@@ -26,6 +28,7 @@ function jaInstalado(): boolean {
 }
 
 export function DestaqueInstalarApp() {
+  const { t } = useIdioma()
   const [promptEvento, setPromptEvento] = useState<BeforeInstallPromptEvent | null>(null)
   const [ios, setIos] = useState(false)
   const [instalado, setInstalado] = useState(false)
@@ -74,24 +77,23 @@ export function DestaqueInstalarApp() {
         <div className="flex flex-col gap-4">
           <span className="font-heading inline-flex w-fit items-center gap-2 rounded-full border border-brand-gold/35 bg-surface-subtle px-3 py-1 text-[13px] font-semibold tracking-wider text-brand-gold uppercase">
             <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
-            App no celular
+            {t.app.badge}
           </span>
 
           <h2
             id="titulo-app"
             className="font-heading text-[clamp(1.5rem,2.8vw,2.25rem)] leading-tight font-bold text-foreground"
           >
-            Instale a BarberGold no Android e no iPhone
+            {t.app.titulo}
           </h2>
 
           <p className="max-w-xl text-[clamp(0.95rem,1.3vw,1.0625rem)] leading-relaxed text-muted-foreground">
-            Sem loja e sem custo extra: o app abre direto do site, com ícone na tela inicial, para
-            gestora e equipe acessarem a plataforma com um toque.
+            {t.app.descricao}
           </p>
 
           {instalado ? (
             <p className="rounded-xl border border-brand-gold/30 bg-brand-gold/10 px-4 py-3 text-sm text-foreground">
-              App já instalado neste aparelho. Abra pelo ícone BarberGold na tela inicial.
+              {t.app.jaInstalado}
             </p>
           ) : promptEvento ? (
             <button
@@ -100,42 +102,32 @@ export function DestaqueInstalarApp() {
               className="font-heading inline-flex w-fit items-center justify-center gap-2 rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-7 py-3.5 text-sm font-bold text-primary-foreground shadow-sm transition hover:brightness-105"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
-              Instalar app agora
+              {t.app.instalarAgora}
             </button>
           ) : ios ? (
             <div className="rounded-xl border border-border bg-surface-subtle px-4 py-3 text-sm leading-relaxed text-muted-foreground">
-              No <strong className="text-foreground">Safari</strong>, toque em{' '}
-              <Share className="inline h-3.5 w-3.5 text-brand-gold" aria-hidden="true" />{' '}
-              <strong className="text-foreground">Compartilhar</strong> →{' '}
-              <strong className="text-foreground">Adicionar à Tela de Início</strong>.
+              {t.app.ajudaIos}{' '}
+              <Share className="inline h-3.5 w-3.5 text-brand-gold" aria-hidden="true" />
             </div>
           ) : (
             <div className="rounded-xl border border-border bg-surface-subtle px-4 py-3 text-sm leading-relaxed text-muted-foreground">
-              No <strong className="text-foreground">Chrome Android</strong>: menu ⋮ →{' '}
-              <strong className="text-foreground">Instalar app</strong> ou{' '}
-              <strong className="text-foreground">Adicionar à tela inicial</strong>.
+              {t.app.ajudaAndroid}
             </div>
           )}
         </div>
 
         <ul className="flex flex-col gap-3">
           <li className="rounded-2xl border border-border/80 bg-background/60 px-4 py-3.5">
-            <p className="font-heading text-sm font-bold text-foreground">Android</p>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              Chrome → Instalar app. Abre em tela cheia, como aplicativo.
-            </p>
+            <p className="font-heading text-sm font-bold text-foreground">{t.app.androidTitulo}</p>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t.app.androidTexto}</p>
           </li>
           <li className="rounded-2xl border border-border/80 bg-background/60 px-4 py-3.5">
-            <p className="font-heading text-sm font-bold text-foreground">iPhone</p>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              Safari → Compartilhar → Adicionar à Tela de Início.
-            </p>
+            <p className="font-heading text-sm font-bold text-foreground">{t.app.iphoneTitulo}</p>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t.app.iphoneTexto}</p>
           </li>
           <li className="rounded-2xl border border-brand-gold/25 bg-brand-gold/5 px-4 py-3.5">
-            <p className="font-heading text-sm font-bold text-brand-gold">Sem custo de loja</p>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              Não precisa Play Store nem App Store — usa o mesmo site BarberGold.
-            </p>
+            <p className="font-heading text-sm font-bold text-brand-gold">{t.app.semCustoTitulo}</p>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t.app.semCustoTexto}</p>
           </li>
         </ul>
       </div>

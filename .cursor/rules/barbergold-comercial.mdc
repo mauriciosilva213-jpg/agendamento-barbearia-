@@ -1,0 +1,32 @@
+---
+description: Textos e UI da página comercial BarberGold (honestidade e seções)
+globs: app/para-barbearias/**/*,constants/faq-barbearias.ts,components/faq-barbearias.tsx,components/destaque-instalar-app.tsx,components/video-promo-barbergold.tsx,app/planos/**/*,services/assistente.ts
+alwaysApply: false
+---
+
+# Página comercial `/para-barbearias`
+
+## Conteúdo
+
+- FAQ e copy devem refletir o que o painel faz hoje (CSV, wizard, WhatsApp/tarifas Meta à parte).
+- Não prometer migração automática de agenda Trinks/Booksy nem “garantia de 10 minutos”.
+- Gold Start na vitrine: **R$ 29,90 / 1 barbeiro**.
+
+## Seções esperadas
+
+- `#video` — vídeo promocional (`public/videos/barbergold-promo.mp4`)
+- `#app` — instalação PWA Android/iPhone
+- `#planos` — Start / Pro / Premium + aviso tarifas WhatsApp
+- `#faq` — perguntas honestas
+
+## CTAs
+
+- Demo → `ROTA_CLIENTE_DEMO` (`/b/joao-guilherme`)
+- Teste grátis → `/cadastro`
+- Já sou cliente → `/entrar`
+
+## Idioma
+
+- Seletor **PT | EN** no header comercial.
+- Textos em `constants/i18n/comercial-pt.ts` e `comercial-en.ts`.
+- Benefícios dos cards de plano ainda vêm de `PLANOS_ASSINATURA` (PT); UI/FAQ/hero/app/vídeo seguem o idioma escolhido.

@@ -1,0 +1,46 @@
+---
+description: Decisões de produto BarberGold (acesso, planos, demo, PWA, textos)
+alwaysApply: true
+---
+
+# BarberGold — decisões de produto
+
+## Acesso e cobrança
+
+- Flag `ACESSO_LIVRE_SEM_COBRANCA` em `constants/acesso-livre.ts` libera o painel e recursos do **Gold Premium** sem pagamento.
+- Cadastro nesta fase **não** exige confirmação manual de pagamento.
+- Liberação automática pós-Pix **só** com gateway + webhook. Pix estático (chave CPF) **não** confirma sozinho.
+- Ao cobrar de verdade: desligar o flag e integrar gateway (Mercado Pago/Asaas).
+
+## Planos comerciais
+
+- **Gold Start:** R$ 29,90 · **1 barbeiro** (`profissionais: 1`).
+- Com 1 profissional no cadastro → sugerir Start; 2–3 → Pro; 4–5 → Premium.
+- Empresarial permanece oculto da vitrine (`publicado: false`) até decisão comercial.
+
+## Demo pública
+
+- Demo em produção: `/b/joao-guilherme` (`ROTA_CLIENTE_DEMO` em `constants/barbearia.ts`).
+- **Não** linkar `/b/romulo-barber` em produção — existe só no seed local.
+
+## PWA / app
+
+- App = **PWA** (sem Play Store / App Store, sem custo de loja).
+- Manifest + SW em produção; destaque de instalação em `/para-barbearias#app`.
+
+## Textos comerciais e legais
+
+- Promessas fiéis ao produto: CSV de clientes ≠ migração completa de agenda de terceiros.
+- Política/Termos: evitar `[PREENCHER]`; `DOCUMENTOS_LEGAIS_PUBLICADOS = true` quando publicados.
+- URL pública: `https://barbergold.supplymasteracademy.com.br`.
+
+## Admin da plataforma
+
+- `/plataforma` exige `PLATFORM_ADMIN_SECRET` (≥ 32 chars) na Vercel Production.
+- Sem a variável, a área fica desabilitada (fail-closed).
+
+## Idioma
+
+- Site comercial: **PT-BR** (padrão) + **EN** via seletor (`ProvedorIdioma` / `SeletorIdioma`).
+- Preferência em `localStorage` (`barbergold-idioma`); navegador em inglês inicia em EN.
+- Painel admin e páginas de agendamento da barbearia permanecem em português nesta fase.

@@ -4,6 +4,7 @@ import { Inter, Montserrat } from 'next/font/google'
 
 import { AssistenteBarberGold } from '@/components/assistente-barbergold'
 import { Cabecalho } from '@/components/cabecalho'
+import { ProvedorIdioma } from '@/components/provedor-idioma'
 import { RegistrarPwa } from '@/components/registrar-pwa'
 import './globals.css'
 
@@ -67,11 +68,13 @@ export default function RootLayout({
   return (
     <html lang="pt-BR" className={`${inter.variable} ${montserrat.variable}`}>
       <body className="font-sans antialiased">
-        <Cabecalho />
-        {children}
-        <AssistenteBarberGold />
-        <RegistrarPwa />
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+        <ProvedorIdioma>
+          <Cabecalho />
+          {children}
+          <AssistenteBarberGold />
+          <RegistrarPwa />
+          {process.env.NODE_ENV === 'production' && <Analytics />}
+        </ProvedorIdioma>
       </body>
     </html>
   )

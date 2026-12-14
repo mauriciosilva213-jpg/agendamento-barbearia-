@@ -1,19 +1,24 @@
+'use client'
+
+import { useIdioma } from '@/components/provedor-idioma'
+
 export function VideoPromoBarberGold() {
+  const { t } = useIdioma()
+
   return (
     <section id="video" aria-labelledby="titulo-video" className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
         <p className="text-xs font-semibold tracking-wider text-brand-gold uppercase">
-          BarberGold · vídeo
+          {t.video.eyebrow}
         </p>
         <h2
           id="titulo-video"
           className="font-heading text-[clamp(1.5rem,2.6vw,2.125rem)] leading-tight font-bold text-foreground"
         >
-          A gestão da barbearia no ritmo do atendimento
+          {t.video.titulo}
         </h2>
         <p className="max-w-3xl text-[clamp(0.95rem,1.3vw,1.0625rem)] leading-relaxed text-muted-foreground">
-          Veja o clima da operação: agenda organizada, presença no celular e foco no cliente —
-          com a BarberGold por trás.
+          {t.video.descricao}
         </p>
       </div>
 

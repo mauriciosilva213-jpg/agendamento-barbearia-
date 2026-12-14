@@ -1,0 +1,28 @@
+---
+description: Acesso admin da plataforma e variáveis de produção
+globs: app/plataforma/**/*,lib/sessao-plataforma.ts,components/painel-plataforma.tsx,services/cadastro.ts,constants/acesso-livre.ts
+alwaysApply: false
+---
+
+# Plataforma e acesso
+
+## `/plataforma`
+
+- Sessão isolada via cookie `barbergold_plataforma` e `PLATFORM_ADMIN_SECRET`.
+- Página deve degradar com try/catch (não 500 se banco/sessão falhar).
+- Login: identificação + valor puro da chave (sem `NOME=` e sem aspas).
+
+## Produção (Vercel)
+
+Variáveis críticas em Production:
+
+- `PLATFORM_ADMIN_SECRET` (≥ 32)
+- `NEXT_PUBLIC_APP_URL` = `https://barbergold.supplymasteracademy.com.br`
+- Supabase / e-mail conforme ambiente
+
+Após mudar env: **Redeploy**.
+
+## Cadastro
+
+- Com `ACESSO_LIVRE_SEM_COBRANCA`: `pagamentoConfirmado` já nasce true; aprovação não bloqueia por pagamento.
+- Com `DOCUMENTOS_LEGAIS_PUBLICADOS`: aceite de termos/privacidade válido no cadastro.
