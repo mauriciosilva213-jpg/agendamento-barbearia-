@@ -11,6 +11,7 @@ import { obterUrlPublicaApp } from '@/lib/email/url-publica'
 import type { Resultado } from '@/models/tipos'
 import { enviarMensagemWhatsapp, whatsappConfigurado } from '@/services/whatsapp'
 import { obterRepositorio } from '@/storage'
+import { montarTextoWhatsappComunicado } from '@/utils/comunicado-whatsapp'
 import { apenasDigitos, telefoneValido } from '@/utils/telefone'
 
 const LIMITE_DESTINATARIOS = 300
@@ -69,12 +70,6 @@ export type ResultadoEnvioComunicado = {
   whatsappEnviados: number
   emailEnviados: number
   falhas: string[]
-}
-
-function primeiroNome(nomeCompleto: string): string {
-  const limpo = nomeCompleto.trim()
-  if (!limpo) return 'tudo bem'
-  return limpo.split(/\s+/)[0] ?? limpo
 }
 
 function usaWhatsapp(canal: CanalComunicado) {
@@ -163,13 +158,7 @@ function validarConteudo(canal: CanalComunicado, assunto: string, corpo: string)
 }
 
 function montarTextoWhatsapp(nome: string, corpo: string): string {
-  const texto = corpo.replaceAll('{nome}', primeiroNome(nome)).trim()
-  return [
-    texto,
-    '',
-    `Acesse seu painel: ${obterUrlPublicaApp()}/entrar`,
-    'Para não receber mais mensagens da BarberGold, responda SAIR.',
-  ].join('\n')
+  return montarTextoWhatsappComunicado(nome, corpo, obterUrlPublicaApp())
 }
 
 async function enviarEmailPara(email: string, nome: string, assunto: string, corpo: string) {
