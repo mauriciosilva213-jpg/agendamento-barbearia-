@@ -951,8 +951,10 @@ export async function carregarDestinatariosComunicadoPlataforma(): Promise<
   if (!sessao) return PLATAFORMA_NAO_AUTORIZADA
   try {
     return { ok: true, valor: await listarDestinatariosTesteServico() }
-  } catch {
-    return { ok: false, mensagem: 'Não foi possível carregar os destinatários.' }
+  } catch (falha) {
+    console.error('[comunicados] Falha ao carregar destinatários:', falha)
+    const detalhe = falha instanceof Error ? falha.message : 'erro desconhecido'
+    return { ok: false, mensagem: `Não foi possível carregar os destinatários: ${detalhe}` }
   }
 }
 
