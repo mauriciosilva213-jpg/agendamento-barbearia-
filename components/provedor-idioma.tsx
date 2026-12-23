@@ -12,11 +12,15 @@ import {
 
 import {
   CHAVE_IDIOMA_STORAGE,
+  dicionarioAuth,
   dicionarioComercial,
+  dicionarioVitrine,
   htmlLang,
   IDIOMA_PADRAO,
   normalizarIdioma,
+  type DicionarioAuth,
   type DicionarioComercial,
+  type DicionarioVitrine,
   type Idioma,
 } from '@/constants/i18n'
 
@@ -24,6 +28,8 @@ type ContextoIdioma = {
   idioma: Idioma
   setIdioma: (idioma: Idioma) => void
   t: DicionarioComercial
+  auth: DicionarioAuth
+  vitrine: DicionarioVitrine
 }
 
 const IdiomaContext = createContext<ContextoIdioma | null>(null)
@@ -65,6 +71,8 @@ export function ProvedorIdioma({ children }: { children: ReactNode }) {
       idioma,
       setIdioma,
       t: dicionarioComercial(idioma),
+      auth: dicionarioAuth(idioma),
+      vitrine: dicionarioVitrine(idioma),
     }),
     [idioma, setIdioma],
   )

@@ -4,6 +4,7 @@ import { Star, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { registrarAvaliacaoCliente } from '@/app/acoes'
+import { useIdioma } from '@/components/provedor-idioma'
 import { cn } from '@/lib/utils'
 import type { AgendamentoDetalhado } from '@/models/tipos'
 import { formatarData } from '@/utils/tempo'
@@ -21,6 +22,9 @@ export function ModalAvaliacaoAtendimento({
   onFechar: () => void
   onSalvo: (agendamentoId: string) => void
 }) {
+  const { vitrine } = useIdioma()
+  const a = vitrine.avaliacao
+  const com = vitrine.consulta.com
   const [nota, setNota] = useState(0)
   const [hover, setHover] = useState(0)
   const [comentario, setComentario] = useState('')
@@ -51,7 +55,7 @@ export function ModalAvaliacaoAtendimento({
     if (!agendamento) return
     setAviso('')
     if (nota < 1) {
-      setAviso('Escolha de 1 a 5 estrelas.')
+      setAviso(a.erroNota)
       return
     }
     setSalvando(true)
@@ -102,10 +106,10 @@ export function ModalAvaliacaoAtendimento({
           id="titulo-avaliar-atendimento"
           className="pr-8 text-xl font-semibold italic text-brand-gold"
         >
-          Avaliar atendimento
+          {a.titulo}
         </h2>
         <p className="mt-2 text-sm text-foreground/90">
-          {agendamento.servicoNome} com {agendamento.profissionalNome}
+          {agendamento.servicoNome} {com} {agendamento.profissionalNome}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
           {formatarData(agendamento.data)} · {agendamento.horario}
@@ -113,7 +117,7 @@ export function ModalAvaliacaoAtendimento({
 
         <div className="mt-5 flex flex-col items-center gap-2">
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            Sua nota
+            {a.descricao}
           </p>
           <div
             className="flex items-center gap-1.5"
@@ -154,7 +158,7 @@ export function ModalAvaliacaoAtendimento({
         </div>
 
         <label className="mt-5 flex flex-col gap-1.5 text-sm">
-          <span className="text-muted-foreground">Comentário (opcional)</span>
+          <span className="text-muted-foreground">{a.comentario}</span>
           <textarea
             value={comentario}
             onChange={(event) => setComentario(event.target.value.slice(0, 500))}
@@ -181,7 +185,7 @@ export function ModalAvaliacaoAtendimento({
             disabled={salvando}
             className="w-full rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-5 py-3 text-sm font-semibold text-primary-foreground shadow-sm transition hover:brightness-105 disabled:opacity-60"
           >
-            {salvando ? 'Enviando…' : 'Enviar avaliação'}
+            {salvando ? a.enviando : a.enviar}
           </button>
           <button
             type="button"

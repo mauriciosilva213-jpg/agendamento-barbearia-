@@ -1,7 +1,7 @@
 import { ACESSO_LIVRE_SEM_COBRANCA } from '@/constants/acesso-livre'
 import { chaveStorageDaBarbearia } from '@/lib/tenant'
 
-export const DIAS_TESTE = 7
+export const DIAS_TESTE = 14
 export const CHAVE_INICIO_TESTE = 'barbergold-teste-inicio'
 export const CHAVE_ASSINATURA_PAGA = 'barbergold-assinatura-paga'
 

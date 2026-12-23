@@ -29,6 +29,8 @@ import {
   horariosParaData,
 } from '@/app/acoes'
 import { FotoCliente } from '@/components/foto-cliente'
+import { useIdioma } from '@/components/provedor-idioma'
+import { SeletorIdioma } from '@/components/seletor-idioma'
 import { CHAVE_CLIENTE_INICIAL } from '@/components/pagina-inicial'
 import {
   BARBEARIA_PADRAO_PUBLICA,
@@ -83,13 +85,16 @@ export function Reserva({
 }: {
   barbearia?: BarbeariaPublica
 }) {
+  const { vitrine } = useIdioma()
+  const v = vitrine
+  const r = vitrine.reserva
   const router = useRouter()
   const rotas = rotasDaBarbearia(barbearia.slug)
   const chaveCliente = chaveStorageDaBarbearia(CHAVE_CLIENTE_INICIAL, barbearia.id)
   const itensMenu = [
-    { href: rotas.inicio, rotulo: 'Início', icone: Home },
-    { href: rotas.consultar, rotulo: 'Meus horários', icone: Clock },
-    { href: rotas.admin, rotulo: 'Administração', icone: ShieldCheck },
+    { href: rotas.inicio, rotulo: v.menu.inicio, icone: Home },
+    { href: rotas.consultar, rotulo: v.menu.meusHorarios, icone: Clock },
+    { href: rotas.admin, rotulo: v.menu.administracao, icone: ShieldCheck },
   ]
   const [pronto, setPronto] = useState(false)
   const [menuAberto, setMenuAberto] = useState(false)
@@ -133,7 +138,7 @@ export function Reserva({
         setProfissionais(catalogo.profissionais)
         setEndereco(catalogo.endereco)
       })
-      .catch(() => setErro('Não foi possível carregar os serviços. Atualize a página.'))
+      .catch(() => setErro(r.erroServicos))
       .finally(() => setCarregandoServicos(false))
     try {
       const salvo = window.localStorage.getItem(chaveCliente)
@@ -153,7 +158,7 @@ export function Reserva({
   const hoje = new Date()
   const dataMinima = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`
 
-  const primeiroNome = nome.trim().split(/\s+/)[0] || 'visitante'
+  const primeiroNome = nome.trim().split(/\s+/)[0] || r.visitante
 
   const servicosFiltrados = servicos.filter((item) => {
     const bateBusca = item.nome.toLowerCase().includes(busca.trim().toLowerCase())
@@ -192,7 +197,7 @@ export function Reserva({
       })
       setDatasLivres(disponiveis)
     } catch {
-      setErro('Não foi possível carregar as datas disponíveis. Tente de novo.')
+      setErro(r.erroDatas)
       setDatasLivres([])
     } finally {
       setCarregandoDatas(false)
@@ -213,7 +218,7 @@ export function Reserva({
       })
       setHorarios(livres)
     } catch {
-      setErro('Não foi possível buscar os horários. Tente de novo.')
+      setErro(r.erroHorarios)
       setHorarios([])
     } finally {
       setCarregandoHorarios(false)
@@ -277,7 +282,7 @@ export function Reserva({
       setModalFinalizar(true)
       setErro('')
     } catch {
-      setErro('Não foi possível confirmar o agendamento agora. Tente novamente.')
+      setErro(r.erroConfirmar)
     } finally {
       setConfirmando(false)
     }
@@ -309,11 +314,11 @@ export function Reserva({
         />
 
         {/* Barra superior: Menu hambúrguer + Barra de busca */}
-        <header className="relative z-20 flex items-center gap-3 px-6 pt-6 pb-3">
+        <header className="relative z-20 flex items-center gap-2 px-6 pt-6 pb-3">
           <button
             type="button"
             onClick={() => setMenuAberto((aberto) => !aberto)}
-            aria-label={menuAberto ? 'Fechar menu' : 'Abrir menu'}
+            aria-label={menuAberto ? v.menu.fechar : v.menu.abrir}
             aria-expanded={menuAberto}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-brand-gold transition hover:bg-surface-elevated/70"
           >
@@ -328,8 +333,8 @@ export function Reserva({
                 setBusca(e.target.value)
                 if (passo !== 'servico' && passo !== 'pronto') setPasso('servico')
               }}
-              placeholder="Buscar serviço..."
-              aria-label="Buscar serviço"
+              placeholder={r.buscarServico}
+              aria-label={r.buscarAria}
               className="w-full rounded-full border border-input bg-surface-subtle py-2 pr-10 pl-4 text-sm text-foreground placeholder:text-text-subtle focus:border-brand-gold/60 focus:outline-none"
             />
             <Search
@@ -337,12 +342,13 @@ export function Reserva({
               className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-text-subtle"
             />
           </div>
+          <SeletorIdioma className="shrink-0" />
         </header>
 
         {/* Menu suspenso */}
         {menuAberto && (
           <nav
-            aria-label="Menu principal"
+            aria-label={v.menu.principal}
             className="relative z-20 mx-5 mb-2 rounded-2xl border border-brand-gold/25 bg-surface-subtle/95 p-2 shadow-md shadow-black/15 backdrop-blur-sm"
           >
             {itensMenu.map((item) => {
@@ -368,11 +374,11 @@ export function Reserva({
             <div className="min-w-0 flex-1">
               {barbearia.ficticia && (
                 <span className="font-heading mb-1.5 inline-flex items-center rounded-full border border-brand-gold/40 bg-surface-subtle px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-brand-gold uppercase">
-                  Demo
+                  {v.inicio.demo}
                 </span>
               )}
               <p className="font-heading truncate text-2xl font-semibold italic text-foreground">
-                Olá, {primeiroNome}
+                {v.consulta.ola.replace('{nome}', primeiroNome)}
               </p>
               <div className="mt-2 h-[1.5px] w-44 bg-gradient-to-r from-brand-gold/70 to-transparent" />
             </div>
@@ -381,28 +387,25 @@ export function Reserva({
           </section>
 
           {!pronto ? (
-            <p className="mt-8 text-sm text-text-subtle">Carregando a barbearia…</p>
+            <p className="mt-8 text-sm text-text-subtle">{r.carregandoBarbearia}</p>
           ) : !agendaAtiva && !(passo === 'pronto' && confirmado) ? (
             <section className="mt-8 rounded-2xl border border-brand-gold/30 bg-surface-subtle px-4 py-6 text-center">
               <h1 className="font-heading text-lg font-semibold text-foreground">
-                Agenda temporariamente pausada
+                {r.agendaIndisponivelTitulo}
               </h1>
-              <p className="mt-2 text-sm text-muted-foreground">
-                A {barbearia.nome} pausou o agendamento online neste momento. Tente novamente em
-                breve ou fale com a barbearia pelo telefone de contato.
-              </p>
+              <p className="mt-2 text-sm text-muted-foreground">{r.agendaIndisponivelDesc}</p>
               <Link
                 href={rotas.inicio}
                 className="mt-5 inline-flex items-center justify-center rounded-full border border-border bg-card px-5 py-2.5 text-sm font-semibold text-foreground hover:border-brand-gold/35"
               >
-                Voltar ao início
+                {r.voltarInicio}
               </Link>
             </section>
           ) : passo === 'pronto' && confirmado ? (
             <section className="mt-8 flex flex-col gap-4">
               <div className="flex items-center gap-2 text-brand-gold">
                 <CalendarCheck className="h-5 w-5" />
-                <h1 className="text-lg font-semibold italic">Horário confirmado</h1>
+                <h1 className="text-lg font-semibold italic">{r.horarioConfirmado}</h1>
               </div>
 
               <div className="rounded-2xl border border-border bg-surface-subtle p-4 shadow-sm">
@@ -415,7 +418,9 @@ export function Reserva({
                 <p className="text-sm text-foreground/90">
                   {confirmado.clienteNome} · {formatarTelefone(confirmado.telefone)}
                 </p>
-                <p className="mt-1 text-xs text-brand-gold">Status: {confirmado.status}</p>
+                <p className="mt-1 text-xs text-brand-gold">
+                  {r.status} {confirmado.status}
+                </p>
               </div>
 
               <button
@@ -423,7 +428,7 @@ export function Reserva({
                 onClick={novaReserva}
                 className="w-full rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-6 py-3 text-sm font-semibold text-primary-foreground shadow-sm transition hover:brightness-105"
               >
-                Fazer outra reserva
+                {r.agendarOutro}
               </button>
 
               <button
@@ -449,7 +454,7 @@ export function Reserva({
                   className="mt-5 inline-flex items-center gap-1.5 self-start text-xs font-medium text-brand-gold transition hover:underline"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
-                  Voltar
+                  {r.voltar}
                 </button>
               )}
 
@@ -468,10 +473,10 @@ export function Reserva({
                   <div className="relative mb-4 flex items-end gap-2">
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
-                        <h2 className="text-lg font-medium italic text-brand-gold">Serviços</h2>
+                        <h2 className="text-lg font-medium italic text-brand-gold">{r.servicos}</h2>
                         {categoria !== 'Todos' && (
                           <span className="rounded-full border border-brand-gold/30 bg-surface-subtle px-2 py-0.5 text-[11px] font-medium text-brand-gold">
-                            {categoria}
+                            {r.categorias[categoria]}
                           </span>
                         )}
                       </div>
@@ -482,7 +487,7 @@ export function Reserva({
                     <button
                       type="button"
                       onClick={() => setFiltroAberto((aberto) => !aberto)}
-                      aria-label="Filtrar serviços por categoria"
+                      aria-label={r.filtrarCategorias}
                       aria-expanded={filtroAberto}
                       className={`mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
                         filtroAberto || categoria !== 'Todos'
@@ -499,7 +504,7 @@ export function Reserva({
                     {filtroAberto && (
                       <div
                         role="menu"
-                        aria-label="Categorias de serviços"
+                        aria-label={r.categoriasAria}
                         className="absolute top-full right-0 z-30 mt-2 w-44 rounded-2xl border border-brand-gold/25 bg-surface-subtle/95 p-1.5 shadow-md shadow-black/20 backdrop-blur-sm"
                       >
                         {CATEGORIAS.map((cat) => {
@@ -520,7 +525,7 @@ export function Reserva({
                                   : 'text-foreground/90 hover:bg-brand-gold/10 hover:text-brand-gold'
                               }`}
                             >
-                              <span>{cat}</span>
+                              <span>{r.categorias[cat]}</span>
                               {ativa && <CheckCircle2 className="h-3.5 w-3.5" />}
                             </button>
                           )
@@ -531,7 +536,7 @@ export function Reserva({
 
                   {servicosFiltrados.length === 0 ? (
                     <p className="text-sm text-text-subtle">
-                      {carregandoServicos ? 'Carregando serviços…' : 'Nenhum serviço encontrado.'}
+                      {carregandoServicos ? r.carregandoServicos : r.nenhumServico}
                     </p>
                   ) : (
                     <div className="flex flex-col gap-3">
@@ -699,8 +704,9 @@ export function Reserva({
               {passo === 'profissional' && (
                 <section className="mt-5 flex flex-col gap-3">
                   <div>
-                    <h2 className="text-lg font-medium italic text-brand-gold">Profissional</h2>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{servico?.nome}</p>
+                    <h2 className="text-lg font-medium italic text-brand-gold">{r.profissional}</h2>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{r.escolhaProfissional}</p>
+                    <p className="text-xs text-muted-foreground">{servico?.nome}</p>
                   </div>
                   {profissionais.map((item) => (
                     <button
@@ -726,16 +732,17 @@ export function Reserva({
               {passo === 'horario' && (
                 <section className="mt-5 flex flex-col gap-4">
                   <div>
-                    <h2 className="text-lg font-medium italic text-brand-gold">Data e horário</h2>
+                    <h2 className="text-lg font-medium italic text-brand-gold">{r.dataHorario}</h2>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      {servico?.nome} com {profissional?.nome} ({servico?.duracaoMinutos} min)
+                      {servico?.nome} {v.consulta.com} {profissional?.nome} ({servico?.duracaoMinutos}{' '}
+                      min)
                     </p>
                   </div>
 
                   <div className="flex flex-col gap-2">
-                    <span className="text-xs text-muted-foreground">Escolha a data</span>
+                    <span className="text-xs text-muted-foreground">{r.escolhaData}</span>
                     {carregandoDatas ? (
-                      <p className="text-xs text-text-subtle">Buscando datas disponíveis…</p>
+                      <p className="text-xs text-text-subtle">{r.carregandoDatas}</p>
                     ) : datasLivres.length > 0 ? (
                       <div className="grid grid-cols-2 gap-2.5">
                         {datasLivres.map((item) => {
@@ -773,9 +780,9 @@ export function Reserva({
 
                   {data ? (
                     <div ref={secaoHorariosRef} className="flex flex-col gap-2">
-                      <span className="text-xs text-muted-foreground">Horários disponíveis</span>
+                      <span className="text-xs text-muted-foreground">{r.escolhaHorario}</span>
                       {carregandoHorarios ? (
-                        <p className="text-xs text-text-subtle">Buscando horários…</p>
+                        <p className="text-xs text-text-subtle">{r.carregandoHorarios}</p>
                       ) : horarios.length > 0 ? (
                         <div className="grid grid-cols-3 gap-2">
                           {horarios.map((item) => (
@@ -798,9 +805,7 @@ export function Reserva({
                           ))}
                         </div>
                       ) : (
-                        <p className="text-xs text-text-subtle">
-                          Não há horário livre neste dia para esse serviço.
-                        </p>
+                        <p className="text-xs text-text-subtle">{r.nenhumHorario}</p>
                       )}
                     </div>
                   ) : null}
@@ -811,15 +816,15 @@ export function Reserva({
               {passo === 'dados' && (
                 <form className="mt-5 flex flex-col gap-3" onSubmit={confirmar}>
                   <div>
-                    <h2 className="text-lg font-medium italic text-brand-gold">Seus dados</h2>
+                    <h2 className="text-lg font-medium italic text-brand-gold">{r.seusDados}</h2>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      {servico?.nome} com {profissional?.nome}, {data ? formatarData(data) : data}{' '}
-                      às {horario}.
+                      {servico?.nome} {v.consulta.com} {profissional?.nome},{' '}
+                      {data ? formatarData(data) : data} · {horario}
                     </p>
                   </div>
 
                   <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                    Nome
+                    {r.nome}
                     <input
                       value={nome}
                       onChange={(event) => setNome(event.target.value)}
@@ -830,7 +835,7 @@ export function Reserva({
                   </label>
 
                   <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                    Telefone
+                    {r.telefone}
                     <input
                       value={telefone}
                       onChange={(event) => setTelefone(event.target.value)}
@@ -843,7 +848,7 @@ export function Reserva({
                   </label>
 
                   <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                    Observação
+                    {r.observacoes}
                     <textarea
                       value={observacoes}
                       onChange={(event) => setObservacoes(event.target.value)}
@@ -858,16 +863,15 @@ export function Reserva({
                       checked={aceitaNovidadesWhatsapp}
                       onChange={(event) => setAceitaNovidadesWhatsapp(event.target.checked)}
                     />
-                    <span>
-                      Quero receber novidades e promoções desta barbearia pelo WhatsApp.
-                    </span>
+                    <span>{r.whatsappOptIn}</span>
                   </label>
 
                   <button
                     type="submit"
-                    className="mt-1 w-full rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-6 py-3 text-sm font-semibold text-primary-foreground shadow-sm transition hover:brightness-105"
+                    disabled={confirmando}
+                    className="mt-1 w-full rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-6 py-3 text-sm font-semibold text-primary-foreground shadow-sm transition hover:brightness-105 disabled:opacity-60"
                   >
-                    Confirmar agendamento
+                    {confirmando ? r.confirmando : r.confirmar}
                   </button>
                 </form>
               )}
@@ -951,7 +955,7 @@ export function Reserva({
                   }}
                   className="w-full rounded-full border border-border bg-surface-subtle px-5 py-2.5 text-sm font-medium text-foreground transition hover:border-brand-gold/35 hover:bg-surface-elevated"
                 >
-                  Ver meus horários
+                  {r.verMeusHorarios}
                 </button>
 
                 <button
@@ -959,7 +963,7 @@ export function Reserva({
                   onClick={novaReserva}
                   className="mt-1 text-xs text-text-subtle transition hover:text-foreground"
                 >
-                  Fazer outra reserva
+                  {r.agendarOutro}
                 </button>
               </div>
             </div>

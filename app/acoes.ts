@@ -74,6 +74,14 @@ import {
 } from '@/services/redefinicao-senha'
 import { entrarPainelAposConfirmacaoEmailServico } from '@/services/ativacao-conta'
 import {
+  enviarComunicadoTesteGratisServico,
+  enviarComunicadoTesteParaServico,
+  listarDestinatariosTesteServico,
+  type CanalComunicado,
+  type DestinatarioComunicado,
+  type ResultadoEnvioComunicado,
+} from '@/services/comunicados'
+import {
   concluirConfiguracaoInicialServico,
   obterConfiguracaoInicialServico,
   salvarEtapaLocalEquipeConfiguracaoInicialServico,
@@ -934,4 +942,37 @@ export async function rejeitarSolicitacaoCadastroPlataforma(
   const sessao = await obterSessaoPlataforma()
   if (!sessao) return PLATAFORMA_NAO_AUTORIZADA
   return rejeitarSolicitacaoCadastroServico(id)
+}
+
+export async function carregarDestinatariosComunicadoPlataforma(): Promise<
+  Resultado<DestinatarioComunicado[]>
+> {
+  const sessao = await obterSessaoPlataforma()
+  if (!sessao) return PLATAFORMA_NAO_AUTORIZADA
+  try {
+    return { ok: true, valor: await listarDestinatariosTesteServico() }
+  } catch {
+    return { ok: false, mensagem: 'Não foi possível carregar os destinatários.' }
+  }
+}
+
+export async function enviarComunicadoTestePlataforma(
+  canal: CanalComunicado,
+  contato: { email?: string; telefone?: string },
+  assunto: string,
+  corpo: string,
+): Promise<Resultado<{ destinos: string[] }>> {
+  const sessao = await obterSessaoPlataforma()
+  if (!sessao) return PLATAFORMA_NAO_AUTORIZADA
+  return enviarComunicadoTesteParaServico(canal, contato, assunto, corpo)
+}
+
+export async function enviarComunicadoTesteGratisPlataforma(
+  canal: CanalComunicado,
+  assunto: string,
+  corpo: string,
+): Promise<Resultado<ResultadoEnvioComunicado>> {
+  const sessao = await obterSessaoPlataforma()
+  if (!sessao) return PLATAFORMA_NAO_AUTORIZADA
+  return enviarComunicadoTesteGratisServico(canal, assunto, corpo, sessao.ator)
 }

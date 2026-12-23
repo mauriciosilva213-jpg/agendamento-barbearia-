@@ -16,7 +16,7 @@ export const COMERCIAL_PT: DicionarioComercial = {
     faq: 'FAQ',
     experiencias: 'Experiências',
     quemSomos: 'Quem somos',
-    testeGratis: 'Teste grátis',
+    testeGratis: '{dias} dias grátis',
     jaSouCliente: 'Já sou cliente',
     navAria: 'Navegação comercial',
   },
@@ -31,6 +31,10 @@ export const COMERCIAL_PT: DicionarioComercial = {
     instalarApp: 'Instalar app',
     conhecerPlanos: 'Conhecer planos',
     identidade: 'Identidade institucional BarberGold · Gestão Inteligente',
+    testeSelo: 'Novo',
+    testeTitulo: '{dias} dias grátis para testar',
+    testeDescricao: 'Todos os recursos do Gold Premium, sem cartão de crédito e sem compromisso.',
+    testeCta: 'Começar meu teste grátis',
   },
   video: {
     eyebrow: 'BarberGold · vídeo',
@@ -93,7 +97,7 @@ export const COMERCIAL_PT: DicionarioComercial = {
       'teste-gratis': {
         pergunta: 'Tem período de teste?',
         resposta:
-          'Nesta fase a BarberGold está com acesso liberado sem cobrança: você cria a conta, confirma o e-mail e já usa o painel com os recursos do Gold Premium. Quando a cobrança automática entrar no ar, avisaremos com antecedência.',
+          'Sim: são {dias} dias grátis com todos os recursos do Gold Premium, sem cartão de crédito. Você cria a conta, confirma o e-mail e já usa o painel. Nesta fase de lançamento o acesso segue liberado sem cobrança; quando a cobrança automática entrar no ar, avisaremos com antecedência.',
       },
       'tempo-configurar': {
         pergunta: 'Quanto tempo leva para começar a usar?',

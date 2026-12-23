@@ -41,6 +41,6 @@ alwaysApply: true
 
 ## Idioma
 
-- Site comercial: **PT-BR** (padrão) + **EN** via seletor (`ProvedorIdioma` / `SeletorIdioma`).
+- Site comercial, cadastro/login (`/cadastro`, `/entrar`) e vitrine do cliente (`/b/[slug]` — início, reserva, consulta, avaliação): **PT-BR** (padrão) + **EN** via seletor (`ProvedorIdioma` / `SeletorIdioma`).
 - Preferência em `localStorage` (`barbergold-idioma`); navegador em inglês inicia em EN.
-- Painel admin e páginas de agendamento da barbearia permanecem em português nesta fase.
+- Painel admin da barbearia (`/b/[slug]/admin` e subrotas) permanece em português nesta fase.

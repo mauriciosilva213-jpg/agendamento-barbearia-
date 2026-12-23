@@ -348,7 +348,7 @@ export function AssinaturaPainel({
           </div>
           {!pago ? (
             <div className="min-w-[12rem]">
-              <div className="flex gap-1.5">
+              <div className="flex gap-1">
                 {Array.from({ length: DIAS_TESTE }, (_, index) => (
                   <span
                     key={index}

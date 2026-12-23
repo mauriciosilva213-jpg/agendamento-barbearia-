@@ -16,7 +16,7 @@ export const COMERCIAL_EN: DicionarioComercial = {
     faq: 'FAQ',
     experiencias: 'Stories',
     quemSomos: 'About us',
-    testeGratis: 'Free trial',
+    testeGratis: '{dias}-day free trial',
     jaSouCliente: 'I am a client',
     navAria: 'Commercial navigation',
   },
@@ -31,6 +31,10 @@ export const COMERCIAL_EN: DicionarioComercial = {
     instalarApp: 'Install app',
     conhecerPlanos: 'See plans',
     identidade: 'BarberGold institutional identity · Smart Management',
+    testeSelo: 'New',
+    testeTitulo: '{dias} days free to try',
+    testeDescricao: 'Every Gold Premium feature, no credit card and no commitment.',
+    testeCta: 'Start my free trial',
   },
   video: {
     eyebrow: 'BarberGold · video',
@@ -91,7 +95,7 @@ export const COMERCIAL_EN: DicionarioComercial = {
       'teste-gratis': {
         pergunta: 'Is there a free trial?',
         resposta:
-          'In this phase BarberGold is open with no billing: create an account, confirm your email, and use the panel with Gold Premium features. When automated billing goes live, we will give advance notice.',
+          'Yes: {dias} days free with every Gold Premium feature, no credit card required. Create an account, confirm your email, and start using the panel. During this launch phase access remains open with no billing; when automated billing goes live, we will give advance notice.',
       },
       'tempo-configurar': {
         pergunta: 'How long does it take to start?',

@@ -14,6 +14,7 @@ import {
   rejeitarSolicitacaoCadastroPlataforma,
   sairPlataforma,
 } from '@/app/acoes'
+import { ComunicadoPlataforma } from '@/components/comunicado-plataforma'
 import { GestaoBarbearia } from '@/components/gestao-barbearia-plataforma'
 import { QrCodePix } from '@/components/qrcode-pix'
 import { Button } from '@/components/ui/button'
@@ -426,6 +427,8 @@ export function PainelPlataforma({
           })}
         </div>
       </section>
+
+      <ComunicadoPlataforma />
 
       {/* Fila de solicitações de cadastro (Passo 1 e Passo 2) */}
       <section className="flex flex-col gap-3 rounded-xl border border-border p-4">

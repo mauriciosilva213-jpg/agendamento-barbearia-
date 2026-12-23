@@ -12,6 +12,7 @@ import { SeletorIdioma } from '@/components/seletor-idioma'
 import { TarifasWhatsappAviso } from '@/components/tarifas-whatsapp-aviso'
 import { VideoPromoBarberGold } from '@/components/video-promo-barbergold'
 import { ROTA_CLIENTE_DEMO } from '@/constants/barbearia'
+import { DIAS_TESTE } from '@/utils/assinatura-teste'
 import { PLANOS_ASSINATURA, rotuloProfissionaisDoPlano } from '@/utils/planos-assinatura'
 import { formatarPreco } from '@/utils/tempo'
 
@@ -22,6 +23,8 @@ const WHATSAPP_COMERCIAL =
 
 export function PaginaComercialBarberGold() {
   const { t, idioma } = useIdioma()
+
+  const comDias = (texto: string) => texto.replaceAll('{dias}', String(DIAS_TESTE))
 
   function linkInteressePlano(nomePlano: string) {
     const texto = t.planos.interesseWhatsapp.replace('{plano}', nomePlano)
@@ -189,7 +192,7 @@ export function PaginaComercialBarberGold() {
               href="/cadastro"
               className="font-heading inline-flex h-9 items-center justify-center rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-3 text-[11px] font-bold tracking-wide whitespace-nowrap text-primary-foreground uppercase shadow-sm transition duration-200 hover:brightness-105 sm:h-11 sm:px-6 sm:text-xs"
             >
-              {t.nav.testeGratis}
+              {comDias(t.nav.testeGratis)}
             </Link>
             <Link
               href="/entrar"
@@ -216,6 +219,31 @@ export function PaginaComercialBarberGold() {
               <strong className="font-semibold text-brand-gold">BarberGold</strong>{' '}
               {t.hero.descricaoDepois}
             </p>
+            <Link
+              href="/cadastro"
+              className="group flex flex-col gap-3 rounded-2xl border border-brand-gold/45 bg-gradient-to-r from-brand-gold/15 via-brand-gold/5 to-transparent p-4 transition hover:border-brand-gold/70 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="flex items-center gap-3">
+                <span className="font-heading flex size-14 shrink-0 flex-col items-center justify-center rounded-xl bg-gradient-to-br from-brand-gold to-brand-gold-metallic text-primary-foreground shadow-sm">
+                  <span className="text-xl leading-none font-extrabold">{DIAS_TESTE}</span>
+                  <span className="text-[9px] font-bold tracking-wider uppercase">
+                    {idioma === 'en' ? 'days' : 'dias'}
+                  </span>
+                </span>
+                <div className="flex flex-col gap-0.5">
+                  <p className="font-heading flex items-center gap-2 text-base font-bold text-foreground sm:text-lg">
+                    {comDias(t.hero.testeTitulo)}
+                    <span className="rounded-full bg-brand-gold/20 px-2 py-0.5 text-[10px] font-bold tracking-wider text-brand-gold uppercase">
+                      {t.hero.testeSelo}
+                    </span>
+                  </p>
+                  <p className="text-sm leading-snug text-muted-foreground">{t.hero.testeDescricao}</p>
+                </div>
+              </div>
+              <span className="font-heading inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-5 py-2.5 text-sm font-bold text-primary-foreground shadow-sm transition group-hover:brightness-105">
+                {t.hero.testeCta}
+              </span>
+            </Link>
             <div className="flex flex-wrap gap-3 pt-2">
               <Link
                 href={ROTA_CLIENTE_DEMO}

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useId, useState } from 'react'
 
 import { reenviarEmailConfirmacaoCadastro } from '@/app/acoes'
+import { useIdioma } from '@/components/provedor-idioma'
 import type { SolicitacaoCadastro } from '@/models/tipos'
 
 const URL_GMAIL = 'https://mail.google.com/mail/u/0/#inbox'
@@ -16,6 +17,9 @@ type Props = {
 }
 
 export function CardConfirmacaoEmail({ solicitacao, onTrocarEmail, onSair }: Props) {
+  const { auth } = useIdioma()
+  const t = auth.confirmarEmail
+  const comum = auth.comum
   const statusId = useId()
   const [reenviando, setReenviando] = useState(false)
   const [status, setStatus] = useState<{ tipo: 'sucesso' | 'erro' | 'info'; texto: string } | null>(
@@ -25,7 +29,7 @@ export function CardConfirmacaoEmail({ solicitacao, onTrocarEmail, onSair }: Pro
   async function aoReenviar() {
     if (reenviando) return
     setReenviando(true)
-    setStatus({ tipo: 'info', texto: 'Enviando um novo link de confirmação…' })
+    setStatus({ tipo: 'info', texto: t.enviandoLink })
     try {
       const resultado = await reenviarEmailConfirmacaoCadastro(solicitacao.id)
       if (!resultado.ok) {
@@ -34,12 +38,12 @@ export function CardConfirmacaoEmail({ solicitacao, onTrocarEmail, onSair }: Pro
       }
       setStatus({
         tipo: 'sucesso',
-        texto: `Novo link enviado para ${resultado.valor.email}. Confira a caixa de entrada.`,
+        texto: t.novoLinkEnviado.replace('{email}', resultado.valor.email),
       })
     } catch {
       setStatus({
         tipo: 'erro',
-        texto: 'Não foi possível reenviar o e-mail agora. Tente novamente em instantes.',
+        texto: t.erroReenviar,
       })
     } finally {
       setReenviando(false)
@@ -55,7 +59,7 @@ export function CardConfirmacaoEmail({ solicitacao, onTrocarEmail, onSair }: Pro
         <Link href="/para-barbearias" className="w-fit lg:hidden">
           <img
             src="/brand/barbergold-logo-horizontal.png"
-            alt="BarberGold Gestão Inteligente"
+            alt={comum.altLogo}
             className="h-8 w-auto object-contain"
           />
         </Link>
@@ -69,12 +73,12 @@ export function CardConfirmacaoEmail({ solicitacao, onTrocarEmail, onSair }: Pro
             id="titulo-confirme-email"
             className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl"
           >
-            Confirme seu e-mail
+            {t.titulo}
           </h1>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Enviamos um link de confirmação para{' '}
-            <span className="font-medium break-all text-foreground">{solicitacao.email}</span>. Abra a
-            mensagem e confirme seu endereço para continuar.
+            {t.descricaoAntes}{' '}
+            <span className="font-medium break-all text-foreground">{solicitacao.email}</span>
+            {t.descricaoDepois}
           </p>
         </div>
       </header>
@@ -86,7 +90,7 @@ export function CardConfirmacaoEmail({ solicitacao, onTrocarEmail, onSair }: Pro
           rel="noopener noreferrer"
           className="font-heading inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-6 text-sm font-bold text-primary-foreground shadow-sm transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
         >
-          <span>Abrir o Gmail</span>
+          <span>{t.abrirGmail}</span>
           <ExternalLink className="h-4 w-4" aria-hidden="true" />
         </a>
 
@@ -102,7 +106,7 @@ export function CardConfirmacaoEmail({ solicitacao, onTrocarEmail, onSair }: Pro
           ) : (
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
           )}
-          <span>{reenviando ? 'Reenviando…' : 'Reenviar e-mail'}</span>
+          <span>{reenviando ? t.reenviando : t.reenviar}</span>
         </button>
 
         <button
@@ -110,7 +114,7 @@ export function CardConfirmacaoEmail({ solicitacao, onTrocarEmail, onSair }: Pro
           onClick={onTrocarEmail}
           className="mx-auto w-fit text-sm font-medium text-brand-gold underline-offset-4 transition hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold/40"
         >
-          Trocar e-mail
+          {t.trocarEmail}
         </button>
       </div>
 
@@ -134,26 +138,16 @@ export function CardConfirmacaoEmail({ solicitacao, onTrocarEmail, onSair }: Pro
       </div>
 
       <div className="flex flex-col gap-2 rounded-2xl border border-border bg-surface-subtle p-4 text-xs leading-relaxed text-muted-foreground">
-        <p>
-          Não encontrou a mensagem? Verifique as pastas <strong className="text-foreground">Spam</strong>{' '}
-          e <strong className="text-foreground">Promoções</strong>. O link expira em{' '}
-          <strong className="text-foreground">48 horas</strong>.
-        </p>
-        <p>
-          Depois de confirmar o e-mail pelo link da mensagem, o painel será aberto automaticamente.
-          Abrir o Gmail apenas ajuda a localizar a mensagem — a liberação depende da validação real do
-          link.
-        </p>
+        <p>{t.dicaSpam}</p>
       </div>
 
-      <div className="flex items-center justify-center gap-1.5 border-t border-border pt-3 text-xs text-muted-foreground">
-        <span>Não é você?</span>
+      <div className="flex items-center justify-center border-t border-border pt-3 text-xs text-muted-foreground">
         <button
           type="button"
           onClick={onSair}
           className="font-medium text-brand-gold underline-offset-4 transition hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold/40"
         >
-          Sair
+          {t.sair}
         </button>
       </div>
     </section>

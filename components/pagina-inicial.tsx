@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
 import { carregarTelefoneContato } from '@/app/acoes'
+import { useIdioma } from '@/components/provedor-idioma'
+import { SeletorIdioma } from '@/components/seletor-idioma'
 import { TELEFONE_CONTATO_INICIAL } from '@/constants/barbearia'
 import {
   BARBEARIA_PADRAO_PUBLICA,
@@ -56,13 +58,15 @@ export function PaginaInicial({
 }: {
   barbearia?: BarbeariaPublica
 }) {
+  const { vitrine } = useIdioma()
+  const v = vitrine
   const router = useRouter()
   const rotas = rotasDaBarbearia(barbearia.slug)
   const chaveCliente = chaveStorageDaBarbearia(CHAVE_CLIENTE_INICIAL, barbearia.id)
   const itensMenu = [
-    { href: rotas.agendar, rotulo: 'Agendar horário', icone: CalendarCheck },
-    { href: rotas.consultar, rotulo: 'Meus horários', icone: Clock },
-    { href: rotas.admin, rotulo: 'Administração', icone: ShieldCheck },
+    { href: rotas.agendar, rotulo: v.menu.agendar, icone: CalendarCheck },
+    { href: rotas.consultar, rotulo: v.menu.meusHorarios, icone: Clock },
+    { href: rotas.admin, rotulo: v.menu.administracao, icone: ShieldCheck },
   ]
   const [menuAberto, setMenuAberto] = useState(false)
   const [nome, setNome] = useState('')
@@ -130,11 +134,11 @@ export function PaginaInicial({
     const nomeLimpo = nome.trim()
 
     if (!nomeLimpo) {
-      setErro('Informe seu nome para continuar.')
+      setErro(v.inicio.erroNome)
       return
     }
     if (!telefoneValido(telefone)) {
-      setErro('Informe um telefone válido com DDD (10 ou 11 dígitos).')
+      setErro(v.inicio.erroTelefone)
       return
     }
 
@@ -168,25 +172,26 @@ export function PaginaInicial({
           <button
             type="button"
             onClick={() => setMenuAberto((aberto) => !aberto)}
-            aria-label={menuAberto ? 'Fechar menu' : 'Abrir menu'}
+            aria-label={menuAberto ? v.menu.fechar : v.menu.abrir}
             aria-expanded={menuAberto}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-brand-gold transition hover:bg-surface-elevated/70"
           >
             {menuAberto ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
 
-          <div className="flex flex-1 items-center justify-center px-2">
+          <div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-2">
             <img
               src="/brand/barbergold-logo-horizontal.png"
               alt="BarberGold Gestão Inteligente"
               className="h-10 w-auto max-w-full object-contain"
             />
+            <SeletorIdioma />
           </div>
 
           <Link
             href={rotas.consultar}
-            aria-label="Consultar meus horários"
-            title="Meus horários"
+            aria-label={v.menu.consultarAria}
+            title={v.menu.meusHorarios}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-surface-elevated/70 hover:text-foreground"
           >
             <Search className="h-5 w-5" />
@@ -196,7 +201,7 @@ export function PaginaInicial({
         {/* Menu suspenso */}
         {menuAberto && (
           <nav
-            aria-label="Menu principal"
+            aria-label={v.menu.principal}
             className="relative z-20 mx-5 mb-2 rounded-2xl border border-brand-gold/25 bg-surface-subtle/95 p-2 shadow-md shadow-black/15 backdrop-blur-sm"
           >
             {itensMenu.map((item) => {
@@ -220,7 +225,7 @@ export function PaginaInicial({
         <main className="relative z-10 flex flex-1 flex-col items-center px-6 pt-3 pb-8">
           {barbearia.ficticia && (
             <span className="font-heading mb-3 inline-flex items-center rounded-full border border-brand-gold/40 bg-surface-subtle px-3 py-0.5 text-[11px] font-semibold tracking-wider text-brand-gold uppercase">
-              Demo
+              {v.inicio.demo}
             </span>
           )}
 
@@ -284,7 +289,7 @@ export function PaginaInicial({
 
           {redes.length > 0 ? (
             <nav
-              aria-label="Redes sociais da barbearia"
+              aria-label={v.inicio.redesAria}
               className="mt-4 flex flex-wrap items-center justify-center gap-2"
             >
               {redes.map((rede) => (
@@ -305,7 +310,7 @@ export function PaginaInicial({
           <form onSubmit={acessarAgendamento} className="mt-6 w-full space-y-3">
             <div>
               <label htmlFor="inicio-nome" className="sr-only">
-                Seu nome
+                {v.inicio.seuNome}
               </label>
               <input
                 id="inicio-nome"
@@ -315,7 +320,7 @@ export function PaginaInicial({
                   setNome(e.target.value)
                   if (erro) setErro('')
                 }}
-                placeholder="Seu nome"
+                placeholder={v.inicio.seuNome}
                 autoComplete="name"
                 className="w-full rounded-xl border border-input bg-surface-subtle px-4 py-3 text-sm text-foreground placeholder:text-text-subtle focus:border-brand-gold/60 focus:outline-none"
               />
@@ -323,14 +328,14 @@ export function PaginaInicial({
 
             <div>
               <label htmlFor="inicio-telefone" className="sr-only">
-                Seu telefone
+                {v.inicio.seuTelefone}
               </label>
               <input
                 id="inicio-telefone"
                 type="tel"
                 value={telefone}
                 onChange={(e) => atualizarTelefone(e.target.value)}
-                placeholder="Seu telefone (DDD + número)"
+                placeholder={v.inicio.placeholderTelefone}
                 autoComplete="tel"
                 className="w-full rounded-xl border border-input bg-surface-subtle px-4 py-3 text-sm text-foreground placeholder:text-text-subtle focus:border-brand-gold/60 focus:outline-none"
               />
@@ -346,59 +351,59 @@ export function PaginaInicial({
             <div className="relative mt-2 overflow-hidden rounded-2xl border border-brand-gold/25 bg-surface-subtle p-5 shadow-sm">
               <div className="relative flex flex-col items-center text-center">
                 <h2 className="font-heading text-lg leading-tight font-bold text-foreground">
-                  Agende seu corte
+                  {v.inicio.agendeTitulo}
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  Reserve seu horário para um corte de cabelo ou barba.
+                  {v.inicio.agendeDesc}
                 </p>
                 <button
                   type="submit"
                   className="font-heading mt-4 w-full rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-5 py-3 text-sm font-bold text-primary-foreground shadow-sm transition hover:brightness-105 active:scale-[0.99]"
                 >
-                  Agendar horário
+                  {v.inicio.agendarHorario}
                 </button>
               </div>
             </div>
           </form>
 
           {/* Caixa 2: Consultar meus horários */}
-          <section aria-label="Consultar horários" className="mt-4 w-full">
+          <section aria-label={v.menu.consultarAria} className="mt-4 w-full">
             <div className="relative overflow-hidden rounded-2xl border border-border bg-surface-subtle p-5 shadow-sm">
               <div className="relative flex flex-col items-center text-center">
                 <h2 className="font-heading text-base leading-tight font-extrabold tracking-wide text-foreground uppercase">
-                  Estilo e horários
+                  {v.inicio.estiloTitulo}
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  Já tem agendamento? Acompanhe ou cancele seus horários marcados.
+                  {v.inicio.estiloDesc}
                 </p>
                 <Link
                   href={rotas.consultar}
                   className="font-heading mt-4 inline-flex w-full items-center justify-center rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-5 py-3 text-sm font-bold text-primary-foreground shadow-sm transition hover:brightness-105"
                 >
-                  Consultar meus horários
+                  {v.inicio.consultarHorarios}
                 </Link>
               </div>
             </div>
           </section>
 
           {/* Caixa 3: Avaliar atendimento concluído */}
-          <section aria-label="Avaliar atendimento" className="mt-4 w-full">
+          <section aria-label={v.inicio.avaliarAtendimento} className="mt-4 w-full">
             <div className="relative overflow-hidden rounded-2xl border border-border bg-surface-subtle p-5 shadow-sm">
               <div className="relative flex flex-col items-center text-center">
                 <span className="mb-2 inline-flex size-9 items-center justify-center rounded-full border border-brand-gold/30 bg-brand-gold/10 text-brand-gold">
                   <Star className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <h2 className="font-heading text-base leading-tight font-extrabold tracking-wide text-foreground uppercase">
-                  Avalie a barbearia
+                  {v.inicio.avaliarTitulo}
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  Depois do atendimento, deixe sua nota e um comentário em Meus horários.
+                  {v.inicio.avaliarDesc}
                 </p>
                 <Link
                   href={rotas.consultar}
                   className="font-heading mt-4 inline-flex w-full items-center justify-center rounded-full border border-brand-gold/40 bg-card px-5 py-3 text-sm font-bold text-brand-gold transition hover:bg-brand-gold/10"
                 >
-                  Avaliar atendimento
+                  {v.inicio.avaliarAtendimento}
                 </Link>
               </div>
             </div>
@@ -407,7 +412,7 @@ export function PaginaInicial({
           {/* Telefone de contato (editável apenas pelo administrador) */}
           <footer className="mt-5 flex flex-col items-center gap-1 text-center">
             <span className="text-[10px] font-medium tracking-[0.2em] text-text-subtle uppercase">
-              Contato
+              {v.inicio.contato}
             </span>
             <a
               href={`tel:${telefoneContato.replace(/[^\d+]/g, '')}`}

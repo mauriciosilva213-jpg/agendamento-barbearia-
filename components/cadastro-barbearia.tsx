@@ -22,6 +22,7 @@ import {
   atualizarEmailSolicitacaoCadastro,
 } from '@/app/acoes'
 import { CardConfirmacaoEmail } from '@/components/card-confirmacao-email'
+import { useIdioma } from '@/components/provedor-idioma'
 import { ROTA_CLIENTE_DEMO } from '@/constants/barbearia'
 import type { SolicitacaoCadastro } from '@/models/tipos'
 import { apenasDigitos, telefoneValido } from '@/utils/telefone'
@@ -61,7 +62,17 @@ function formatarCpfCnpjInput(valor: string): string {
   return `${digitos.slice(0, 2)}.${digitos.slice(2, 5)}.${digitos.slice(5, 8)}/${digitos.slice(8, 12)}-${digitos.slice(12)}`
 }
 
-function RequisitoSenha({ ok, rotulo }: { ok: boolean; rotulo: string }) {
+function RequisitoSenha({
+  ok,
+  rotulo,
+  prefixOk,
+  prefixPendente,
+}: {
+  ok: boolean
+  rotulo: string
+  prefixOk: string
+  prefixPendente: string
+}) {
   return (
     <span
       className={`inline-flex items-center gap-1 ${ok ? 'text-emerald-400' : 'text-foreground/55'}`}
@@ -72,7 +83,7 @@ function RequisitoSenha({ ok, rotulo }: { ok: boolean; rotulo: string }) {
         <Circle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       )}
       <span>
-        <span className="sr-only">{ok ? 'Atendido: ' : 'Pendente: '}</span>
+        <span className="sr-only">{ok ? prefixOk : prefixPendente}</span>
         {rotulo}
       </span>
     </span>
@@ -80,6 +91,9 @@ function RequisitoSenha({ ok, rotulo }: { ok: boolean; rotulo: string }) {
 }
 
 export function FormularioCadastroBarbearia() {
+  const { auth } = useIdioma()
+  const c = auth.cadastro
+  const comum = auth.comum
   const [nomeResponsavel, setNomeResponsavel] = useState('')
   const [telefone, setTelefone] = useState('')
   const [cpfCnpj, setCpfCnpj] = useState('')
@@ -120,32 +134,32 @@ export function FormularioCadastroBarbearia() {
     const novoErroResp = editandoEmail
       ? ''
       : respLimpo.length < 3 || respLimpo.length > 120
-        ? 'Informe seu nome (entre 3 e 120 caracteres).'
+        ? c.erroNome
         : ''
     const novoErroTel = editandoEmail
       ? ''
       : !telefoneValido(telefone)
-        ? 'Informe um celular válido com DDD (10 ou 11 dígitos).'
+        ? c.erroTelefone
         : ''
     const novoErroCpfCnpj = editandoEmail
       ? ''
       : cpfCnpjDigitos.length === 11 || cpfCnpjDigitos.length === 14
         ? ''
-        : 'Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.'
+        : c.erroCpfCnpj
     const novoErroEmail =
-      !REGEX_EMAIL.test(emailLimpo) || emailLimpo.length > 160 ? 'Informe um e-mail válido.' : ''
+      !REGEX_EMAIL.test(emailLimpo) || emailLimpo.length > 160 ? c.erroEmail : ''
     const temNumero = /\d/.test(senha)
     const temSimbolo = /[^A-Za-z0-9]/.test(senha)
     const novoErroSenha = editandoEmail
       ? ''
       : senha.length < 8 || !temNumero || !temSimbolo
-        ? 'A senha deve ter 8 ou mais caracteres, 1 número e 1 símbolo.'
+        ? c.erroSenha
         : ''
     const novoErroTermos = editandoEmail
       ? ''
       : aceitouTermos
         ? ''
-        : 'Você precisa aceitar o termo de uso e a política de privacidade.'
+        : c.erroTermos
 
     setErroResponsavel(novoErroResp)
     setErroTelefone(novoErroTel)
@@ -200,7 +214,7 @@ export function FormularioCadastroBarbearia() {
 
       setSolicitacaoCriada(resultado.valor)
     } catch {
-      setErroGeral('Não foi possível registrar sua solicitação agora. Tente novamente em instantes.')
+      setErroGeral(c.erroGeral)
     } finally {
       setEnviando(false)
     }
@@ -235,7 +249,7 @@ export function FormularioCadastroBarbearia() {
         <Link href="/para-barbearias" className="w-fit lg:hidden">
           <img
             src="/brand/barbergold-logo-horizontal.png"
-            alt="BarberGold Gestão Inteligente"
+            alt={comum.altLogo}
             className="h-8 w-auto object-contain"
           />
         </Link>
@@ -244,16 +258,14 @@ export function FormularioCadastroBarbearia() {
           id="titulo-venha-fazer-parte"
           className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl"
         >
-          Venha fazer parte!
+          {c.titulo}
         </h1>
 
         <p className="text-xs leading-snug text-muted-foreground sm:text-sm">
-          {solicitacaoIdEdicaoEmail ? 'Corrija o e-mail do cadastro' : 'Cadastre seu negócio'}
+          {solicitacaoIdEdicaoEmail ? c.subtituloEditarEmail : c.subtitulo}
         </p>
         <p className="text-[11px] leading-snug text-muted-foreground">
-          {solicitacaoIdEdicaoEmail
-            ? 'Enviaremos um novo link de confirmação para o endereço atualizado.'
-            : '✨ Vamos elevar o nível! ✨'}
+          {solicitacaoIdEdicaoEmail ? c.destaqueEditarEmail : c.destaque}
         </p>
       </header>
 
@@ -263,7 +275,7 @@ export function FormularioCadastroBarbearia() {
             htmlFor="cadastro-seu-nome"
             className="text-[11px] font-medium text-muted-foreground"
           >
-            Seu nome
+            {c.seuNome}
           </label>
           <div className="relative">
             <User
@@ -279,7 +291,7 @@ export function FormularioCadastroBarbearia() {
                 setNomeResponsavel(event.target.value)
                 if (erroResponsavel) setErroResponsavel('')
               }}
-              placeholder="Ex.: Carlos Eduardo Silva"
+              placeholder={c.placeholderNome}
               autoComplete="name"
               maxLength={120}
               aria-invalid={Boolean(erroResponsavel)}
@@ -299,7 +311,7 @@ export function FormularioCadastroBarbearia() {
             htmlFor="cadastro-celular"
             className="text-[11px] font-medium text-muted-foreground"
           >
-            WhatsApp
+            {c.whatsapp}
           </label>
           <div
             className={`flex h-9.5 w-full items-center overflow-hidden rounded-xl border bg-surface-subtle transition focus-within:ring-2 ${
@@ -349,9 +361,7 @@ export function FormularioCadastroBarbearia() {
               className="h-full w-full bg-transparent pr-3 pl-1.5 text-sm text-foreground placeholder:text-text-subtle outline-none"
             />
           </div>
-          <p className="text-[11px] leading-snug text-text-subtle">
-            Você vai usar este número para entrar no painel.
-          </p>
+          <p className="text-[11px] leading-snug text-text-subtle">{c.hintTelefone}</p>
           {erroTelefone ? (
             <p id="erro-cadastro-celular" role="alert" className="text-xs leading-snug text-destructive">
               {erroTelefone}
@@ -364,7 +374,7 @@ export function FormularioCadastroBarbearia() {
             htmlFor="cadastro-negocio-email"
             className="text-[11px] font-medium text-muted-foreground"
           >
-            E-mail
+            {comum.email}
           </label>
           <div className="relative">
             <Mail
@@ -403,7 +413,7 @@ export function FormularioCadastroBarbearia() {
             htmlFor="cadastro-cpf-cnpj"
             className="text-[11px] font-medium text-muted-foreground"
           >
-            CPF ou CNPJ
+            {c.cpfCnpj}
           </label>
           <div className="relative">
             <Store
@@ -420,7 +430,7 @@ export function FormularioCadastroBarbearia() {
                 setCpfCnpj(formatarCpfCnpjInput(event.target.value))
                 if (erroCpfCnpj) setErroCpfCnpj('')
               }}
-              placeholder="000.000.000-00 ou 00.000.000/0000-00"
+              placeholder={c.placeholderCpfCnpj}
               autoComplete="off"
               maxLength={18}
               aria-invalid={Boolean(erroCpfCnpj)}
@@ -433,9 +443,7 @@ export function FormularioCadastroBarbearia() {
               {erroCpfCnpj}
             </p>
           ) : (
-            <p className="text-[11px] leading-snug text-text-subtle">
-              Usado na cobrança e na nota fiscal quando você assinar.
-            </p>
+            <p className="text-[11px] leading-snug text-text-subtle">{c.hintCpfCnpj}</p>
           )}
         </div>
 
@@ -444,7 +452,7 @@ export function FormularioCadastroBarbearia() {
             htmlFor="cadastro-negocio-senha"
             className="text-[11px] font-medium text-muted-foreground"
           >
-            Digite a sua senha
+            {c.digiteSenha}
           </label>
           <div className="relative">
             <Lock
@@ -468,7 +476,7 @@ export function FormularioCadastroBarbearia() {
             <button
               type="button"
               onClick={() => setMostrarSenha((atual) => !atual)}
-              aria-label={mostrarSenha ? 'Ocultar senha' : 'Mostrar senha'}
+              aria-label={mostrarSenha ? comum.ocultarSenha : comum.mostrarSenha}
               className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-text-subtle transition hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
             >
               {mostrarSenha ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -487,11 +495,26 @@ export function FormularioCadastroBarbearia() {
             className="mt-1 rounded-xl border border-brand-gold/20 bg-brand-gold/8 px-3 py-2 text-[11px] leading-snug text-foreground/90"
             aria-live="polite"
           >
-            <p className="font-medium text-foreground">Sua senha precisa ter:</p>
+            <p className="font-medium text-foreground">{c.senhaPrecisa}</p>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <RequisitoSenha ok={senhaCom8} rotulo="8 ou mais caracteres" />
-              <RequisitoSenha ok={senhaComNumero} rotulo="1 numero" />
-              <RequisitoSenha ok={senhaComSimbolo} rotulo="1 simbolo (ex.: ! @ #)" />
+              <RequisitoSenha
+                ok={senhaCom8}
+                rotulo={c.req8}
+                prefixOk={c.requisitoOk}
+                prefixPendente={c.requisitoPendente}
+              />
+              <RequisitoSenha
+                ok={senhaComNumero}
+                rotulo={c.reqNumero}
+                prefixOk={c.requisitoOk}
+                prefixPendente={c.requisitoPendente}
+              />
+              <RequisitoSenha
+                ok={senhaComSimbolo}
+                rotulo={c.reqSimbolo}
+                prefixOk={c.requisitoOk}
+                prefixPendente={c.requisitoPendente}
+              />
             </div>
           </div>
         </div>
@@ -504,21 +527,21 @@ export function FormularioCadastroBarbearia() {
             className="font-heading inline-flex items-center gap-1.5 rounded-sm font-semibold text-brand-gold transition hover:underline focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
             <Tag className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Tenho cupom</span>
+            <span>{c.tenhoCupom}</span>
           </button>
 
           <Link
             href="/entrar?recuperar=1"
             className="font-heading rounded-sm font-semibold text-muted-foreground transition hover:text-brand-gold hover:underline focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
-            Esqueceu a senha?
+            {c.esqueceuSenha}
           </Link>
         </div>
 
         {mostrarCupom ? (
           <div className="flex flex-col gap-1">
             <label htmlFor="cadastro-negocio-cupom" className="sr-only">
-              Código de cupom
+              {c.codigoCupom}
             </label>
             <input
               id="cadastro-negocio-cupom"
@@ -526,13 +549,11 @@ export function FormularioCadastroBarbearia() {
               type="text"
               value={cupom}
               onChange={(event) => setCupom(event.target.value.toUpperCase())}
-              placeholder="Digite o código do cupom"
+              placeholder={c.placeholderCupom}
               maxLength={40}
               className="h-9.5 w-full rounded-xl border border-input bg-surface-subtle px-3 text-sm text-foreground uppercase placeholder:normal-case placeholder:text-text-subtle outline-none transition focus:border-brand-gold/60 focus:ring-2 focus:ring-ring/30"
             />
-            <p className="text-[11px] leading-snug text-text-subtle">
-              Registrado apenas para análise; nenhum desconto é aplicado automaticamente.
-            </p>
+            <p className="text-[11px] leading-snug text-text-subtle">{c.hintCupom}</p>
           </div>
         ) : null}
 
@@ -555,23 +576,23 @@ export function FormularioCadastroBarbearia() {
               className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded border-input accent-brand-gold focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
             />
             <span>
-              Li e aceito o{' '}
+              {c.aceitoTermosAntes}{' '}
               <Link
                 href="/termos"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-semibold text-brand-gold underline underline-offset-2 hover:brightness-110"
               >
-                termo de uso
+                {c.termoUso}
               </Link>{' '}
-              e a{' '}
+              {c.aceitoTermosMeio}{' '}
               <Link
                 href="/privacidade"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-semibold text-brand-gold underline underline-offset-2 hover:brightness-110"
               >
-                política de privacidade
+                {c.politicaPrivacidade}
               </Link>
             </span>
           </label>
@@ -601,10 +622,10 @@ export function FormularioCadastroBarbearia() {
           className="font-heading mt-0.5 inline-flex h-10 w-full items-center justify-center rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-6 text-sm font-bold text-primary-foreground shadow-sm transition duration-200 hover:brightness-105 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:opacity-60"
         >
           {enviando ? (
-            solicitacaoIdEdicaoEmail ? 'Atualizando e-mail…' : 'Enviando solicitação…'
+            solicitacaoIdEdicaoEmail ? c.atualizandoEmail : c.enviando
           ) : (
             <>
-              <span>{solicitacaoIdEdicaoEmail ? 'Atualizar e-mail' : 'Criar conta grátis'}</span>
+              <span>{solicitacaoIdEdicaoEmail ? c.atualizarEmail : c.criarConta}</span>
               <ArrowRight className="h-4 w-4" />
             </>
           )}
@@ -617,20 +638,20 @@ export function FormularioCadastroBarbearia() {
             href="/entrar"
             className="font-heading font-semibold text-muted-foreground transition hover:underline"
           >
-            Acesse sua conta
+            {c.acesseConta}
           </Link>{' '}
-          <span className="text-brand-white">e</span>{' '}
-          <span className="underline underline-offset-4">cadastre outro negócio</span>
+          <span className="text-brand-white">{c.eCadastreOutro}</span>{' '}
+          <span className="underline underline-offset-4">{c.cadastreOutroNegocio}</span>
         </p>
 
         <div className="rounded-xl border border-border bg-surface-subtle px-3 py-2">
-          <p className="text-[11px] text-muted-foreground">Deseja agendar como cliente?</p>
+          <p className="text-[11px] text-muted-foreground">{c.desejaAgendar}</p>
           <Link
             href={ROTA_CLIENTE_DEMO}
             className="font-heading mt-0.5 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-foreground transition hover:text-brand-gold"
           >
             <Scissors className="h-3.5 w-3.5 text-brand-gold" />
-            <span className="underline underline-offset-4">Agende serviços de beleza com facilidade</span>
+            <span className="underline underline-offset-4">{c.agendeServicos}</span>
           </Link>
         </div>
       </div>

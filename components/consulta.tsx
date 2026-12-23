@@ -10,6 +10,8 @@ import {
   listarAvaliacoesDoTelefone,
 } from '@/app/acoes'
 import { ModalAvaliacaoAtendimento } from '@/components/avaliacao-atendimento'
+import { useIdioma } from '@/components/provedor-idioma'
+import { SeletorIdioma } from '@/components/seletor-idioma'
 import { FotoCliente } from '@/components/foto-cliente'
 import { CHAVE_CLIENTE_INICIAL } from '@/components/pagina-inicial'
 import {
@@ -34,19 +36,20 @@ import {
 
 const HORA_MS = 60 * 60 * 1000
 
-const MSG_FALHA = 'Não foi possível consultar agora. Tente de novo em instantes.'
-
 export function Consulta({
   barbearia = BARBEARIA_PADRAO_PUBLICA,
 }: {
   barbearia?: BarbeariaPublica
 }) {
+  const { vitrine } = useIdioma()
+  const v = vitrine
+  const c = vitrine.consulta
   const rotas = rotasDaBarbearia(barbearia.slug)
   const chaveCliente = chaveStorageDaBarbearia(CHAVE_CLIENTE_INICIAL, barbearia.id)
   const itensMenu = [
-    { href: rotas.inicio, rotulo: 'Início', icone: Home },
-    { href: rotas.agendar, rotulo: 'Agendar horário', icone: CalendarCheck },
-    { href: rotas.admin, rotulo: 'Administração', icone: ShieldCheck },
+    { href: rotas.inicio, rotulo: v.menu.inicio, icone: Home },
+    { href: rotas.agendar, rotulo: v.menu.agendar, icone: CalendarCheck },
+    { href: rotas.admin, rotulo: v.menu.administracao, icone: ShieldCheck },
   ]
   const [menuAberto, setMenuAberto] = useState(false)
   const [nomeUsuario, setNomeUsuario] = useState('')
@@ -88,7 +91,7 @@ export function Consulta({
             setBuscou(true)
             await carregarAvaliacoes(dados.telefone as string)
           })
-          .catch(() => setErro(MSG_FALHA))
+          .catch(() => setErro(c.falha))
       }
     } catch {
       // ignora erro de leitura
@@ -116,7 +119,7 @@ export function Consulta({
         setNomeUsuario(encontrados[0].clienteNome)
       }
     } catch {
-      setErro(MSG_FALHA)
+      setErro(c.falha)
     }
   }
 
@@ -142,7 +145,7 @@ export function Consulta({
     setLista(await consultarPorTelefone(telefone, barbearia.slug))
   }
 
-  const nomeExibicao = nomeUsuario.trim() || lista[0]?.clienteNome || 'visitante'
+  const nomeExibicao = nomeUsuario.trim() || lista[0]?.clienteNome || c.visitante
   const primeiroNome = nomeExibicao.split(/\s+/)[0]
 
   return (
@@ -155,22 +158,23 @@ export function Consulta({
         />
 
         {/* Barra superior: Menu hambúrguer. A busca por telefone fica na seção Meus horários. */}
-        <header className="relative z-20 flex items-center gap-3 px-6 pt-6 pb-3">
+        <header className="relative z-20 flex items-center justify-between gap-3 px-6 pt-6 pb-3">
           <button
             type="button"
             onClick={() => setMenuAberto((aberto) => !aberto)}
-            aria-label={menuAberto ? 'Fechar menu' : 'Abrir menu'}
+            aria-label={menuAberto ? v.menu.fechar : v.menu.abrir}
             aria-expanded={menuAberto}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-brand-gold transition hover:bg-surface-elevated/70"
           >
             {menuAberto ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
+          <SeletorIdioma />
         </header>
 
         {/* Menu suspenso */}
         {menuAberto && (
           <nav
-            aria-label="Menu principal"
+            aria-label={v.menu.principal}
             className="relative z-20 mx-5 mb-2 rounded-2xl border border-brand-gold/25 bg-surface-subtle/95 p-2 shadow-md shadow-black/15 backdrop-blur-sm"
           >
             {itensMenu.map((item) => {
@@ -196,11 +200,11 @@ export function Consulta({
             <div className="min-w-0 flex-1">
               {barbearia.ficticia && (
                 <span className="font-heading mb-1.5 inline-flex items-center rounded-full border border-brand-gold/40 bg-surface-subtle px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-brand-gold uppercase">
-                  Demo
+                  {v.inicio.demo}
                 </span>
               )}
               <p className="font-heading truncate text-2xl font-semibold italic text-foreground">
-                Olá, {primeiroNome}
+                {c.ola.replace('{nome}', primeiroNome)}
               </p>
               <div className="mt-2 h-[1.5px] w-44 bg-gradient-to-r from-brand-gold/70 to-transparent" />
             </div>
@@ -212,7 +216,7 @@ export function Consulta({
           <section className="mt-7 flex flex-col">
             <div className="mb-4 flex items-end gap-2">
               <div className="flex-1">
-                <h1 className="text-lg font-medium italic text-brand-gold">Meus horários</h1>
+                <h1 className="text-lg font-medium italic text-brand-gold">{c.titulo}</h1>
                 <div className="mt-1 border-b border-dotted border-border" />
               </div>
               <Clock className="mb-0.5 h-5 w-5 text-brand-gold/85" />
@@ -224,7 +228,7 @@ export function Consulta({
                 inputMode="tel"
                 value={telefone}
                 onChange={(event) => setTelefone(event.target.value)}
-                placeholder="Informe o telefone usado na reserva"
+                placeholder={c.placeholderTelefone}
                 required
                 className="flex-1 rounded-xl border border-input bg-surface-subtle px-3.5 py-2.5 text-sm text-foreground placeholder:text-text-subtle focus:border-brand-gold/60 focus:outline-none"
               />
@@ -232,7 +236,7 @@ export function Consulta({
                 type="submit"
                 className="rounded-xl bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:brightness-105"
               >
-                Consultar
+                {c.buscar}
               </button>
             </form>
 
@@ -247,7 +251,7 @@ export function Consulta({
 
             {buscou && lista.length === 0 ? (
               <p className="rounded-xl border border-border bg-surface-subtle p-4 text-center text-sm text-muted-foreground">
-                Nenhum agendamento encontrado com esse telefone.
+                {c.vazio}
               </p>
             ) : null}
 
@@ -295,7 +299,7 @@ export function Consulta({
                           onClick={() => setParaCancelar(item)}
                           className="rounded-lg border border-red-400/35 bg-red-500/12 px-3 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-500/20"
                         >
-                          Cancelar horário
+                          {c.cancelar}
                         </button>
                       ) : null}
                       {podeAvaliar ? (
@@ -305,13 +309,13 @@ export function Consulta({
                           className="inline-flex items-center gap-1.5 rounded-lg border border-brand-gold/35 bg-brand-gold/12 px-3 py-1.5 text-xs font-medium text-brand-gold transition hover:bg-brand-gold/20"
                         >
                           <Star className="h-3.5 w-3.5" aria-hidden="true" />
-                          Avaliar atendimento
+                          {c.avaliar}
                         </button>
                       ) : null}
                       {jaAvaliado ? (
                         <span className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground">
                           <Star className="h-3.5 w-3.5 fill-brand-gold/70 text-brand-gold/70" />
-                          Já avaliado
+                          {c.jaAvaliado}
                         </span>
                       ) : null}
                     </div>
@@ -329,7 +333,7 @@ export function Consulta({
             className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-card px-4 py-3 text-sm font-medium text-foreground shadow-sm transition hover:border-brand-gold/35 hover:bg-surface-elevated"
           >
             <Home className="h-4 w-4 text-brand-gold" />
-            <span>Voltar ao início</span>
+            <span>{c.voltarInicio}</span>
           </Link>
         </footer>
 
@@ -358,13 +362,16 @@ export function Consulta({
                 id="titulo-confirmar-cancelamento"
                 className="text-xl font-semibold italic text-brand-gold"
               >
-                Confirmar cancelamento?
+                {c.cancelarTitulo}
               </h2>
               <p className="mt-2 text-sm text-foreground/90">
-                {paraCancelar.servicoNome} com {paraCancelar.profissionalNome} em{' '}
-                {formatarData(paraCancelar.data)} às {paraCancelar.horario}.
+                {c.cancelarDesc}
               </p>
-              <p className="mt-1 text-xs text-muted-foreground">Esse horário ficará livre para outros clientes.</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {paraCancelar.servicoNome} {c.com} {paraCancelar.profissionalNome} ·{' '}
+                {formatarData(paraCancelar.data)} · {paraCancelar.horario}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">{c.cancelarHint}</p>
 
               {politicaMulta.ativa &&
               dataParaDate(paraCancelar.data, paraCancelar.horario).getTime() - Date.now() <
@@ -385,7 +392,7 @@ export function Consulta({
                   disabled={cancelando}
                   className="w-full rounded-full bg-red-500/80 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-red-500 disabled:opacity-60"
                 >
-                  {cancelando ? 'Cancelando…' : 'Sim, cancelar horário'}
+                  {cancelando ? c.cancelando : c.simCancelar}
                 </button>
                 <button
                   type="button"
@@ -393,7 +400,7 @@ export function Consulta({
                   disabled={cancelando}
                   className="w-full rounded-full border border-border bg-surface-subtle px-5 py-2.5 text-sm font-medium text-foreground transition hover:border-brand-gold/35 hover:bg-surface-elevated disabled:opacity-60"
                 >
-                  Não, voltar
+                  {c.manter}
                 </button>
               </div>
             </div>

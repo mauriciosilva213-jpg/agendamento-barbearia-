@@ -4,6 +4,7 @@ import { ChevronDown } from 'lucide-react'
 
 import { useIdioma } from '@/components/provedor-idioma'
 import { FAQ_BARBEARIAS } from '@/constants/faq-barbearias'
+import { DIAS_TESTE } from '@/utils/assinatura-teste'
 
 export function FaqBarbearias() {
   const { t } = useIdioma()
@@ -29,7 +30,10 @@ export function FaqBarbearias() {
         {FAQ_BARBEARIAS.map((item) => {
           const traduzido = t.faq.itens[item.id]
           const pergunta = traduzido?.pergunta ?? item.pergunta
-          const resposta = traduzido?.resposta ?? item.resposta
+          const resposta = (traduzido?.resposta ?? item.resposta).replaceAll(
+            '{dias}',
+            String(DIAS_TESTE),
+          )
           return (
             <details
               key={item.id}
