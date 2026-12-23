@@ -3,6 +3,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 
 import { processarRespostaConviteRetorno } from '@/services/convites-retorno'
+import { registrarDescadastroPorWhatsappServico } from '@/services/comunicados'
 import { processarRespostaAgendamentoWhatsapp } from '@/services/respostas-agendamento-whatsapp'
 import { enviarMensagemWhatsapp } from '@/services/whatsapp'
 import { apenasDigitos } from '@/utils/telefone'
@@ -73,6 +74,22 @@ export async function POST(request: NextRequest) {
   const extraido = extrairTextoSimples(body) ?? extrairTextoMeta(body)
   if (!extraido) {
     return NextResponse.json({ ok: true, ignorado: true })
+  }
+
+  // "SAIR" tem prioridade: remove o contato da prospecção antes de qualquer outra regra.
+  const saiu = await registrarDescadastroPorWhatsappServico(extraido.telefone, extraido.texto).catch(
+    (erro) => {
+      console.error('[whatsapp] Falha ao registrar descadastro:', erro)
+      return false
+    },
+  )
+  if (saiu) {
+    await enviarMensagemWhatsapp({
+      telefone: extraido.telefone,
+      mensagem:
+        'Pronto, você não vai mais receber comunicados da BarberGold. Mensagens sobre seus agendamentos continuam normalmente.',
+    })
+    return NextResponse.json({ ok: true, tipo: 'descadastro' })
   }
 
   const agenda = await processarRespostaAgendamentoWhatsapp(extraido)

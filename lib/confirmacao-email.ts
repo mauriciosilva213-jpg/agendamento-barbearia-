@@ -82,3 +82,29 @@ export function verificarTokenConfirmacaoEmail(token: string): PayloadConfirmaca
 export function montarUrlConfirmacaoEmail(token: string): string {
   return `${obterUrlPublicaApp()}/confirmar-email?token=${encodeURIComponent(token)}`
 }
+
+/** Token de descadastro de comunicados. Não expira: o link de saída precisa funcionar sempre. */
+export function gerarTokenDescadastro(contato: string): string | null {
+  const segredo = obterSegredoConfirmacao()
+  if (!segredo) return null
+  const contatoCod = Buffer.from(contato.trim().toLowerCase(), 'utf8').toString('base64url')
+  const corpo = `descadastro.${contatoCod}`
+  return `${corpo}.${assinar(corpo, segredo)}`
+}
+
+export function verificarTokenDescadastro(token: string): string | null {
+  const segredo = obterSegredoConfirmacao()
+  if (!segredo) return null
+  const partes = token.trim().split('.')
+  if (partes.length !== 3) return null
+  const [prefixo, contatoCod, assinatura] = partes
+  if (prefixo !== 'descadastro' || !contatoCod || !assinatura) return null
+  const corpo = `descadastro.${contatoCod}`
+  if (!compararEmTempoConstante(assinatura, assinar(corpo, segredo))) return null
+  const contato = Buffer.from(contatoCod, 'base64url').toString('utf8').trim().toLowerCase()
+  return contato || null
+}
+
+export function montarUrlDescadastro(token: string): string {
+  return `${obterUrlPublicaApp()}/descadastro?token=${encodeURIComponent(token)}`
+}

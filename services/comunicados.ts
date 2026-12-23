@@ -1,16 +1,61 @@
 import 'server-only'
 
+import {
+  gerarTokenDescadastro,
+  montarUrlDescadastro,
+  verificarTokenDescadastro,
+} from '@/lib/confirmacao-email'
 import { enviarEmailTransacional, envioEmailConfigurado } from '@/lib/email/enviar'
 import { montarEmailComunicado } from '@/lib/email/templates/comunicado'
 import { obterUrlPublicaApp } from '@/lib/email/url-publica'
 import type { Resultado } from '@/models/tipos'
 import { enviarMensagemWhatsapp, whatsappConfigurado } from '@/services/whatsapp'
 import { obterRepositorio } from '@/storage'
-import { telefoneValido } from '@/utils/telefone'
+import { apenasDigitos, telefoneValido } from '@/utils/telefone'
 
 const LIMITE_DESTINATARIOS = 300
 const INTERVALO_ENVIO_MS = 600
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const PALAVRAS_SAIR = new Set(['SAIR', 'PARAR', 'CANCELAR', 'STOP'])
+
+/** Chave de comparação: últimos 11 dígitos (ignora DDI 55 e máscara). */
+export function chaveTelefoneDescadastro(telefone: string): string {
+  return apenasDigitos(telefone).slice(-11)
+}
+
+function chaveEmailDescadastro(email: string): string {
+  return email.trim().toLowerCase()
+}
+
+async function obterDescadastrados(): Promise<Set<string>> {
+  const lista = await obterRepositorio().listarDescadastrosComunicado()
+  return new Set(lista)
+}
+
+/** Registra um pedido de descadastro vindo do link de e-mail. */
+export async function registrarDescadastroPorTokenServico(
+  token: string,
+): Promise<Resultado<{ contato: string; tipo: 'email' | 'telefone' }>> {
+  const contato = verificarTokenDescadastro(token)
+  if (!contato) return { ok: false, mensagem: 'Link de descadastro inválido.' }
+  const tipo = contato.includes('@') ? 'email' : 'telefone'
+  const chave = tipo === 'email' ? chaveEmailDescadastro(contato) : chaveTelefoneDescadastro(contato)
+  await obterRepositorio().registrarDescadastroComunicado(chave, tipo)
+  return { ok: true, valor: { contato: chave, tipo } }
+}
+
+/** Trata a resposta "SAIR" recebida pelo WhatsApp. Retorna true se foi um pedido de saída. */
+export async function registrarDescadastroPorWhatsappServico(
+  telefone: string,
+  texto: string,
+): Promise<boolean> {
+  const palavra = texto.trim().toUpperCase()
+  if (!PALAVRAS_SAIR.has(palavra)) return false
+  const chave = chaveTelefoneDescadastro(telefone)
+  if (chave.length < 10) return false
+  await obterRepositorio().registrarDescadastroComunicado(chave, 'telefone')
+  return true
+}
 
 export type CanalComunicado = 'whatsapp' | 'email' | 'ambos'
 
@@ -42,9 +87,10 @@ function usaEmail(canal: CanalComunicado) {
 
 export async function listarDestinatariosTesteServico(): Promise<DestinatarioComunicado[]> {
   const repositorio = obterRepositorio()
-  const [solicitacoes, barbearias] = await Promise.all([
+  const [solicitacoes, barbearias, descadastrados] = await Promise.all([
     repositorio.listarSolicitacoesCadastro(LIMITE_DESTINATARIOS),
     repositorio.listarBarbearias(),
+    obterDescadastrados(),
   ])
 
   const emailsVistos = new Set<string>()
@@ -52,14 +98,23 @@ export async function listarDestinatariosTesteServico(): Promise<DestinatarioCom
   const destinatarios: DestinatarioComunicado[] = []
 
   const adicionar = (nome: string, emailBruto?: string | null, telefoneBruto?: string | null) => {
-    const emailLimpo = emailBruto?.trim().toLowerCase() ?? ''
-    const email =
-      emailLimpo && REGEX_EMAIL.test(emailLimpo) && !emailsVistos.has(emailLimpo) ? emailLimpo : null
-    const telDigitos = (telefoneBruto ?? '').replace(/\D/g, '')
+    const emailLimpo = emailBruto ? chaveEmailDescadastro(emailBruto) : ''
+    const emailValido =
+      emailLimpo &&
+      REGEX_EMAIL.test(emailLimpo) &&
+      !emailsVistos.has(emailLimpo) &&
+      !descadastrados.has(emailLimpo)
+        ? emailLimpo
+        : null
+    const telDigitos = telefoneBruto ? chaveTelefoneDescadastro(telefoneBruto) : ''
     const telefone =
-      telefoneBruto && telefoneValido(telefoneBruto) && !telefonesVistos.has(telDigitos)
+      telefoneBruto &&
+      telefoneValido(telefoneBruto) &&
+      !telefonesVistos.has(telDigitos) &&
+      !descadastrados.has(telDigitos)
         ? telefoneBruto
         : null
+    const email = emailValido
     if (!email && !telefone) return
     if (email) emailsVistos.add(email)
     if (telefone) telefonesVistos.add(telDigitos)
@@ -109,11 +164,23 @@ function validarConteudo(canal: CanalComunicado, assunto: string, corpo: string)
 
 function montarTextoWhatsapp(nome: string, corpo: string): string {
   const texto = corpo.replaceAll('{nome}', primeiroNome(nome)).trim()
-  return `${texto}\n\nAcesse seu painel: ${obterUrlPublicaApp()}/entrar`
+  return [
+    texto,
+    '',
+    `Acesse seu painel: ${obterUrlPublicaApp()}/entrar`,
+    'Para não receber mais mensagens da BarberGold, responda SAIR.',
+  ].join('\n')
 }
 
 async function enviarEmailPara(email: string, nome: string, assunto: string, corpo: string) {
-  const mensagem = montarEmailComunicado({ nomeCliente: nome, emailDestino: email, assunto, corpo })
+  const token = gerarTokenDescadastro(email)
+  const mensagem = montarEmailComunicado({
+    nomeCliente: nome,
+    emailDestino: email,
+    assunto,
+    corpo,
+    urlDescadastro: token ? montarUrlDescadastro(token) : undefined,
+  })
   await enviarEmailTransacional({
     para: email,
     assunto: mensagem.assunto,

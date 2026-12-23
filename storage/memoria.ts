@@ -103,6 +103,7 @@ export function criarRepositorioMemoria(): RepositorioMemoria {
   ])
   const auditoriaPlataforma: RegistroAuditoriaPlataforma[] = []
   const solicitacoesCadastro: SolicitacaoCadastro[] = []
+  const descadastrosComunicado = new Set<string>()
   const senhasSolicitacaoCadastro = new Map<string, string>()
   const configuracoesIniciais = new Map<string, ConfiguracaoInicial>()
 
@@ -758,6 +759,14 @@ export function criarRepositorioMemoria(): RepositorioMemoria {
 
     async listarSolicitacoesCadastro(limite = 50): Promise<SolicitacaoCadastro[]> {
       return copiar(solicitacoesCadastro.slice(0, Math.max(1, limite)))
+    },
+
+    async listarDescadastrosComunicado(): Promise<string[]> {
+      return [...descadastrosComunicado]
+    },
+
+    async registrarDescadastroComunicado(contato: string): Promise<void> {
+      descadastrosComunicado.add(contato)
     },
 
     async obterSolicitacaoCadastroPorId(id: string): Promise<SolicitacaoCadastro | null> {

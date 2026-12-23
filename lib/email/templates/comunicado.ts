@@ -7,6 +7,7 @@ export type DadosEmailComunicado = {
   emailDestino: string
   assunto: string
   corpo: string
+  urlDescadastro?: string
 }
 
 function escaparHtml(valor: string): string {
@@ -47,9 +48,20 @@ export function montarEmailComunicado(dados: DadosEmailComunicado): {
     )
     .join('\n')
 
-  const texto = [corpo, '', `Acessar meu painel: ${urlEntrar}`, '', 'BarberGold · Gestão Inteligente'].join(
-    '\n',
-  )
+  const texto = [
+    corpo,
+    '',
+    `Acessar meu painel: ${urlEntrar}`,
+    '',
+    'BarberGold · Gestão Inteligente',
+    ...(dados.urlDescadastro
+      ? [`Não quer mais receber estes comunicados? ${dados.urlDescadastro}`]
+      : []),
+  ].join('\n')
+
+  const linkDescadastro = dados.urlDescadastro
+    ? `<br /><a href="${escaparHtml(dados.urlDescadastro)}" style="color:#EBA33C;text-decoration:underline;">Não quero mais receber estes comunicados</a>`
+    : ''
 
   const html = `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -96,7 +108,7 @@ export function montarEmailComunicado(dados: DadosEmailComunicado): {
           <tr>
             <td align="center" style="padding:18px 8px 0;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.5;color:#A79F95;">
               BarberGold · Gestão Inteligente<br />
-              Você recebeu esta mensagem porque criou uma conta com ${emailSeguro}.
+              Você recebeu esta mensagem porque criou uma conta com ${emailSeguro}.${linkDescadastro}
             </td>
           </tr>
         </table>

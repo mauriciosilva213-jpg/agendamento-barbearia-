@@ -1415,6 +1415,19 @@ export function criarRepositorioSupabase(cliente: SupabaseClient): Repositorio {
       }
     },
 
+    async listarDescadastrosComunicado(): Promise<string[]> {
+      const { data, error } = await cliente.from('comunicados_descadastro').select('contato')
+      lancar(error)
+      return (data ?? []).map((linha: { contato: string }) => linha.contato)
+    },
+
+    async registrarDescadastroComunicado(contato: string, tipo: 'email' | 'telefone'): Promise<void> {
+      const { error } = await cliente
+        .from('comunicados_descadastro')
+        .upsert({ contato, tipo }, { onConflict: 'contato' })
+      lancar(error)
+    },
+
     async listarSolicitacoesCadastro(limite = 50): Promise<SolicitacaoCadastro[]> {
       const { data, error } = await cliente
         .from('solicitacoes_cadastro')

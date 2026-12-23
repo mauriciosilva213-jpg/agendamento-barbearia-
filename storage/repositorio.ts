@@ -244,6 +244,10 @@ export interface Repositorio {
     entrada: Omit<SolicitacaoCadastro, 'id' | 'criadoEm'> & { senhaHash: string },
   ): Promise<SolicitacaoCadastro>
   listarSolicitacoesCadastro(limite?: number): Promise<SolicitacaoCadastro[]>
+
+  // Descadastro de comunicados (prospecção)
+  listarDescadastrosComunicado(): Promise<string[]>
+  registrarDescadastroComunicado(contato: string, tipo: 'email' | 'telefone'): Promise<void>
   obterSolicitacaoCadastroPorId(id: string): Promise<SolicitacaoCadastro | null>
   confirmarPagamentoSolicitacaoCadastro(id: string, ator: string): Promise<SolicitacaoCadastro>
   atualizarStatusSolicitacaoCadastro(
