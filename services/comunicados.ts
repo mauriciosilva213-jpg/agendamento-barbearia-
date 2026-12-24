@@ -45,6 +45,23 @@ export async function registrarDescadastroPorTokenServico(
   return { ok: true, valor: { contato: chave, tipo } }
 }
 
+/** Registra descadastro manual feito pelo admin da plataforma (ex.: cliente respondeu SAIR no WhatsApp). */
+export async function registrarDescadastroManualServico(
+  contato: string,
+  tipo: 'email' | 'telefone',
+): Promise<Resultado<{ contato: string; tipo: 'email' | 'telefone' }>> {
+  const chave =
+    tipo === 'email' ? chaveEmailDescadastro(contato) : chaveTelefoneDescadastro(contato)
+  if (tipo === 'email' && !REGEX_EMAIL.test(chave)) {
+    return { ok: false, mensagem: 'E-mail inválido para descadastro.' }
+  }
+  if (tipo === 'telefone' && chave.length < 10) {
+    return { ok: false, mensagem: 'Telefone inválido para descadastro.' }
+  }
+  await obterRepositorio().registrarDescadastroComunicado(chave, tipo)
+  return { ok: true, valor: { contato: chave, tipo } }
+}
+
 /** Trata a resposta "SAIR" recebida pelo WhatsApp. Retorna true se foi um pedido de saída. */
 export async function registrarDescadastroPorWhatsappServico(
   telefone: string,

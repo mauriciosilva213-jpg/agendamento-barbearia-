@@ -4,6 +4,7 @@ import { useState } from 'react'
 
 import {
   carregarDestinatariosComunicadoPlataforma,
+  descadastrarContatoComunicadoPlataforma,
   enviarComunicadoTesteGratisPlataforma,
   enviarComunicadoTestePlataforma,
 } from '@/app/acoes'
@@ -121,6 +122,23 @@ export function ComunicadoPlataforma() {
 
   function marcarEnviadoWhatsapp(chave: string) {
     setJaEnviadosWhatsapp((atual) => (atual.includes(chave) ? atual : [...atual, chave]))
+  }
+
+  async function descadastrarWhatsapp(item: ItemWhatsapp) {
+    limparStatus()
+    setProcessando(true)
+    try {
+      const resultado = await descadastrarContatoComunicadoPlataforma(item.telefone, 'telefone')
+      if (!resultado.ok) {
+        setErro(resultado.mensagem)
+        return
+      }
+      setListaWhatsapp((atual) => (atual ? atual.filter((x) => x.chave !== item.chave) : atual))
+      setJaEnviadosWhatsapp((atual) => atual.filter((x) => x !== item.chave))
+      setAviso(`${item.nome} (${formatarTelefone(item.telefone)}) removido da lista de comunicados.`)
+    } finally {
+      setProcessando(false)
+    }
   }
 
   async function enviarTeste() {
@@ -292,18 +310,29 @@ export function ComunicadoPlataforma() {
                       {formatarTelefone(item.telefone)}
                     </span>
                   </span>
-                  <a
-                    href={item.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => marcarEnviadoWhatsapp(item.chave)}
-                    className={buttonVariants({
-                      variant: enviado ? 'ghost' : 'default',
-                      size: 'sm',
-                    })}
-                  >
-                    {enviado ? 'Enviado' : 'Abrir no WhatsApp'}
-                  </a>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <a
+                      href={item.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => marcarEnviadoWhatsapp(item.chave)}
+                      className={buttonVariants({
+                        variant: enviado ? 'ghost' : 'default',
+                        size: 'sm',
+                      })}
+                    >
+                      {enviado ? 'Enviado' : 'Abrir no WhatsApp'}
+                    </a>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={processando}
+                      onClick={() => void descadastrarWhatsapp(item)}
+                    >
+                      Descadastrar
+                    </Button>
+                  </div>
                 </li>
               )
             })}

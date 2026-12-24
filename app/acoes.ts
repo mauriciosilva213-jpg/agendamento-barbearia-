@@ -77,6 +77,7 @@ import {
   enviarComunicadoTesteGratisServico,
   enviarComunicadoTesteParaServico,
   listarDestinatariosTesteServico,
+  registrarDescadastroManualServico,
   type CanalComunicado,
   type DestinatarioComunicado,
   type ResultadoEnvioComunicado,
@@ -977,4 +978,19 @@ export async function enviarComunicadoTesteGratisPlataforma(
   const sessao = await obterSessaoPlataforma()
   if (!sessao) return PLATAFORMA_NAO_AUTORIZADA
   return enviarComunicadoTesteGratisServico(canal, assunto, corpo, sessao.ator)
+}
+
+export async function descadastrarContatoComunicadoPlataforma(
+  contato: string,
+  tipo: 'email' | 'telefone',
+): Promise<Resultado<{ contato: string; tipo: 'email' | 'telefone' }>> {
+  const sessao = await obterSessaoPlataforma()
+  if (!sessao) return PLATAFORMA_NAO_AUTORIZADA
+  try {
+    return await registrarDescadastroManualServico(contato, tipo)
+  } catch (falha) {
+    console.error('[comunicados] Falha ao descadastrar contato:', falha)
+    const detalhe = falha instanceof Error ? falha.message : 'erro desconhecido'
+    return { ok: false, mensagem: `Não foi possível descadastrar: ${detalhe}` }
+  }
 }
