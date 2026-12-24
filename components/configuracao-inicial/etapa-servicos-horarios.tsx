@@ -266,8 +266,12 @@ export function EtapaServicosHorariosConfiguracaoInicial({
         })),
         expediente: aplicarPausa(expediente, pausaAtiva, pausaInicio, pausaFim),
       })
-    } catch {
-      setErroGeral('Não foi possível salvar agora. Tente novamente em instantes.')
+    } catch (falha) {
+      setErroGeral(
+        falha instanceof Error && falha.message
+          ? falha.message
+          : 'Não foi possível salvar agora. Tente novamente em instantes.',
+      )
     }
   }
 

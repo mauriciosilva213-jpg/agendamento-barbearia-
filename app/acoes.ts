@@ -475,6 +475,19 @@ export async function obterConfiguracaoInicial(
   return { ok: true, valor: await obterConfiguracaoInicialServico(barbeariaId) }
 }
 
+/** Erros lançados pelo banco viram mensagem; senão o Next mascara tudo em produção. */
+async function comDetalheConfiguracaoInicial<T>(
+  executar: () => Promise<Resultado<T>>,
+): Promise<Resultado<T>> {
+  try {
+    return await executar()
+  } catch (falha) {
+    console.error('[configuracao-inicial] Falha ao salvar:', falha)
+    const detalhe = falha instanceof Error ? falha.message : 'erro desconhecido'
+    return { ok: false, mensagem: `Não foi possível salvar agora: ${detalhe}` }
+  }
+}
+
 export async function salvarEtapaNegocioConfiguracaoInicial(
   dados: DadosEtapaNegocio,
   barbeariaSlug?: string,
@@ -482,7 +495,9 @@ export async function salvarEtapaNegocioConfiguracaoInicial(
   const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
   if (!barbeariaId) return BARBEARIA_INDISPONIVEL
   if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
-  return salvarEtapaNegocioConfiguracaoInicialServico(barbeariaId, dados)
+  return comDetalheConfiguracaoInicial(() =>
+    salvarEtapaNegocioConfiguracaoInicialServico(barbeariaId, dados),
+  )
 }
 
 export async function salvarEtapaLocalEquipeConfiguracaoInicial(
@@ -492,7 +507,9 @@ export async function salvarEtapaLocalEquipeConfiguracaoInicial(
   const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
   if (!barbeariaId) return BARBEARIA_INDISPONIVEL
   if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
-  return salvarEtapaLocalEquipeConfiguracaoInicialServico(barbeariaId, dados)
+  return comDetalheConfiguracaoInicial(() =>
+    salvarEtapaLocalEquipeConfiguracaoInicialServico(barbeariaId, dados),
+  )
 }
 
 export async function salvarEtapaServicosHorariosConfiguracaoInicial(
@@ -502,7 +519,9 @@ export async function salvarEtapaServicosHorariosConfiguracaoInicial(
   const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
   if (!barbeariaId) return BARBEARIA_INDISPONIVEL
   if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
-  return salvarEtapaServicosHorariosConfiguracaoInicialServico(barbeariaId, dados)
+  return comDetalheConfiguracaoInicial(() =>
+    salvarEtapaServicosHorariosConfiguracaoInicialServico(barbeariaId, dados),
+  )
 }
 
 export async function concluirConfiguracaoInicial(
@@ -511,7 +530,7 @@ export async function concluirConfiguracaoInicial(
   const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
   if (!barbeariaId) return BARBEARIA_INDISPONIVEL
   if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
-  return concluirConfiguracaoInicialServico(barbeariaId)
+  return comDetalheConfiguracaoInicial(() => concluirConfiguracaoInicialServico(barbeariaId))
 }
 
 export async function salvarTelefoneContatoAdmin(

@@ -145,8 +145,12 @@ export function EtapaLocalEquipeConfiguracaoInicial({
         donoAtende,
         profissionais: profissionaisLimpos,
       })
-    } catch {
-      setErroGeral('Não foi possível salvar agora. Tente novamente em instantes.')
+    } catch (falha) {
+      setErroGeral(
+        falha instanceof Error && falha.message
+          ? falha.message
+          : 'Não foi possível salvar agora. Tente novamente em instantes.',
+      )
     }
   }
 
