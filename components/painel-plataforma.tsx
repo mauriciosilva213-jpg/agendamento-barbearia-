@@ -10,6 +10,8 @@ import {
   carregarSolicitacoesCadastroPlataforma,
   confirmarPagamentoSolicitacaoPlataforma,
   criarBarbeariaPlataforma,
+  cancelarCodigoPlataforma,
+  confirmarCodigoPlataforma,
   entrarPlataforma,
   rejeitarSolicitacaoCadastroPlataforma,
   sairPlataforma,
@@ -89,6 +91,9 @@ export function PainelPlataforma({
   const [entrou, setEntrou] = useState(Boolean(atorInicial))
   const [identificador, setIdentificador] = useState('')
   const [chave, setChave] = useState('')
+  const [etapaLogin, setEtapaLogin] = useState<'credenciais' | 'codigo'>('credenciais')
+  const [codigo, setCodigo] = useState('')
+  const [destinoCodigo, setDestinoCodigo] = useState('')
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -216,15 +221,37 @@ export function PainelPlataforma({
   async function entrar(event: React.FormEvent) {
     event.preventDefault()
     setErro('')
-    const resultado = await entrarPlataforma(identificador, chave)
-    if (!resultado.ok) {
-      setErro(resultado.mensagem)
+    if (etapaLogin === 'credenciais') {
+      const resultado = await entrarPlataforma(identificador, chave)
+      if (!resultado.ok) {
+        setErro(resultado.mensagem)
+        return
+      }
+      setChave('')
+      setDestinoCodigo(resultado.valor.destinoCodigo)
+      setEtapaLogin('codigo')
       return
     }
-    setChave('')
+
+    const resultado = await confirmarCodigoPlataforma(codigo)
+    if (!resultado.ok) {
+      setErro(resultado.mensagem)
+      if (resultado.mensagem.startsWith('Muitas') || resultado.mensagem.startsWith('O código expirou')) {
+        voltarParaCredenciais()
+      }
+      return
+    }
+    setCodigo('')
     setAtor(resultado.valor.ator)
     setEntrou(true)
     await carregarLista()
+  }
+
+  function voltarParaCredenciais() {
+    setEtapaLogin('credenciais')
+    setCodigo('')
+    setErro('')
+    void cancelarCodigoPlataforma()
   }
 
   async function sair() {
@@ -324,33 +351,61 @@ export function PainelPlataforma({
         titulo="Plataforma BarberGold"
         descricao="Acesso restrito ao administrador da plataforma."
       >
-        <form className="flex flex-col gap-3" onSubmit={entrar}>
-          <label className="flex flex-col gap-1 text-sm">
-            Seu e-mail ou identificação (para auditoria)
-            <input
-              className={classeCampo}
-              type="text"
-              placeholder="ex.: mauricio@barbergold.com"
-              value={identificador}
-              onChange={(event) => setIdentificador(event.target.value)}
-              autoComplete="username"
-              required
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            Chave do administrador da plataforma
-            <input
-              className={classeCampo}
-              type="password"
-              value={chave}
-              onChange={(event) => setChave(event.target.value)}
-              autoComplete="current-password"
-              required
-            />
-          </label>
-          {erro ? <Aviso>{erro}</Aviso> : null}
-          <Button type="submit">Entrar na plataforma</Button>
-        </form>
+        {etapaLogin === 'credenciais' ? (
+          <form className="flex flex-col gap-3" onSubmit={entrar}>
+            <label className="flex flex-col gap-1 text-sm">
+              Seu e-mail ou identificação (para auditoria)
+              <input
+                className={classeCampo}
+                type="text"
+                placeholder="ex.: mauricio@barbergold.com"
+                value={identificador}
+                onChange={(event) => setIdentificador(event.target.value)}
+                autoComplete="username"
+                required
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              Chave do administrador da plataforma
+              <input
+                className={classeCampo}
+                type="password"
+                value={chave}
+                onChange={(event) => setChave(event.target.value)}
+                autoComplete="current-password"
+                required
+              />
+            </label>
+            {erro ? <Aviso>{erro}</Aviso> : null}
+            <Button type="submit">Continuar</Button>
+          </form>
+        ) : (
+          <form className="flex flex-col gap-3" onSubmit={entrar}>
+            <p className="text-sm text-muted-foreground">
+              Enviamos um código de 6 dígitos para <strong>{destinoCodigo}</strong>. Ele vale por 10
+              minutos.
+            </p>
+            <label className="flex flex-col gap-1 text-sm">
+              Código de verificação
+              <input
+                className={classeCampo}
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                placeholder="000000"
+                value={codigo}
+                onChange={(event) => setCodigo(event.target.value.replace(/\D/g, ''))}
+                required
+              />
+            </label>
+            {erro ? <Aviso>{erro}</Aviso> : null}
+            <Button type="submit">Entrar na plataforma</Button>
+            <Button type="button" variant="ghost" onClick={voltarParaCredenciais}>
+              Voltar
+            </Button>
+          </form>
+        )}
       </Pagina>
     )
   }

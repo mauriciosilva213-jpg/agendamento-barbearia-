@@ -3,9 +3,14 @@
 import { abrirSessaoAdmin, encerrarSessaoAdmin, obterSessaoAdmin } from '@/lib/sessao-admin'
 import { abrirSessaoCliente, obterTelefoneSessaoCliente } from '@/lib/sessao-cliente'
 import { rotasDaBarbearia } from '@/lib/tenant'
+import { enviarEmailTransacional, envioEmailConfigurado } from '@/lib/email/enviar'
 import {
   abrirSessaoPlataforma,
+  cancelarDesafioPlataforma,
+  confirmarDesafioPlataforma,
   encerrarSessaoPlataforma,
+  iniciarDesafioPlataforma,
+  obterEmailAdminPlataforma,
   obterSessaoPlataforma,
   plataformaConfigurada,
   validarChavePlataforma,
@@ -782,10 +787,11 @@ export async function plataformaAutenticada(): Promise<{
   return { configurada: true, autenticada: sessao !== null, ator: sessao?.ator ?? null }
 }
 
+/** Primeira etapa do login: valida a chave e envia o código de 6 dígitos ao e-mail do admin. */
 export async function entrarPlataforma(
   identificador: string,
   chave: string,
-): Promise<Resultado<{ ator: string }>> {
+): Promise<Resultado<{ destinoCodigo: string }>> {
   if (!plataformaConfigurada()) {
     return {
       ok: false,
@@ -802,12 +808,54 @@ export async function entrarPlataforma(
   if (!validarChavePlataforma(chave)) {
     return {
       ok: false,
-      mensagem:
-        'Chave inválida. Cole somente o valor depois do "=" na linha PLATFORM_ADMIN_SECRET do .env.development.local (sem o nome da variável e sem aspas).',
+      mensagem: 'Chave inválida. Confira a chave PLATFORM_ADMIN_SECRET configurada na Vercel.',
     }
   }
-  await abrirSessaoPlataforma(ator)
-  return { ok: true, valor: { ator } }
+  const emailAdmin = obterEmailAdminPlataforma()
+  if (!emailAdmin) {
+    return {
+      ok: false,
+      mensagem: 'Login em duas etapas indisponível: defina PLATFORM_ADMIN_EMAIL na Vercel.',
+    }
+  }
+  if (!envioEmailConfigurado()) {
+    return { ok: false, mensagem: 'Envio de e-mail indisponível (RESEND_API_KEY não configurada).' }
+  }
+
+  try {
+    const codigo = await iniciarDesafioPlataforma(ator)
+    await enviarEmailTransacional({
+      para: emailAdmin,
+      assunto: 'Código de acesso à plataforma BarberGold',
+      html: `<p>Seu código de acesso à plataforma BarberGold é <strong style="font-size:20px">${codigo}</strong>.</p><p>Ele vale por 10 minutos. Se não foi você, ignore este e-mail e troque a chave PLATFORM_ADMIN_SECRET.</p>`,
+      texto: `Seu código de acesso à plataforma BarberGold é ${codigo}. Ele vale por 10 minutos. Se não foi você, ignore este e-mail e troque a chave PLATFORM_ADMIN_SECRET.`,
+    })
+  } catch (falha) {
+    console.error('[plataforma] Falha ao enviar código de acesso:', falha)
+    const detalhe = falha instanceof Error ? falha.message : 'erro desconhecido'
+    return { ok: false, mensagem: `Não foi possível enviar o código: ${detalhe}` }
+  }
+
+  const [usuario, dominio] = emailAdmin.split('@')
+  const destinoCodigo = `${usuario.slice(0, 2)}***@${dominio}`
+  return { ok: true, valor: { destinoCodigo } }
+}
+
+/** Segunda etapa do login: confere o código e abre a sessão da plataforma. */
+export async function confirmarCodigoPlataforma(
+  codigo: string,
+): Promise<Resultado<{ ator: string }>> {
+  if (!plataformaConfigurada()) {
+    return { ok: false, mensagem: 'Área da plataforma desabilitada.' }
+  }
+  const resultado = await confirmarDesafioPlataforma(codigo)
+  if (!resultado.ok) return { ok: false, mensagem: resultado.mensagem }
+  await abrirSessaoPlataforma(resultado.ator)
+  return { ok: true, valor: { ator: resultado.ator } }
+}
+
+export async function cancelarCodigoPlataforma(): Promise<void> {
+  await cancelarDesafioPlataforma()
 }
 
 export async function sairPlataforma(): Promise<void> {
