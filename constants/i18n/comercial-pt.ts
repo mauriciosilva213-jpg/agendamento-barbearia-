@@ -38,7 +38,7 @@ export const COMERCIAL_PT: DicionarioComercial = {
   },
   video: {
     eyebrow: 'BarberGold · vídeo',
-    titulo: 'A gestão da barbearia no ritmo do atendimento',
+    titulo: 'A gestão do salão / barbearia no ritmo do atendimento',
     descricao:
       'Veja o clima da operação: agenda organizada, presença no celular e foco no cliente — com a BarberGold por trás.',
   },

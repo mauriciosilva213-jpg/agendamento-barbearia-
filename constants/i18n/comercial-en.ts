@@ -38,7 +38,7 @@ export const COMERCIAL_EN: DicionarioComercial = {
   },
   video: {
     eyebrow: 'BarberGold · video',
-    titulo: 'Shop management at the pace of service',
+    titulo: 'Salon & barbershop management at the pace of service',
     descricao:
       'See the operation vibe: organized schedule, mobile access, and customer focus — powered by BarberGold.',
   },
