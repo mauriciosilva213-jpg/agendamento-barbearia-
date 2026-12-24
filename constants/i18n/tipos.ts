@@ -69,6 +69,20 @@ export type DicionarioComercial = {
     item2: string
     item3: string
   }
+  novidades: {
+    eyebrow: string
+    selo: string
+    titulo: string
+    descricao: string
+    portfolioTitulo: string
+    portfolioTexto: string
+    upsellTitulo: string
+    upsellTexto: string
+    retornoTitulo: string
+    retornoTexto: string
+    qrcodeTitulo: string
+    qrcodeTexto: string
+  }
   identidade: {
     eyebrow: string
     titulo: string

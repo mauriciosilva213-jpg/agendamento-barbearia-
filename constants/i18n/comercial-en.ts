@@ -71,6 +71,25 @@ export const COMERCIAL_EN: DicionarioComercial = {
     item3:
       'No empty chairs: simple tracking of who is waiting, who was notified, and who booked the slot.',
   },
+  novidades: {
+    eyebrow: 'Higher revenue on autopilot',
+    selo: 'New',
+    titulo: 'Tools built to fill chairs and grow your average ticket',
+    descricao:
+      'Beyond 24/7 online booking, BarberGold helps your shop upsell combos and bring regulars back right on time.',
+    portfolioTitulo: 'Shoppable cut portfolio',
+    portfolioTexto:
+      'Showcase your best cuts on your storefront. Clients tap "Book this cut" and go straight to booking that service.',
+    upsellTitulo: 'Smart combo upsell',
+    upsellTexto:
+      'When a client picks a haircut, the system automatically suggests combos like Haircut + Beard before confirming.',
+    retornoTitulo: 'Smart client rebooking',
+    retornoTexto:
+      'The panel learns each regular’s visit rhythm and surfaces a one-click WhatsApp nudge at the right time.',
+    qrcodeTitulo: 'Counter QR Code & calendar',
+    qrcodeTexto:
+      'Print a ready-to-use counter card from the panel. Clients also save bookings to Google or Apple Calendar.',
+  },
   identidade: {
     eyebrow: 'Brand preserved',
     titulo: 'Your shop in the spotlight, powered by BarberGold',

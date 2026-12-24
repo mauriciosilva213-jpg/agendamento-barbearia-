@@ -318,6 +318,42 @@ export function PaginaComercialBarberGold() {
 
         <section className="flex flex-col gap-6 rounded-3xl border border-border bg-card/80 p-6 sm:p-8">
           <div className="flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 text-brand-gold">
+              <Sparkles className="h-5 w-5" />
+              <span className="font-heading text-[13px] font-bold tracking-wider uppercase sm:text-sm">
+                {t.novidades.eyebrow}
+              </span>
+              <span className="rounded-full bg-brand-gold/15 px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-brand-gold uppercase">
+                {t.novidades.selo}
+              </span>
+            </div>
+            <h2 className="font-heading text-[clamp(1.5rem,2.6vw,2.125rem)] leading-tight font-bold text-foreground">
+              {t.novidades.titulo}
+            </h2>
+            <p className="max-w-3xl text-[clamp(1rem,1.4vw,1.125rem)] leading-relaxed text-muted-foreground">
+              {t.novidades.descricao}
+            </p>
+          </div>
+          <ul className="grid grid-cols-1 gap-4 border-t border-border/60 pt-5 md:grid-cols-2">
+            {[
+              { titulo: t.novidades.portfolioTitulo, texto: t.novidades.portfolioTexto },
+              { titulo: t.novidades.upsellTitulo, texto: t.novidades.upsellTexto },
+              { titulo: t.novidades.retornoTitulo, texto: t.novidades.retornoTexto },
+              { titulo: t.novidades.qrcodeTitulo, texto: t.novidades.qrcodeTexto },
+            ].map((item) => (
+              <li
+                key={item.titulo}
+                className="flex flex-col gap-1.5 rounded-2xl border border-border bg-surface-subtle p-4"
+              >
+                <h3 className="font-heading text-base font-bold text-foreground">{item.titulo}</h3>
+                <p className="text-sm leading-relaxed text-muted-foreground">{item.texto}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="flex flex-col gap-6 rounded-3xl border border-border bg-card/80 p-6 sm:p-8">
+          <div className="flex flex-col gap-2.5">
             <div className="flex items-center gap-2 text-brand-gold">
               <Palette className="h-5 w-5" />
               <span className="font-heading text-[13px] font-bold tracking-wider uppercase sm:text-sm">

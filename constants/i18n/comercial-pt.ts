@@ -73,6 +73,25 @@ export const COMERCIAL_PT: DicionarioComercial = {
     item3:
       'Zero cadeira vazia: controle simples de quem está aguardando, quem já foi avisado e quem fechou o horário.',
   },
+  novidades: {
+    eyebrow: 'Mais faturamento no piloto automático',
+    selo: 'Novidades',
+    titulo: 'Recursos pensados para encher a agenda e subir o ticket médio',
+    descricao:
+      'Além do agendamento 24h, a BarberGold ajuda sua barbearia a vender mais e fazer o cliente voltar no tempo certo.',
+    portfolioTitulo: 'Portfólio clicável de cortes',
+    portfolioTexto:
+      'Publique fotos dos seus melhores cortes na vitrine. O cliente toca em "Agendar esse corte" e já cai na reserva do serviço.',
+    upsellTitulo: 'Upsell inteligente de combos',
+    upsellTexto:
+      'Ao escolher um corte, o sistema sugere automaticamente combos como Corte + Barba antes de confirmar.',
+    retornoTitulo: 'Retorno pelo ritmo do cliente',
+    retornoTexto:
+      'O painel calcula de quantos em quantos dias cada cliente costuma voltar e libera o aviso no WhatsApp em 1 clique.',
+    qrcodeTitulo: 'QR Code de balcão e calendário',
+    qrcodeTexto:
+      'Imprima o cartão de balcão pronto no painel. Na confirmação, o cliente salva no Google Agenda ou Apple Calendar.',
+  },
   identidade: {
     eyebrow: 'Identidade preservada',
     titulo: 'Sua barbearia em destaque, sustentada pela BarberGold',
