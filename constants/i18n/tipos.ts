@@ -60,6 +60,15 @@ export type DicionarioComercial = {
     semCustoTitulo: string
     semCustoTexto: string
   }
+  listaEspera: {
+    eyebrow: string
+    selo: string
+    titulo: string
+    descricao: string
+    item1: string
+    item2: string
+    item3: string
+  }
   identidade: {
     eyebrow: string
     titulo: string

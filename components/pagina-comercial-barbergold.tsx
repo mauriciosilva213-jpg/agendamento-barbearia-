@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Check, ChevronDown, Crown, Palette, Sparkles } from 'lucide-react'
+import { Check, ChevronDown, Crown, Hourglass, Palette, Sparkles } from 'lucide-react'
 
 import { CarrosselSolucoes } from '@/components/carrossel-solucoes'
 import { DepoimentosBarbearias } from '@/components/depoimentos-barbearias'
@@ -281,6 +281,40 @@ export function PaginaComercialBarberGold() {
         <VideoPromoBarberGold />
         <DestaqueInstalarApp />
         <CarrosselSolucoes />
+
+        <section className="flex flex-col gap-6 rounded-3xl border border-brand-gold/30 bg-card/90 p-6 sm:p-8">
+          <div className="flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 text-brand-gold">
+              <Hourglass className="h-5 w-5" />
+              <span className="font-heading text-[13px] font-bold tracking-wider uppercase sm:text-sm">
+                {t.listaEspera.eyebrow}
+              </span>
+              <span className="rounded-full bg-brand-gold/15 px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-brand-gold uppercase">
+                {t.listaEspera.selo}
+              </span>
+            </div>
+            <h2 className="font-heading text-[clamp(1.5rem,2.6vw,2.125rem)] leading-tight font-bold text-foreground">
+              {t.listaEspera.titulo}
+            </h2>
+            <p className="max-w-3xl text-[clamp(1rem,1.4vw,1.125rem)] leading-relaxed text-muted-foreground">
+              {t.listaEspera.descricao}
+            </p>
+          </div>
+          <ul className="grid grid-cols-1 gap-4 border-t border-border/60 pt-5 md:grid-cols-2 lg:grid-cols-3">
+            {[t.listaEspera.item1, t.listaEspera.item2, t.listaEspera.item3].map((texto) => (
+              <li
+                key={texto}
+                className="flex items-start gap-2.5 rounded-2xl border border-border bg-surface-subtle p-4 text-base"
+              >
+                <span
+                  aria-hidden="true"
+                  className="mt-2 h-2 w-2 shrink-0 rotate-45 rounded-[1px] bg-brand-gold"
+                />
+                <p className="leading-relaxed text-muted-foreground">{texto}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
 
         <section className="flex flex-col gap-6 rounded-3xl border border-border bg-card/80 p-6 sm:p-8">
           <div className="flex flex-col gap-2.5">

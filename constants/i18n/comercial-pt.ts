@@ -60,6 +60,19 @@ export const COMERCIAL_PT: DicionarioComercial = {
     semCustoTitulo: 'Sem custo de loja',
     semCustoTexto: 'Não precisa Play Store nem App Store — usa o mesmo site BarberGold.',
   },
+  listaEspera: {
+    eyebrow: 'Lista de espera inteligente',
+    selo: 'Novo',
+    titulo: 'Nunca mais perca horário por cancelamento de última hora',
+    descricao:
+      'Quando a agenda de um dia ou profissional estiver lotada, o cliente entra na lista de espera direto pela página de agendamento — sem mandar mensagem no WhatsApp.',
+    item1:
+      'Aviso automático por e-mail: quando alguém cancela, quem está aguardando com e-mail informado recebe o link na hora para reservar.',
+    item2:
+      'Chamada no WhatsApp em 1 clique: no painel admin, o barbeiro ou a recepção abre a conversa já com a mensagem pronta da vaga.',
+    item3:
+      'Zero cadeira vazia: controle simples de quem está aguardando, quem já foi avisado e quem fechou o horário.',
+  },
   identidade: {
     eyebrow: 'Identidade preservada',
     titulo: 'Sua barbearia em destaque, sustentada pela BarberGold',

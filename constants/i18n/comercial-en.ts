@@ -58,6 +58,19 @@ export const COMERCIAL_EN: DicionarioComercial = {
     semCustoTitulo: 'No store fees',
     semCustoTexto: 'No Play Store or App Store needed — it uses the same BarberGold website.',
   },
+  listaEspera: {
+    eyebrow: 'Smart waitlist',
+    selo: 'New',
+    titulo: 'Never lose a chair to a last-minute cancellation again',
+    descricao:
+      'When a day or barber is fully booked, clients join the waitlist right from the booking page — no back-and-forth messages needed.',
+    item1:
+      'Automatic email alert: when someone cancels, waiting clients who left an email get an instant booking link.',
+    item2:
+      'One-click WhatsApp outreach: from the admin panel, your team opens WhatsApp with a pre-filled slot message.',
+    item3:
+      'No empty chairs: simple tracking of who is waiting, who was notified, and who booked the slot.',
+  },
   identidade: {
     eyebrow: 'Brand preserved',
     titulo: 'Your shop in the spotlight, powered by BarberGold',
