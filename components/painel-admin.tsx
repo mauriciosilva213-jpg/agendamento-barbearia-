@@ -39,6 +39,7 @@ import {
   type AbaGestaoAgenda,
 } from '@/components/painel/inicio-painel'
 import { LembretesPainel } from '@/components/painel/lembretes-painel'
+import { ListaEsperaPainel } from '@/components/painel/lista-espera-painel'
 import { WhatsappPainel } from '@/components/painel/whatsapp-painel'
 import { PacotesPainel } from '@/components/painel/pacotes-painel'
 import { VouchersPainel } from '@/components/painel/vouchers-painel'
@@ -1008,6 +1009,8 @@ export function PainelAdmin({
           personalizacao={personalizacao}
           regras={regras}
         />
+      ) : secao === 'lista-espera' ? (
+        <ListaEsperaPainel barbeariaSlug={barbearia.slug} barbeariaNome={barbearia.nome} />
       ) : secao === 'lembretes' ? (
         <LembretesPainel
           agenda={agenda}

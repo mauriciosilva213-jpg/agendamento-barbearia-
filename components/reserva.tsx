@@ -31,6 +31,7 @@ import {
 import { FotoCliente } from '@/components/foto-cliente'
 import { useIdioma } from '@/components/provedor-idioma'
 import { SeletorIdioma } from '@/components/seletor-idioma'
+import { ListaEsperaCliente } from '@/components/lista-espera-cliente'
 import { CHAVE_CLIENTE_INICIAL } from '@/components/pagina-inicial'
 import {
   BARBEARIA_PADRAO_PUBLICA,
@@ -808,6 +809,23 @@ export function Reserva({
                         <p className="text-xs text-text-subtle">{r.nenhumHorario}</p>
                       )}
                     </div>
+                  ) : null}
+
+                  {servico && profissional ? (
+                    <ListaEsperaCliente
+                      barbeariaSlug={barbearia.slug}
+                      servicoId={servico.id}
+                      servicoNome={servico.nome}
+                      profissionalId={profissional.id}
+                      profissionalNome={profissional.nome}
+                      dataSugerida={data || undefined}
+                      nomeInicial={nome}
+                      telefoneInicial={telefone}
+                      destaque={
+                        (!carregandoDatas && datasLivres.length === 0) ||
+                        (Boolean(data) && !carregandoHorarios && horarios.length === 0)
+                      }
+                    />
                   ) : null}
                 </section>
               )}

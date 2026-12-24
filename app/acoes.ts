@@ -1,6 +1,16 @@
 'use server'
 
 import { abrirSessaoAdmin, encerrarSessaoAdmin, obterSessaoAdmin } from '@/lib/sessao-admin'
+import {
+  atualizarStatusListaEsperaServico,
+  entrarListaEsperaServico,
+  listarListaEsperaServico,
+  notificarListaEsperaPorCancelamentoServico,
+  removerListaEsperaServico,
+  type EntradaListaEspera,
+  type ItemListaEspera,
+  type StatusListaEspera,
+} from '@/services/lista-espera'
 import { abrirSessaoCliente, obterTelefoneSessaoCliente } from '@/lib/sessao-cliente'
 import { rotasDaBarbearia } from '@/lib/tenant'
 import { enviarEmailTransacional, envioEmailConfigurado } from '@/lib/email/enviar'
@@ -298,7 +308,15 @@ export async function cancelarReserva(
     }
   }
 
-  return cancelarAgendamento(barbeariaId, id, telefoneSessao, dataAtual, horaAtual)
+  const resultado = await cancelarAgendamento(barbeariaId, id, telefoneSessao, dataAtual, horaAtual)
+  if (resultado.ok) {
+    await notificarListaEsperaPorCancelamentoServico(barbeariaId, {
+      profissionalId: resultado.valor.profissionalId,
+      data: resultado.valor.data,
+      horario: resultado.valor.horario,
+    })
+  }
+  return resultado
 }
 
 export async function registrarAvaliacaoCliente(
@@ -1060,4 +1078,55 @@ export async function descadastrarContatoComunicadoPlataforma(
     const detalhe = falha instanceof Error ? falha.message : 'erro desconhecido'
     return { ok: false, mensagem: `Não foi possível descadastrar: ${detalhe}` }
   }
+}
+
+export async function entrarNaListaEspera(
+  entrada: EntradaListaEspera & { barbeariaSlug?: string },
+): Promise<Resultado<ItemListaEspera>> {
+  const barbeariaId = await exigirBarbeariaId(entrada.barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  try {
+    return await entrarListaEsperaServico(barbeariaId, entrada)
+  } catch (falha) {
+    console.error('[lista-espera] Falha ao entrar na lista:', falha)
+    const detalhe = falha instanceof Error ? falha.message : 'erro desconhecido'
+    return { ok: false, mensagem: `Não foi possível entrar na lista de espera: ${detalhe}` }
+  }
+}
+
+export async function listarListaEsperaAdmin(
+  barbeariaSlug?: string,
+): Promise<Resultado<ItemListaEspera[]>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  try {
+    const lista = await listarListaEsperaServico(barbeariaId)
+    return { ok: true, valor: lista }
+  } catch (falha) {
+    console.error('[lista-espera] Falha ao listar:', falha)
+    const detalhe = falha instanceof Error ? falha.message : 'erro desconhecido'
+    return { ok: false, mensagem: `Não foi possível carregar a lista de espera: ${detalhe}` }
+  }
+}
+
+export async function atualizarStatusListaEsperaAdmin(
+  id: string,
+  status: StatusListaEspera,
+  barbeariaSlug?: string,
+): Promise<Resultado<true>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  return atualizarStatusListaEsperaServico(barbeariaId, id, status)
+}
+
+export async function removerListaEsperaAdmin(
+  id: string,
+  barbeariaSlug?: string,
+): Promise<Resultado<true>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  return removerListaEsperaServico(barbeariaId, id)
 }

@@ -19,6 +19,7 @@ export const PAPEIS_ADMIN_OPCOES: { id: PapelAdmin; rotulo: string }[] = [
 const SECOES_GESTOR: SecaoPainel[] = [
   'inicio',
   'agenda',
+  'lista-espera',
   'terminal',
   'whatsapp',
   'instagram',
@@ -48,6 +49,7 @@ const SECOES_GESTOR: SecaoPainel[] = [
 const SECOES_RECEPCAO: SecaoPainel[] = [
   'inicio',
   'agenda',
+  'lista-espera',
   'terminal',
   'whatsapp',
   'clientes',

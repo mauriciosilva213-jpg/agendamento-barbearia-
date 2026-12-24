@@ -7,6 +7,7 @@ import {
   Bell,
   Boxes,
   CalendarDays,
+  Hourglass,
   Check,
   ChevronDown,
   Clock,
@@ -60,6 +61,7 @@ import type { PapelAdmin } from '@/models/tipos'
 export type SecaoPainel =
   | 'inicio'
   | 'agenda'
+  | 'lista-espera'
   | 'terminal'
   | 'whatsapp'
   | 'instagram'
@@ -152,6 +154,7 @@ const SECOES: {
 }[] = [
   { id: 'inicio', rotulo: 'Início', grupo: 'principal', icone: LayoutDashboard },
   { id: 'agenda', rotulo: 'Agenda', grupo: 'principal', icone: CalendarDays },
+  { id: 'lista-espera', rotulo: 'Lista de espera', grupo: 'principal', icone: Hourglass },
   { id: 'terminal', rotulo: 'Terminal', grupo: 'principal', icone: MonitorSmartphone },
   { id: 'whatsapp', rotulo: 'WhatsApp', grupo: 'principal', icone: MessageCircle },
   { id: 'instagram', rotulo: 'Instagram', grupo: 'principal', icone: IconeInstagram },
@@ -179,6 +182,7 @@ const SECOES: {
 const ROTULO_SECAO: Record<SecaoPainel, string> = {
   inicio: 'Início',
   agenda: 'Agenda',
+  'lista-espera': 'Lista de espera',
   terminal: 'Terminal',
   whatsapp: 'WhatsApp',
   instagram: 'Instagram',
