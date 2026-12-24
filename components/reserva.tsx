@@ -34,6 +34,7 @@ import { SeletorIdioma } from '@/components/seletor-idioma'
 import { ListaEsperaCliente } from '@/components/lista-espera-cliente'
 import { BotoesCalendario } from '@/components/botoes-calendario'
 import { CHAVE_CLIENTE_INICIAL } from '@/components/pagina-inicial'
+import { traduzirNomeServico } from '@/utils/traduzir-servico'
 import {
   BARBEARIA_PADRAO_PUBLICA,
   chaveStorageDaBarbearia,
@@ -88,7 +89,7 @@ export function Reserva({
 }: {
   barbearia?: BarbeariaPublica
 }) {
-  const { vitrine } = useIdioma()
+  const { idioma, vitrine } = useIdioma()
   const v = vitrine
   const r = vitrine.reserva
   const router = useRouter()
@@ -445,7 +446,9 @@ export function Reserva({
               </div>
 
               <div className="rounded-2xl border border-border bg-surface-subtle p-4 shadow-sm">
-                <p className="text-base font-semibold text-foreground">{confirmado.servicoNome}</p>
+                <p className="text-base font-semibold text-foreground">
+                  {traduzirNomeServico(confirmado.servicoNome, idioma)}
+                </p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {confirmado.profissionalNome} · {formatarData(confirmado.data)} ·{' '}
                   {confirmado.horario}
@@ -461,11 +464,11 @@ export function Reserva({
 
               <BotoesCalendario
                 evento={{
-                  titulo: `${confirmado.servicoNome} — ${barbearia.nome}`,
+                  titulo: `${traduzirNomeServico(confirmado.servicoNome, idioma)} — ${barbearia.nome}`,
                   data: confirmado.data,
                   horario: confirmado.horario,
                   duracaoMinutos: confirmado.duracaoMinutos,
-                  descricao: `${confirmado.servicoNome} com ${confirmado.profissionalNome}`,
+                  descricao: `${traduzirNomeServico(confirmado.servicoNome, idioma)} ${idioma === 'en' ? 'with' : 'com'} ${confirmado.profissionalNome}`,
                   local: endereco || undefined,
                 }}
               />
@@ -483,7 +486,7 @@ export function Reserva({
                 onClick={() => setModalFinalizar(true)}
                 className="w-full rounded-full border border-border bg-surface-subtle px-6 py-2.5 text-sm font-medium text-foreground transition hover:border-brand-gold/35 hover:bg-surface-elevated"
               >
-                Finalizar reserva
+                {idioma === 'en' ? 'Finish booking' : 'Finalizar reserva'}
               </button>
             </section>
           ) : (
@@ -612,7 +615,7 @@ export function Reserva({
                             <span aria-hidden="true" className="h-9 w-px bg-brand-gold/30" />
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-sm font-medium italic text-foreground">
-                                {item.nome}
+                                {traduzirNomeServico(item.nome, idioma)}
                               </p>
                               <p className="mt-0.5 text-xs text-muted-foreground">
                                 {item.duracaoMinutos} min · {formatarPreco(item.preco)}
@@ -632,7 +635,9 @@ export function Reserva({
                           className="mt-1 flex w-full items-center justify-center gap-2 rounded-full border border-brand-gold/35 bg-surface-subtle px-4 py-3 text-xs font-semibold text-brand-gold shadow-sm transition hover:border-brand-gold/55 hover:bg-brand-gold/10"
                         >
                           <span>
-                            Ver todos os serviços (+{servicosRestantes.length})
+                            {idioma === 'en'
+                              ? `See all services (+${servicosRestantes.length})`
+                              : `Ver todos os serviços (+${servicosRestantes.length})`}
                           </span>
                           <ChevronDown className="h-4 w-4" />
                         </button>
@@ -649,7 +654,7 @@ export function Reserva({
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="text-xs font-semibold tracking-wide text-brand-gold uppercase">
-                            Localização
+                            {idioma === 'en' ? 'Location' : 'Localização'}
                           </p>
                           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                             {endereco}
@@ -660,7 +665,9 @@ export function Reserva({
                             rel="noopener noreferrer"
                             className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-brand-gold transition hover:underline"
                           >
-                            <span>Abrir no Google Maps</span>
+                            <span>
+                              {idioma === 'en' ? 'Open in Google Maps' : 'Abrir no Google Maps'}
+                            </span>
                             <ExternalLink className="h-3.5 w-3.5" />
                           </a>
                         </div>
@@ -683,16 +690,20 @@ export function Reserva({
                               id="titulo-todos-servicos"
                               className="text-base font-semibold italic text-brand-gold"
                             >
-                              Mais serviços
+                              {idioma === 'en' ? 'More services' : 'Mais serviços'}
                             </h3>
                             <p className="text-xs text-muted-foreground">
-                              Escolha uma das opções abaixo para continuar.
+                              {idioma === 'en'
+                                ? 'Choose an option below to continue.'
+                                : 'Escolha uma das opções abaixo para continuar.'}
                             </p>
                           </div>
                           <button
                             type="button"
                             onClick={() => setPainelTodosServicos(false)}
-                            aria-label="Fechar lista de serviços"
+                            aria-label={
+                              idioma === 'en' ? 'Close services list' : 'Fechar lista de serviços'
+                            }
                             className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-surface-elevated hover:text-foreground"
                           >
                             <X className="h-4 w-4" />
@@ -728,7 +739,7 @@ export function Reserva({
                                 />
                                 <div className="min-w-0 flex-1">
                                   <p className="truncate text-sm font-medium italic text-foreground">
-                                    {item.nome}
+                                    {traduzirNomeServico(item.nome, idioma)}
                                   </p>
                                   <p className="mt-0.5 text-xs text-muted-foreground">
                                     {item.duracaoMinutos} min · {formatarPreco(item.preco)}
@@ -861,7 +872,7 @@ export function Reserva({
                     <ListaEsperaCliente
                       barbeariaSlug={barbearia.slug}
                       servicoId={servico.id}
-                      servicoNome={servico.nome}
+                      servicoNome={traduzirNomeServico(servico.nome, idioma)}
                       profissionalId={profissional.id}
                       profissionalNome={profissional.nome}
                       dataSugerida={data || undefined}
@@ -1035,8 +1046,10 @@ export function Reserva({
 
               <div className="mt-5 space-y-2 rounded-2xl border border-border bg-surface-subtle p-4 text-sm text-foreground/90">
                 <p>
-                  <span className="font-semibold text-foreground">Serviço:</span>{' '}
-                  {confirmado.servicoNome}
+                  <span className="font-semibold text-foreground">
+                    {idioma === 'en' ? 'Service:' : 'Serviço:'}
+                  </span>{' '}
+                  {traduzirNomeServico(confirmado.servicoNome, idioma)}
                 </p>
                 <p>
                   <span className="font-semibold text-foreground">Data:</span>{' '}
