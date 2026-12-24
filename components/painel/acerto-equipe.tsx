@@ -1,10 +1,12 @@
 'use client'
 
-import { ChevronRight, FileDown, FileText, Info, Sparkles } from 'lucide-react'
+import { ChevronRight, FileDown, FileText, Info, QrCode, Sparkles, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
+import { listarChavesPixEquipeAdmin, salvarChavePixProfissionalAdmin } from '@/app/acoes'
 import type { AbaGestaoFinanceiro } from '@/components/painel/casca-admin'
 import { FinanceiroAbasRapidas } from '@/components/painel/financeiro-abas-rapidas'
+import { QrCodePix } from '@/components/qrcode-pix'
 import { Button } from '@/components/ui/button'
 import { classeCampo } from '@/components/ui-app'
 import type { AgendamentoDetalhado } from '@/models/tipos'
@@ -80,10 +82,12 @@ function formatarFaixaTotal(inicio: string, fim: string): string {
 export function AcertoEquipe({
   agenda,
   barbeariaId,
+  barbeariaSlug,
   onAba,
 }: {
   agenda: AgendamentoDetalhado[]
   barbeariaId: string
+  barbeariaSlug?: string
   onAba?: (aba: AbaGestaoFinanceiro) => void
 }) {
   const hoje = dataLocal()
@@ -93,6 +97,54 @@ export function AcertoEquipe({
   const [mostrarPagamentos, setMostrarPagamentos] = useState(false)
   const [valeAberto, setValeAberto] = useState(false)
   const [valeProfissionalId, setValeProfissionalId] = useState('')
+  const [chavesPix, setChavesPix] = useState<Record<string, string>>({})
+  const [pixProfissional, setPixProfissional] = useState<ResumoProfissionalAcerto | null>(null)
+  const [chavePixRascunho, setChavePixRascunho] = useState('')
+  const [salvandoPix, setSalvandoPix] = useState(false)
+  const [erroPix, setErroPix] = useState('')
+
+  useEffect(() => {
+    let ativo = true
+    void listarChavesPixEquipeAdmin(barbeariaSlug).then((res) => {
+      if (ativo && res.ok) setChavesPix(res.valor)
+    })
+    return () => {
+      ativo = false
+    }
+  }, [barbeariaSlug])
+
+  function abrirModalPix(item: ResumoProfissionalAcerto) {
+    setPixProfissional(item)
+    setChavePixRascunho(chavesPix[item.id] ?? '')
+    setErroPix('')
+  }
+
+  async function salvarChavePixAtual() {
+    if (!pixProfissional) return
+    setSalvandoPix(true)
+    setErroPix('')
+    const res = await salvarChavePixProfissionalAdmin(
+      pixProfissional.id,
+      chavePixRascunho,
+      barbeariaSlug,
+    )
+    setSalvandoPix(false)
+    if (!res.ok) {
+      setErroPix(res.mensagem)
+      return
+    }
+    setChavesPix((atual) => {
+      const proximo = { ...atual }
+      if (res.valor.chavePix) proximo[pixProfissional.id] = res.valor.chavePix
+      else delete proximo[pixProfissional.id]
+      return proximo
+    })
+    setAviso(
+      res.valor.chavePix
+        ? `Chave Pix salva para ${pixProfissional.nome}.`
+        : `Chave Pix removida de ${pixProfissional.nome}.`,
+    )
+  }
   const [valeValor, setValeValor] = useState('50')
   const [tick, setTick] = useState(0)
 
@@ -501,6 +553,16 @@ export function AcertoEquipe({
                     variant="outline"
                     size="sm"
                     disabled={item.aPagar <= 0}
+                    onClick={() => abrirModalPix(item)}
+                  >
+                    <QrCode className="mr-1.5 h-3.5 w-3.5 text-brand-gold" />
+                    Pagar via Pix
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={item.aPagar <= 0}
                     onClick={() => quitarRepasse(item)}
                   >
                     Marcar repasse
@@ -534,6 +596,93 @@ export function AcertoEquipe({
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
+
+      {pixProfissional ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="titulo-pix-comissao"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+        >
+          <div className="relative w-full max-w-md space-y-4 rounded-2xl border border-brand-gold/30 bg-card p-5 text-foreground shadow-xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 id="titulo-pix-comissao" className="font-heading text-base font-bold text-foreground">
+                  Pagar comissão via Pix
+                </h3>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {pixProfissional.nome} · {formatarPreco(pixProfissional.aPagar)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPixProfissional(null)}
+                aria-label="Fechar modal Pix"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-surface-elevated hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="chave-pix-profissional" className="block text-xs font-medium text-muted-foreground">
+                Chave Pix do profissional (CPF, CNPJ, e-mail, telefone ou aleatória)
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="chave-pix-profissional"
+                  type="text"
+                  value={chavePixRascunho}
+                  onChange={(e) => setChavePixRascunho(e.target.value)}
+                  placeholder="Ex.: 11999998888 ou nome@email.com"
+                  className={classeCampo}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={salvandoPix}
+                  onClick={() => void salvarChavePixAtual()}
+                >
+                  {salvandoPix ? 'Salvando…' : 'Salvar'}
+                </Button>
+              </div>
+              {erroPix ? <p className="text-xs text-destructive">{erroPix}</p> : null}
+            </div>
+
+            {chavesPix[pixProfissional.id] ? (
+              <QrCodePix
+                chave={chavesPix[pixProfissional.id]}
+                titular={pixProfissional.nome}
+                valor={pixProfissional.aPagar}
+                txid={`COM${pixProfissional.id.slice(0, 8)}`}
+                compacto
+              />
+            ) : (
+              <p className="rounded-xl border border-dashed border-border bg-background/40 p-4 text-center text-xs text-muted-foreground">
+                Salve a chave Pix acima para gerar o QR Code e o Pix Copia e Cola no valor de{' '}
+                <strong className="text-foreground">{formatarPreco(pixProfissional.aPagar)}</strong>.
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <Button type="button" variant="outline" size="sm" onClick={() => setPixProfissional(null)}>
+                Fechar
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  quitarRepasse(pixProfissional)
+                  setPixProfissional(null)
+                }}
+              >
+                Já paguei — Marcar repasse
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

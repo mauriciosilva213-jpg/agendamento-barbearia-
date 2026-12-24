@@ -17,6 +17,10 @@ import {
   removerFotoPortfolioServico,
   type FotoPortfolio,
 } from '@/services/portfolio'
+import {
+  listarChavesPixEquipeServico,
+  salvarChavePixProfissionalServico,
+} from '@/services/pix-equipe'
 import { abrirSessaoCliente, obterTelefoneSessaoCliente } from '@/lib/sessao-cliente'
 import { rotasDaBarbearia } from '@/lib/tenant'
 import { enviarEmailTransacional, envioEmailConfigurado } from '@/lib/email/enviar'
@@ -1194,4 +1198,25 @@ export async function removerListaEsperaAdmin(
   if (!barbeariaId) return BARBEARIA_INDISPONIVEL
   if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
   return removerListaEsperaServico(barbeariaId, id)
+}
+
+export async function listarChavesPixEquipeAdmin(
+  barbeariaSlug?: string,
+): Promise<Resultado<Record<string, string>>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  const mapa = await listarChavesPixEquipeServico(barbeariaId)
+  return { ok: true, valor: mapa }
+}
+
+export async function salvarChavePixProfissionalAdmin(
+  profissionalId: string,
+  chavePix: string,
+  barbeariaSlug?: string,
+): Promise<Resultado<{ profissionalId: string; chavePix: string }>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  return salvarChavePixProfissionalServico(barbeariaId, profissionalId, chavePix)
 }

@@ -984,6 +984,7 @@ export function PainelAdmin({
         />
       ) : secao === 'financeiro' ? (
         <GestaoFinanceiroPainel
+          barbeariaSlug={barbearia.slug}
           aba={abaFinanceiro}
           onAba={setAbaFinanceiro}
           agenda={agenda}
@@ -1373,6 +1374,7 @@ function GestaoFinanceiroPainel({
   servicos,
   profissionais,
   barbeariaId,
+  barbeariaSlug,
   nomeBarbearia,
   endereco = '',
   assinaturaPaga = false,
@@ -1386,6 +1388,7 @@ function GestaoFinanceiroPainel({
   servicos: Servico[]
   profissionais: Profissional[]
   barbeariaId: string
+  barbeariaSlug?: string
   nomeBarbearia?: string
   endereco?: string
   assinaturaPaga?: boolean
@@ -1429,7 +1432,14 @@ function GestaoFinanceiroPainel({
   }
 
   if (aba === 'acerto-equipe') {
-    return <AcertoEquipe agenda={agenda} barbeariaId={barbeariaId} onAba={onAba} />
+    return (
+      <AcertoEquipe
+        agenda={agenda}
+        barbeariaId={barbeariaId}
+        barbeariaSlug={barbeariaSlug}
+        onAba={onAba}
+      />
+    )
   }
 
   if (aba === 'contas') {
