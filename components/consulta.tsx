@@ -344,7 +344,15 @@ export function Consulta({
                             }}
                           />
                         </>
-                      ) : null}
+                      ) : (
+                        <Link
+                          href={`${rotas.agendar}?servico=${encodeURIComponent(item.servicoId)}&profissional=${encodeURIComponent(item.profissionalId)}`}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-brand-gold/35 bg-brand-gold/12 px-3 py-1.5 text-xs font-medium text-brand-gold transition hover:bg-brand-gold/20"
+                        >
+                          <CalendarCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                          Agendar novamente
+                        </Link>
+                      )}
                       {podeAvaliar ? (
                         <button
                           type="button"

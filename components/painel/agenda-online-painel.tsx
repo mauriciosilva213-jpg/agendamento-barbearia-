@@ -20,6 +20,7 @@ import {
 } from '@/components/painel/agenda-online'
 import { BotoesDivulgacao } from '@/components/painel/botoes-divulgacao'
 import { Button } from '@/components/ui/button'
+import { CartaoQrcodeBalcao } from '@/components/painel/cartao-qrcode-balcao'
 import { classeCampo } from '@/components/ui-app'
 import type { RotasBarbearia } from '@/lib/tenant'
 import { cn } from '@/lib/utils'
@@ -573,6 +574,8 @@ export function AgendaOnlinePainel({
           </div>
         </div>
       </header>
+
+      <CartaoQrcodeBalcao nomeNegocio={nomeNegocio} linkAgendar={linkAgendar} />
 
       <div>
         <div
