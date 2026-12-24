@@ -351,7 +351,7 @@ function linhasUsuarioAdmin(data: unknown): UsuarioAdmin[] {
 async function consultarUsuariosAdmin(
   cliente: SupabaseClient,
   filtrar: (
-    consulta: ReturnType<SupabaseClient['from']>,
+    consulta: ReturnType<ReturnType<SupabaseClient['from']>['select']>,
   ) => PromiseLike<{ data: unknown; error: { message: string } | null }>,
 ): Promise<UsuarioAdmin[]> {
   const tentar = (colunas: string) => filtrar(cliente.from('usuarios_admin').select(colunas))

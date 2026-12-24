@@ -103,7 +103,7 @@ export function ContasNegocio({
   const [contas, setContas] = useState<ContaNegocio[]>([])
   const [telaDespesas, setTelaDespesas] = useState(false)
   const [formAberto, setFormAberto] = useState(false)
-  const [fixFixa, setFormFixa] = useState(false)
+  const [formFixa, setFormFixa] = useState(false)
   const [titulo, setTitulo] = useState('')
   const [valor, setValor] = useState('')
   const [vencimento, setVencimento] = useState(hoje)
@@ -451,7 +451,7 @@ export function ContasNegocio({
               Categoria
               <select
                 value={categoria}
-                onChange={(event) => setCategoria(event.target.value)}
+                onChange={(event) => setCategoria(event.target.value as (typeof CATEGORIAS)[number])}
                 className={classeCampo}
               >
                 {CATEGORIAS.map((item) => (

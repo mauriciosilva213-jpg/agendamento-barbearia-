@@ -208,7 +208,7 @@ export function lerHistoricoNotas(barbeariaId: string): NotaFiscalManual[] {
     .filter((item) => item && typeof item.id === 'string')
     .map((item) => ({
       ...item,
-      tipo: item.tipo === 'NFC-e' ? 'NFC-e' : 'NFS-e',
+      tipo: item.tipo === 'NFC-e' ? ('NFC-e' as const) : ('NFS-e' as const),
       valor: Math.abs(Number(item.valor) || 0),
       origem: 'manual' as const,
     }))
