@@ -1,9 +1,14 @@
 'use client'
 
-import { ChevronRight, FileDown, FileText, Info, QrCode, Sparkles, X } from 'lucide-react'
+import { ChevronRight, FileDown, FileText, Info, QrCode, Send, Sparkles, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
-import { listarChavesPixEquipeAdmin, salvarChavePixProfissionalAdmin } from '@/app/acoes'
+import {
+  enviarPixComissaoAsaasAdmin,
+  listarChavesPixEquipeAdmin,
+  obterStatusPixAsaasAdmin,
+  salvarChavePixProfissionalAdmin,
+} from '@/app/acoes'
 import type { AbaGestaoFinanceiro } from '@/components/painel/casca-admin'
 import { FinanceiroAbasRapidas } from '@/components/painel/financeiro-abas-rapidas'
 import { QrCodePix } from '@/components/qrcode-pix'
@@ -101,12 +106,22 @@ export function AcertoEquipe({
   const [pixProfissional, setPixProfissional] = useState<ResumoProfissionalAcerto | null>(null)
   const [chavePixRascunho, setChavePixRascunho] = useState('')
   const [salvandoPix, setSalvandoPix] = useState(false)
+  const [enviandoPixAsaas, setEnviandoPixAsaas] = useState(false)
+  const [asaasStatus, setAsaasStatus] = useState<{
+    configurado: boolean
+    ambiente: 'sandbox' | 'production'
+  }>({ configurado: false, ambiente: 'sandbox' })
   const [erroPix, setErroPix] = useState('')
 
   useEffect(() => {
     let ativo = true
-    void listarChavesPixEquipeAdmin(barbeariaSlug).then((res) => {
-      if (ativo && res.ok) setChavesPix(res.valor)
+    void Promise.all([
+      listarChavesPixEquipeAdmin(barbeariaSlug),
+      obterStatusPixAsaasAdmin(barbeariaSlug),
+    ]).then(([resChaves, resAsaas]) => {
+      if (!ativo) return
+      if (resChaves.ok) setChavesPix(resChaves.valor)
+      if (resAsaas.ok) setAsaasStatus(resAsaas.valor)
     })
     return () => {
       ativo = false
@@ -144,6 +159,38 @@ export function AcertoEquipe({
         ? `Chave Pix salva para ${pixProfissional.nome}.`
         : `Chave Pix removida de ${pixProfissional.nome}.`,
     )
+  }
+
+  async function dispararPixAutomaticoAsaas() {
+    if (!pixProfissional) return
+    const chave = chavesPix[pixProfissional.id]?.trim()
+    if (!chave) {
+      setErroPix('Salve a chave Pix do profissional antes de enviar.')
+      return
+    }
+    setEnviandoPixAsaas(true)
+    setErroPix('')
+    const res = await enviarPixComissaoAsaasAdmin(
+      {
+        profissionalId: pixProfissional.id,
+        profissionalNome: pixProfissional.nome,
+        chavePix: chave,
+        valor: pixProfissional.aPagar,
+        periodoInicio: inicio,
+        periodoFim: fim,
+      },
+      barbeariaSlug,
+    )
+    setEnviandoPixAsaas(false)
+    if (!res.ok) {
+      setErroPix(res.mensagem)
+      return
+    }
+    quitarRepasse(pixProfissional)
+    setAviso(
+      `Pix automático enviado via Asaas (${asaasStatus.ambiente}) para ${pixProfissional.nome} · status: ${res.valor.status}.`,
+    )
+    setPixProfissional(null)
   }
   const [valeValor, setValeValor] = useState('50')
   const [tick, setTick] = useState(0)
@@ -651,13 +698,35 @@ export function AcertoEquipe({
             </div>
 
             {chavesPix[pixProfissional.id] ? (
-              <QrCodePix
-                chave={chavesPix[pixProfissional.id]}
-                titular={pixProfissional.nome}
-                valor={pixProfissional.aPagar}
-                txid={`COM${pixProfissional.id.slice(0, 8)}`}
-                compacto
-              />
+              <div className="space-y-3">
+                <QrCodePix
+                  chave={chavesPix[pixProfissional.id]}
+                  titular={pixProfissional.nome}
+                  valor={pixProfissional.aPagar}
+                  txid={`COM${pixProfissional.id.slice(0, 8)}`}
+                  compacto
+                />
+
+                {asaasStatus.configurado ? (
+                  <Button
+                    type="button"
+                    className="w-full"
+                    disabled={enviandoPixAsaas}
+                    onClick={() => void dispararPixAutomaticoAsaas()}
+                  >
+                    <Send className="mr-1.5 h-3.5 w-3.5" />
+                    {enviandoPixAsaas
+                      ? 'Enviando Pix via Asaas…'
+                      : `Enviar Pix automático via Asaas (${asaasStatus.ambiente})`}
+                  </Button>
+                ) : (
+                  <p className="rounded-xl border border-border/70 bg-background/40 px-3 py-2 text-[11px] text-muted-foreground">
+                    Pix automático via Asaas pronto no sistema: configure{' '}
+                    <code className="text-foreground">ASAAS_API_KEY</code> na Vercel para disparar
+                    o repasse com 1 clique.
+                  </p>
+                )}
+              </div>
             ) : (
               <p className="rounded-xl border border-dashed border-border bg-background/40 p-4 text-center text-xs text-muted-foreground">
                 Salve a chave Pix acima para gerar o QR Code e o Pix Copia e Cola no valor de{' '}

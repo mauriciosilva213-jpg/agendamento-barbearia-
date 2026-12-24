@@ -21,6 +21,14 @@ import {
   listarChavesPixEquipeServico,
   salvarChavePixProfissionalServico,
 } from '@/services/pix-equipe'
+import {
+  asaasPixConfigurado,
+  enviarPixComissaoAsaasServico,
+  listarRepassesPixServico,
+  obterAmbienteAsaas,
+  type EntradaEnvioPixAsaas,
+  type RepassePix,
+} from '@/services/pix-asaas'
 import { abrirSessaoCliente, obterTelefoneSessaoCliente } from '@/lib/sessao-cliente'
 import { rotasDaBarbearia } from '@/lib/tenant'
 import { enviarEmailTransacional, envioEmailConfigurado } from '@/lib/email/enviar'
@@ -1219,4 +1227,39 @@ export async function salvarChavePixProfissionalAdmin(
   if (!barbeariaId) return BARBEARIA_INDISPONIVEL
   if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
   return salvarChavePixProfissionalServico(barbeariaId, profissionalId, chavePix)
+}
+
+export async function obterStatusPixAsaasAdmin(
+  barbeariaSlug?: string,
+): Promise<Resultado<{ configurado: boolean; ambiente: 'sandbox' | 'production' }>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  return {
+    ok: true,
+    valor: {
+      configurado: asaasPixConfigurado(),
+      ambiente: obterAmbienteAsaas(),
+    },
+  }
+}
+
+export async function enviarPixComissaoAsaasAdmin(
+  entrada: EntradaEnvioPixAsaas,
+  barbeariaSlug?: string,
+): Promise<Resultado<RepassePix>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  return enviarPixComissaoAsaasServico(barbeariaId, entrada)
+}
+
+export async function listarRepassesPixAdmin(
+  barbeariaSlug?: string,
+): Promise<Resultado<RepassePix[]>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  const lista = await listarRepassesPixServico(barbeariaId)
+  return { ok: true, valor: lista }
 }
