@@ -12,10 +12,9 @@ function detectarIntencao(texto: string): IntencaoAgendamentoWhatsapp | null {
     .trim()
     .toUpperCase()
   if (!limpo) return null
-  // Não usar 1/2 aqui: esses códigos já respondem aos convites de retorno.
-  if (/^(CONFIRMO|CONFIRMAR|SIM|OK)\b/.test(limpo)) return 'confirmar'
-  if (/^(CANCELAR|CANCELO|DESMARCAR|NAO)\b/.test(limpo)) return 'cancelar'
-  if (/^(REMARCAR|REMARCO|OUTRO HORARIO)\b/.test(limpo)) return 'remarcar'
+  if (limpo === '1' || /^(CONFIRMO|CONFIRMAR|SIM|OK)\b/.test(limpo)) return 'confirmar'
+  if (limpo === '2' || /^(CANCELAR|CANCELO|DESMARCAR|NAO)\b/.test(limpo)) return 'cancelar'
+  if (limpo === '3' || /^(REMARCAR|REMARCO|OUTRO HORARIO)\b/.test(limpo)) return 'remarcar'
   return null
 }
 

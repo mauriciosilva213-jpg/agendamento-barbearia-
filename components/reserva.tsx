@@ -32,6 +32,7 @@ import { FotoCliente } from '@/components/foto-cliente'
 import { useIdioma } from '@/components/provedor-idioma'
 import { SeletorIdioma } from '@/components/seletor-idioma'
 import { ListaEsperaCliente } from '@/components/lista-espera-cliente'
+import { BotoesCalendario } from '@/components/botoes-calendario'
 import { CHAVE_CLIENTE_INICIAL } from '@/components/pagina-inicial'
 import {
   BARBEARIA_PADRAO_PUBLICA,
@@ -138,6 +139,23 @@ export function Reserva({
         setServicos(catalogo.servicos)
         setProfissionais(catalogo.profissionais)
         setEndereco(catalogo.endereco)
+        try {
+          const params = new URLSearchParams(window.location.search)
+          const servicoParam = params.get('servico')
+          const profissionalParam = params.get('profissional')
+          if (
+            servicoParam &&
+            profissionalParam &&
+            catalogo.servicos.some((s) => s.id === servicoParam) &&
+            catalogo.profissionais.some((p) => p.id === profissionalParam)
+          ) {
+            setServicoId(servicoParam)
+            setProfissionalId(profissionalParam)
+            setPasso('horario')
+          }
+        } catch {
+          // ignora erro ao ler query params
+        }
       })
       .catch(() => setErro(r.erroServicos))
       .finally(() => setCarregandoServicos(false))
@@ -423,6 +441,17 @@ export function Reserva({
                   {r.status} {confirmado.status}
                 </p>
               </div>
+
+              <BotoesCalendario
+                evento={{
+                  titulo: `${confirmado.servicoNome} — ${barbearia.nome}`,
+                  data: confirmado.data,
+                  horario: confirmado.horario,
+                  duracaoMinutos: confirmado.duracaoMinutos,
+                  descricao: `${confirmado.servicoNome} com ${confirmado.profissionalNome}`,
+                  local: endereco || undefined,
+                }}
+              />
 
               <button
                 type="button"

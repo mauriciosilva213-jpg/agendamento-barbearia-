@@ -1,8 +1,11 @@
 'use client'
 
-import { CalendarCheck, Clock, Home, Menu, ShieldCheck, Star, X } from 'lucide-react'
+import { CalendarCheck, Clock, Home, Menu, RefreshCw, ShieldCheck, Star, X } from 'lucide-react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
+
+import { BotoesCalendario } from '@/components/botoes-calendario'
 
 import {
   cancelarReserva,
@@ -45,6 +48,7 @@ export function Consulta({
   const v = vitrine
   const c = vitrine.consulta
   const rotas = rotasDaBarbearia(barbearia.slug)
+  const router = useRouter()
   const chaveCliente = chaveStorageDaBarbearia(CHAVE_CLIENTE_INICIAL, barbearia.id)
   const itensMenu = [
     { href: rotas.inicio, rotulo: v.menu.inicio, icone: Home },
@@ -58,6 +62,7 @@ export function Consulta({
   const [lista, setLista] = useState<AgendamentoDetalhado[]>([])
   const [erro, setErro] = useState('')
   const [paraCancelar, setParaCancelar] = useState<AgendamentoDetalhado | null>(null)
+  const [remarcarAposCancelar, setRemarcarAposCancelar] = useState(false)
   const [paraAvaliar, setParaAvaliar] = useState<AgendamentoDetalhado | null>(null)
   const [idsAvaliados, setIdsAvaliados] = useState<string[]>([])
   const [cancelando, setCancelando] = useState(false)
@@ -125,24 +130,35 @@ export function Consulta({
 
   async function confirmarCancelamento() {
     if (!paraCancelar) return
+    const alvo = paraCancelar
+    const deveRemarcar = remarcarAposCancelar
     setCancelando(true)
     try {
-      await cancelar(paraCancelar.id)
+      const ok = await cancelar(alvo.id)
+      if (ok && deveRemarcar) {
+        const qs = new URLSearchParams({
+          servico: alvo.servicoId,
+          profissional: alvo.profissionalId,
+        })
+        router.push(`${rotas.agendar}?${qs.toString()}`)
+      }
     } finally {
       setCancelando(false)
       setParaCancelar(null)
+      setRemarcarAposCancelar(false)
     }
   }
 
-  async function cancelar(id: string) {
+  async function cancelar(id: string): Promise<boolean> {
     const { dataAtual, horaAtual } = dataHoraLocalAtual()
     const resultado = await cancelarReserva(id, dataAtual, horaAtual, barbearia.slug, telefone)
     if (!resultado.ok) {
       setErro(resultado.mensagem)
-      return
+      return false
     }
     setErro('')
     setLista(await consultarPorTelefone(telefone, barbearia.slug))
+    return true
   }
 
   const nomeExibicao = nomeUsuario.trim() || lista[0]?.clienteNome || c.visitante
@@ -294,13 +310,40 @@ export function Consulta({
 
                     <div className="mt-3 flex flex-wrap gap-2">
                       {podeCancelar ? (
-                        <button
-                          type="button"
-                          onClick={() => setParaCancelar(item)}
-                          className="rounded-lg border border-red-400/35 bg-red-500/12 px-3 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-500/20"
-                        >
-                          {c.cancelar}
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRemarcarAposCancelar(true)
+                              setParaCancelar(item)
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-brand-gold/35 bg-brand-gold/12 px-3 py-1.5 text-xs font-medium text-brand-gold transition hover:bg-brand-gold/20"
+                          >
+                            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                            Remarcar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRemarcarAposCancelar(false)
+                              setParaCancelar(item)
+                            }}
+                            className="rounded-lg border border-red-400/35 bg-red-500/12 px-3 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-500/20"
+                          >
+                            {c.cancelar}
+                          </button>
+                          <BotoesCalendario
+                            compacto
+                            evento={{
+                              titulo: `${item.servicoNome} — ${barbearia.nome}`,
+                              data: item.data,
+                              horario: item.horario,
+                              duracaoMinutos: item.duracaoMinutos,
+                              descricao: `${item.servicoNome} com ${item.profissionalNome}`,
+                              local: barbearia.nome,
+                            }}
+                          />
+                        </>
                       ) : null}
                       {podeAvaliar ? (
                         <button

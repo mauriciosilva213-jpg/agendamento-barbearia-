@@ -118,10 +118,10 @@ export function montarMensagemConfirmacaoHorario(entrada: {
     `Profissional: ${entrada.profissionalNome}`,
     `Quando: ${entrada.dataBr} às ${entrada.horario}`,
     '',
-    'Responda com uma palavra:',
-    'CONFIRMO — manter o horário',
-    'CANCELAR — desmarcar',
-    'REMARCAR — pedir outro horário',
+    'Responda com o número:',
+    '1 — Confirmar horário',
+    '2 — Cancelar',
+    '3 — Remarcar',
   ].join('\n')
 }
 
