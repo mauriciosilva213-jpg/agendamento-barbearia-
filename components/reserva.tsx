@@ -44,6 +44,7 @@ import type { DataDisponivel } from '@/services/agenda'
 import { gravarMetadadosCliente } from '@/utils/clientes'
 import { formatarTelefone } from '@/utils/telefone'
 import { dataHoraLocalAtual, formatarData, formatarPreco } from '@/utils/tempo'
+import { sugerirCombo } from '@/utils/upsell'
 import {
   carregarAgendaOnlineAtiva,
   registrarVisitaAgenda,
@@ -101,6 +102,10 @@ export function Reserva({
   const [pronto, setPronto] = useState(false)
   const [menuAberto, setMenuAberto] = useState(false)
   const [modalFinalizar, setModalFinalizar] = useState(false)
+  const [sugestaoUpsell, setSugestaoUpsell] = useState<{
+    original: Servico
+    combo: Servico
+  } | null>(null)
   const [busca, setBusca] = useState('')
   const [categoria, setCategoria] = useState<CategoriaServico>('Todos')
   const [filtroAberto, setFiltroAberto] = useState(false)
@@ -150,8 +155,9 @@ export function Reserva({
             catalogo.profissionais.some((p) => p.id === profissionalParam)
           ) {
             setServicoId(servicoParam)
-            setProfissionalId(profissionalParam)
-            setPasso('horario')
+            void escolherProfissional(profissionalParam, servicoParam)
+          } else if (servicoParam && catalogo.servicos.some((s) => s.id === servicoParam)) {
+            confirmarServico(servicoParam)
           }
         } catch {
           // ignora erro ao ler query params
@@ -189,6 +195,17 @@ export function Reserva({
   const servicosRestantes = servicosFiltrados.slice(LIMITE_INICIAL_SERVICOS)
 
   function escolherServico(id: string) {
+    const escolhido = servicos.find((item) => item.id === id)
+    const combo = escolhido ? sugerirCombo(escolhido, servicos) : null
+    if (escolhido && combo) {
+      setSugestaoUpsell({ original: escolhido, combo })
+      return
+    }
+    confirmarServico(id)
+  }
+
+  function confirmarServico(id: string) {
+    setSugestaoUpsell(null)
     setServicoId(id)
     setHorario('')
     setErro('')
@@ -197,7 +214,7 @@ export function Reserva({
     setPasso('profissional')
   }
 
-  async function escolherProfissional(id: string) {
+  async function escolherProfissional(id: string, servicoEscolhido: string = servicoId) {
     setProfissionalId(id)
     setData('')
     setHorario('')
@@ -209,7 +226,7 @@ export function Reserva({
       const { dataAtual, horaAtual } = dataHoraLocalAtual()
       const disponiveis = await datasDisponiveisParaReserva({
         barbeariaSlug: barbearia.slug,
-        servicoId,
+        servicoId: servicoEscolhido,
         profissionalId: id,
         dataAtual,
         horaAtual,
@@ -927,6 +944,62 @@ export function Reserva({
         </main>
 
         {/* Janela (modal) para finalizar reserva após a confirmação */}
+        {sugestaoUpsell && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titulo-modal-upsell"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-4 backdrop-blur-sm"
+          >
+            <div className="relative w-full max-w-sm rounded-3xl border border-brand-gold/30 bg-card p-6 text-foreground shadow-xl shadow-black/25">
+              <button
+                type="button"
+                onClick={() => setSugestaoUpsell(null)}
+                aria-label="Fechar"
+                className="absolute top-4 right-4 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-surface-elevated hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+
+              <span className="inline-flex rounded-full bg-brand-gold/15 px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-brand-gold uppercase">
+                {r.upsellSelo}
+              </span>
+              <h2
+                id="titulo-modal-upsell"
+                className="mt-3 text-xl font-semibold italic text-brand-gold"
+              >
+                {r.upsellTitulo.replace('{combo}', sugestaoUpsell.combo.nome)}
+              </h2>
+              <p className="mt-2 text-sm text-foreground/90">
+                {r.upsellDescricao.replace(
+                  '{diferenca}',
+                  formatarPreco(sugestaoUpsell.combo.preco - sugestaoUpsell.original.preco),
+                )}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {sugestaoUpsell.combo.duracaoMinutos} min · {formatarPreco(sugestaoUpsell.combo.preco)}
+              </p>
+
+              <div className="mt-5 flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => confirmarServico(sugestaoUpsell.combo.id)}
+                  className="w-full rounded-full bg-gradient-to-r from-brand-gold to-brand-gold-metallic px-5 py-3 text-sm font-semibold text-primary-foreground shadow-sm transition hover:brightness-105"
+                >
+                  {r.upsellAceitar.replace('{combo}', sugestaoUpsell.combo.nome)}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => confirmarServico(sugestaoUpsell.original.id)}
+                  className="w-full rounded-full border border-border bg-surface-subtle px-5 py-2.5 text-sm font-medium text-foreground transition hover:border-brand-gold/35 hover:bg-surface-elevated"
+                >
+                  {r.upsellRecusar.replace('{servico}', sugestaoUpsell.original.nome)}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {modalFinalizar && confirmado && (
           <div
             role="dialog"

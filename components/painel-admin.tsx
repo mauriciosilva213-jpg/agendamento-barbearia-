@@ -1005,6 +1005,7 @@ export function PainelAdmin({
           expediente={expediente}
           rotas={rotas}
           barbeariaId={barbearia.id}
+          barbeariaSlug={barbearia.slug}
           nomeNegocio={barbearia.nome}
           personalizacao={personalizacao}
           regras={regras}

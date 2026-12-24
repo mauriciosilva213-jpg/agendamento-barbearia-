@@ -11,6 +11,12 @@ import {
   type ItemListaEspera,
   type StatusListaEspera,
 } from '@/services/lista-espera'
+import {
+  adicionarFotoPortfolioServico,
+  listarPortfolioServico,
+  removerFotoPortfolioServico,
+  type FotoPortfolio,
+} from '@/services/portfolio'
 import { abrirSessaoCliente, obterTelefoneSessaoCliente } from '@/lib/sessao-cliente'
 import { rotasDaBarbearia } from '@/lib/tenant'
 import { enviarEmailTransacional, envioEmailConfigurado } from '@/lib/email/enviar'
@@ -1119,6 +1125,65 @@ export async function atualizarStatusListaEsperaAdmin(
   if (!barbeariaId) return BARBEARIA_INDISPONIVEL
   if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
   return atualizarStatusListaEsperaServico(barbeariaId, id, status)
+}
+
+export async function listarPortfolioVitrine(barbeariaSlug?: string): Promise<FotoPortfolio[]> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return []
+  try {
+    return await listarPortfolioServico(barbeariaId)
+  } catch (falha) {
+    console.error('[portfolio] Falha ao listar na vitrine:', falha)
+    return []
+  }
+}
+
+export async function listarPortfolioAdmin(
+  barbeariaSlug?: string,
+): Promise<Resultado<FotoPortfolio[]>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  try {
+    return { ok: true, valor: await listarPortfolioServico(barbeariaId) }
+  } catch (falha) {
+    const detalhe = falha instanceof Error ? falha.message : 'erro desconhecido'
+    return { ok: false, mensagem: `Não foi possível carregar o portfólio: ${detalhe}` }
+  }
+}
+
+export async function adicionarFotoPortfolioAdmin(formData: FormData): Promise<Resultado<true>> {
+  const slug = formData.get('barbeariaSlug')
+  const barbeariaId = await exigirBarbeariaId(typeof slug === 'string' ? slug : undefined)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+
+  const arquivo = formData.get('arquivo')
+  if (!(arquivo instanceof File)) return { ok: false, mensagem: 'Selecione uma foto.' }
+  const titulo = formData.get('titulo')
+  const servicoId = formData.get('servicoId')
+
+  try {
+    return await adicionarFotoPortfolioServico(barbeariaId, {
+      arquivo,
+      titulo: typeof titulo === 'string' ? titulo : '',
+      servicoId: typeof servicoId === 'string' && servicoId ? servicoId : null,
+    })
+  } catch (falha) {
+    console.error('[portfolio] Falha ao adicionar foto:', falha)
+    const detalhe = falha instanceof Error ? falha.message : 'erro desconhecido'
+    return { ok: false, mensagem: `Não foi possível salvar a foto: ${detalhe}` }
+  }
+}
+
+export async function removerFotoPortfolioAdmin(
+  id: string,
+  barbeariaSlug?: string,
+): Promise<Resultado<true>> {
+  const barbeariaId = await exigirBarbeariaId(barbeariaSlug)
+  if (!barbeariaId) return BARBEARIA_INDISPONIVEL
+  if (!(await obterSessaoAdmin(barbeariaId))) return NAO_AUTORIZADO
+  return removerFotoPortfolioServico(barbeariaId, id)
 }
 
 export async function removerListaEsperaAdmin(

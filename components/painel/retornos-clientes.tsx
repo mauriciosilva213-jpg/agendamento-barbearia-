@@ -1,6 +1,6 @@
 'use client'
 
-import { MessageCircle, RefreshCw, Scissors } from 'lucide-react'
+import { MessageCircle, RefreshCw, Scissors, Sparkles } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -24,6 +24,7 @@ import {
   type PeriodoRetorno,
 } from '@/utils/clientes'
 import { formatarDataCurta } from '@/utils/tempo'
+import { calcularRitmoClientes, montarLinkWhatsappRitmo } from '@/utils/ritmo-cliente'
 
 const PERIODOS: { id: PeriodoRetorno; rotulo: string }[] = [
   { id: 15, rotulo: '15 dias' },
@@ -90,6 +91,8 @@ export function RetornosClientes({
     [todosClientes, intervalos],
   )
 
+  const clientesRitmo = useMemo(() => calcularRitmoClientes(agenda), [agenda])
+
   function salvarRetornoIdeal() {
     const dias = normalizarDiasRetornoIdeal(diasTexto)
     if (!servicoSelecionado || dias === null) {
@@ -145,6 +148,86 @@ export function RetornosClientes({
           </label>
         </div>
       </header>
+
+      <section className="rounded-xl border border-brand-gold/30 bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-brand-gold" />
+              <h3 className="font-heading text-sm font-semibold text-foreground">
+                Retorno inteligente pelo ritmo de cada cliente
+              </h3>
+              <span className="rounded-full bg-brand-gold/15 px-2 py-0.5 text-[10px] font-bold tracking-wide text-brand-gold uppercase">
+                Novo
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Calculado automaticamente pelo histórico de cada cliente recorrente (2+ visitas). O
+              link do WhatsApp já leva direto para agendar o mesmo serviço e barbeiro.
+            </p>
+          </div>
+          {clientesRitmo.length > 0 ? (
+            <span className="rounded-full bg-brand-gold/15 px-2.5 py-0.5 text-xs font-semibold text-brand-gold">
+              {clientesRitmo.length} no momento ideal
+            </span>
+          ) : null}
+        </div>
+
+        {clientesRitmo.length === 0 ? (
+          <p className="mt-3 rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
+            Nenhum cliente recorrente está na janela de retorno hoje. Assim que clientes tiverem 2
+            ou mais visitas e se aproximarem do seu intervalo médio, eles aparecem aqui.
+          </p>
+        ) : (
+          <ul className="mt-3 grid gap-2.5">
+            {clientesRitmo.slice(0, 15).map((item) => {
+              const linkWa = montarLinkWhatsappRitmo(item, barbearia.nome, barbearia.slug)
+              const selo =
+                item.urgencia === 'na-hora'
+                  ? { texto: 'Na janela ideal', cor: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' }
+                  : item.urgencia === 'atrasado'
+                    ? { texto: 'Passou do ritmo', cor: 'bg-amber-500/15 text-amber-400 border-amber-500/30' }
+                    : { texto: 'Em breve', cor: 'bg-sky-500/15 text-sky-400 border-sky-500/30' }
+
+              return (
+                <li
+                  key={item.chave}
+                  className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-surface-subtle p-3 sm:flex-row sm:items-center"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-foreground">{item.nome}</span>
+                      <span className={cn('rounded-full border px-2 py-0.5 text-[11px] font-medium', selo.cor)}>
+                        {selo.texto}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Volta a cada <strong className="text-foreground">~{item.ritmoMedioDias} dias</strong>{' '}
+                      · último corte há <strong className="text-foreground">{item.diasDesdeUltimo} dias</strong>{' '}
+                      ({formatarDataCurta(item.ultimaData)})
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {item.ultimoServico} com {item.ultimoProfissional} · {formatarTelefone(item.telefone)}
+                    </p>
+                  </div>
+
+                  {linkWa ? (
+                    <a
+                      href={linkWa}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      Chamar no WhatsApp
+                    </a>
+                  ) : null}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
 
       {aviso ? (
         <p

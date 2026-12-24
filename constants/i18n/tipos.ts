@@ -240,6 +240,9 @@ export type DicionarioVitrine = {
     avaliarTitulo: string
     avaliarDesc: string
     avaliarAtendimento: string
+    portfolioTitulo: string
+    portfolioDesc: string
+    agendarEsseCorte: string
     contato: string
     erroNome: string
     erroTelefone: string
@@ -255,6 +258,11 @@ export type DicionarioVitrine = {
     status: string
     verMeusHorarios: string
     agendarOutro: string
+    upsellSelo: string
+    upsellTitulo: string
+    upsellDescricao: string
+    upsellAceitar: string
+    upsellRecusar: string
     voltar: string
     servicos: string
     filtrarCategorias: string

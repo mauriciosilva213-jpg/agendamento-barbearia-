@@ -21,6 +21,7 @@ import {
 import { BotoesDivulgacao } from '@/components/painel/botoes-divulgacao'
 import { Button } from '@/components/ui/button'
 import { CartaoQrcodeBalcao } from '@/components/painel/cartao-qrcode-balcao'
+import { PortfolioPainel } from '@/components/painel/portfolio-painel'
 import { classeCampo } from '@/components/ui-app'
 import type { RotasBarbearia } from '@/lib/tenant'
 import { cn } from '@/lib/utils'
@@ -310,6 +311,7 @@ export function AgendaOnlinePainel({
   expediente,
   rotas,
   barbeariaId,
+  barbeariaSlug,
   nomeNegocio = '',
   personalizacao,
   regras,
@@ -321,6 +323,7 @@ export function AgendaOnlinePainel({
   expediente: Configuracao['expediente']
   rotas: RotasBarbearia
   barbeariaId: string
+  barbeariaSlug: string
   nomeNegocio?: string
   personalizacao: React.ReactNode
   regras: React.ReactNode
@@ -576,6 +579,8 @@ export function AgendaOnlinePainel({
       </header>
 
       <CartaoQrcodeBalcao nomeNegocio={nomeNegocio} linkAgendar={linkAgendar} />
+
+      <PortfolioPainel barbeariaSlug={barbeariaSlug} servicos={servicos} />
 
       <div>
         <div

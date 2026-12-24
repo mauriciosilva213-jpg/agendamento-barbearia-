@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
 import { carregarTelefoneContato } from '@/app/acoes'
+import { PortfolioVitrine } from '@/components/portfolio-vitrine'
 import { useIdioma } from '@/components/provedor-idioma'
 import { SeletorIdioma } from '@/components/seletor-idioma'
 import { TELEFONE_CONTATO_INICIAL } from '@/constants/barbearia'
@@ -408,6 +409,8 @@ export function PaginaInicial({
               </div>
             </div>
           </section>
+
+          <PortfolioVitrine barbeariaSlug={barbearia.slug} rotaAgendar={rotas.agendar} />
 
           {/* Telefone de contato (editável apenas pelo administrador) */}
           <footer className="mt-5 flex flex-col items-center gap-1 text-center">
